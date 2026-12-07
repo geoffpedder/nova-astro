@@ -12,6 +12,7 @@ browser on any computer, tablet or phone on the same network.
 - [Network, ports and security](#network-ports-and-security)
 - [Troubleshooting](#troubleshooting)
 - [Installing by hand (Arch)](#installing-by-hand-arch)
+- [Building INDI yourself (Debian, Raspberry Pi OS, Ubuntu)](#building-indi-yourself-debian-raspberry-pi-os-ubuntu)
 - [Headless PHD2](#headless-phd2)
 - [Uninstalling](#uninstalling)
 
@@ -29,7 +30,8 @@ browser on any computer, tablet or phone on the same network.
   | Ubuntu 26.04 or newer | INDI's own repository (`ppa:mutlaqja/ppa`); PHD2 from `ppa:pch/phd2` |
 
   Older Debian and Ubuntu releases only offer INDI 1.9, which has no driver for ZWO's AM3/AM5 mounts, so
-  setup refuses them.
+  setup refuses them. If INDI's packages are ever broken, you can
+  [build INDI yourself](#building-indi-yourself-debian-raspberry-pi-os-ubuntu) instead.
 - **Equipment with INDI drivers:** mounts, cameras, focusers, filter wheels, rotators and flat panels. NOVA
   talks to them through [INDI](https://www.indilib.org/).
 - **A browser** on the computer, tablet or phone you'll use NOVA from. Nothing is installed there.
@@ -332,6 +334,113 @@ PKGBUILD's download tends to fail halfway) and set the PKGBUILD's `source` to th
 rejects the old C, so build with `make CC="gcc -std=gnu89 -fpermissive -I."` (the `-I.` finds `gsc.h`, which
 sits in the archive's `src/` folder), then `makepkg -Cfsi`. It installs to /usr/share/GSC, where
 `indiserver.service` points INDI. On Debian and Ubuntu it's simply `sudo apt install gsc`.
+
+## Building INDI yourself (Debian, Raspberry Pi OS, Ubuntu)
+
+Setup normally installs INDI from ready-made packages (see [What you need](#what-you-need)). You can build it
+from INDI's own source instead. That avoids relying on anyone else's packages: in November 2026 a Debian update
+left Astroberry's drivers impossible to install for two weeks. The cost is a longer install, and updates are
+yours to do.
+
+**Do this before running `setup.sh`.** Setup notices that INDI was built by hand (an `indiserver` that no
+package owns) and leaves it alone, then and every time it runs again (`nova setup` too). If INDI's packages are
+already installed, remove them first:
+`sudo apt remove indi-bin libindi1 libindi-data indi-3rdparty-drivers indi-3rdparty-libs phd2`.
+
+**What you give up: PHD2.** The PHD2 packages need INDI's packages, which would overwrite your build, so setup
+leaves PHD2 out. NOVA's own guider needs nothing more.
+
+**1. The build tools and libraries:**
+
+```bash
+sudo apt update
+sudo apt install -y git build-essential cmake ninja-build pkg-config \
+  libev-dev libgsl-dev libraw-dev libusb-1.0-0-dev zlib1g-dev libjpeg-dev libnova-dev \
+  libtiff-dev libfftw3-dev librtlsdr-dev libcfitsio-dev libgphoto2-dev libdc1394-dev \
+  libboost-regex-dev libcurl4-gnutls-dev libtheora-dev libxisf-dev liberfa-dev \
+  libgps-dev libftdi1-dev libkrb5-dev libudev-dev \
+  libavcodec-dev libavdevice-dev libavformat-dev libswscale-dev libzmq3-dev
+```
+
+**2. INDI's source.** Use the newest release from [INDI's releases](https://github.com/indilib/indi/releases),
+and the same version of the third-party drivers:
+
+```bash
+VERSION=v2.2.6
+mkdir -p ~/indi && cd ~/indi
+git clone --depth 1 --branch $VERSION https://github.com/indilib/indi.git
+git clone --depth 1 --branch $VERSION https://github.com/indilib/indi-3rdparty.git
+```
+
+**3. A small helper** that builds one part and installs it (paste it into the same terminal):
+
+```bash
+build() {
+  cmake -S "$1" -B "build/$(basename "$1")" -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
+    -DFIX_WARNINGS=OFF
+  cmake --build "build/$(basename "$1")"
+  sudo cmake --install "build/$(basename "$1")"
+  sudo ldconfig
+}
+```
+
+**4. INDI itself.** This includes `indiserver`, the simulators and the drivers for ZWO AM3/AM5, iOptron,
+Pegasus and LX200-type mounts:
+
+```bash
+build indi
+```
+
+**5. Your equipment's drivers,** in the order shown (the library first, then the driver):
+
+| Equipment | Build |
+|---|---|
+| ZWO: ASI cameras, EFW filter wheels, EAF focusers, CAA rotators | `libasi`, `indi-asi` |
+| QHY cameras and filter wheels | `libqhy`, `indi-qhy` |
+| Player One cameras | `libplayerone`, `indi-playerone` |
+| SVBONY cameras | `libsvbony`, `indi-svbony` (newer models are in the ToupTek driver below) |
+| ToupTek, and cameras built on it: Altair, Bresser, OGMA, Teleskop Service, Orion StarShoot G, MallinCam, Omegon, Meade, newer SVBONY | `libtoupcam`, `libaltaircam`, `libbressercam`, `libogmacam`, `libtscam`, `libsvbonycam`, `libstarshootg`, `libnncam`, `libmallincam`, `libomegonprocam`, `libmeadecam`, then `indi-toupbase` (it needs all of them) |
+| Canon, Nikon and other DSLR or mirrorless cameras | `indi-gphoto` |
+| Atik cameras | `libatik`, `indi-atik` |
+| Moravian cameras | `libmicam`, `indi-mi` |
+| Starlight Xpress cameras and filter wheels | `indi-sx` |
+| Sky-Watcher and Orion EQ mounts (EQMod) | `indi-eqmod` |
+| Celestron mounts on the AUX port | `indi-celestronaux` |
+
+Each is `build indi-3rdparty/<name>`.
+
+For example, for ZWO cameras, filter wheels, focusers and rotators:
+
+```bash
+build indi-3rdparty/libasi
+build indi-3rdparty/indi-asi
+```
+
+Anything else is in `indi-3rdparty` too: a `lib…` folder for the maker's library (if it has one), then its
+`indi-…` folder. To build every driver at once, follow
+[indi-3rdparty's own instructions](https://github.com/indilib/indi-3rdparty#readme); that needs many more
+libraries and takes much longer.
+
+**6. Then [Quick setup](#quick-setup)** as usual. It says *INDI: your own build, left as it is*, and
+`nova doctor` shows *indiserver (built by hand)*.
+
+On a fast desktop PC, steps 1 to 5 for INDI and the ZWO drivers take about four minutes; expect several times
+that on a mini PC, and longer on a Raspberry Pi. (These steps are tested on Debian 13 on a PC.)
+
+**Updating INDI:** in `~/indi`, fetch the new version and build again, then restart NOVA:
+
+```bash
+cd ~/indi && rm -rf indi indi-3rdparty      # the old source; build/ is reused
+VERSION=v2.2.7        # the new release
+git clone --depth 1 --branch $VERSION https://github.com/indilib/indi.git
+git clone --depth 1 --branch $VERSION https://github.com/indilib/indi-3rdparty.git
+build indi && build indi-3rdparty/libasi && build indi-3rdparty/indi-asi    # and your other drivers
+nova restart
+```
+
+**Going back to packages:** in `~/indi`, remove each part you built with
+`sudo xargs rm -f < build/<part>/install_manifest.txt` (`build/indi`, `build/indi-asi` and so on), then run
+`nova setup`, which installs INDI's packages again.
 
 ## Headless PHD2
 

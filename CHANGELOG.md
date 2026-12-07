@@ -4,6 +4,13 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **Building INDI yourself** (Debian, Raspberry Pi OS, Ubuntu): the install guide shows how to build INDI and your
+  equipment's drivers from INDI's own source, for when the ready-made packages are broken. `setup.sh` notices INDI
+  built this way and leaves it alone (it then leaves out PHD2, whose packages would overwrite it), and `nova doctor`
+  shows it as built by hand.
+
 ### Fixed
 
 - **Phones, planning ahead on the Targets page:** with another time shown, the bar across the top made the whole

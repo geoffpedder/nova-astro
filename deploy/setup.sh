@@ -8,6 +8,7 @@
 #   --build                     builds NOVA from a copy of the source instead of downloading a release
 #   --release-file nova-….tar.gz  installs that downloaded release instead (no internet needed for NOVA itself)
 # Works on Arch (and Omarchy, EndeavourOS, Manjaro), Debian 13, Raspberry Pi OS (64-bit, trixie) and Ubuntu 26.04.
+# On Debian, Raspberry Pi OS and Ubuntu, INDI built by hand (see docs/INSTALL.md) is noticed and left as it is.
 # Run it as yourself (not with sudo): it asks for sudo when it needs it. Safe to run again: it only adds what's missing.
 set -euo pipefail
 REPO="${NOVA_REPO:-geoffpedder/nova-astro}"
@@ -29,7 +30,7 @@ while [ $# -gt 0 ]; do
     --database) database_choice="${1:-}"; shift || true ;;
     --no-phd2) phd2_choice=no ;;
     --brands) brands_choice="${1:-}"; shift || true ;;
-    -h|--help) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
 done
@@ -96,12 +97,19 @@ case "$family" in
     exit 1 ;;
 esac
 
+# INDI built by hand (docs/INSTALL.md: Building INDI yourself): an indiserver that no package owns. It's left as it
+# is: INDI's packages would overwrite it, and so would PHD2's, which need them.
+indi_built=no
+if [ "$family" != arch ] && has indiserver && ! dpkg -S "$(readlink -f "$(command -v indiserver)")" >/dev/null 2>&1; then
+  indi_built=yes
+fi
+
 # A minimal Debian or Ubuntu may lack the download tools the checks below use.
 if [ "$family" != arch ] && { ! has curl || ! has xz; }; then
   sudo apt-get update && sudo apt-get install -y curl xz-utils
 fi
 # (grep -c reads the whole list: grep -q would stop early, and pipefail would take xz's broken pipe as a failure.)
-if [ "$family" = ubuntu ] && [ "$(curl -fsSL "$index" 2>/dev/null | xz -dc 2>/dev/null | grep -c '^Package: indi-bin$')" = 0 ]; then
+if [ "$family" = ubuntu ] && [ "$indi_built" = no ] && [ "$(curl -fsSL "$index" 2>/dev/null | xz -dc 2>/dev/null | grep -c '^Package: indi-bin$')" = 0 ]; then
   echo "INDI's Ubuntu packages aren't built for ${PRETTY_NAME:-$codename}. Use Ubuntu 26.04 or newer." >&2
   exit 1
 fi
@@ -176,7 +184,12 @@ fi
 
 echo
 phd2=no
-[ "$phd2_choice" != no ] && ask "Set up PHD2 for guiding? It runs without a screen, and you see it in NOVA's Guiding tab." y && phd2=yes
+if [ "$indi_built" = yes ]; then
+  echo "INDI here was built by hand ($(command -v indiserver)), so setup leaves it as it is, and leaves out PHD2: its"
+  echo "packages need INDI's, which would overwrite yours. NOVA's own guider needs nothing more."
+elif [ "$phd2_choice" != no ]; then
+  ask "Set up PHD2 for guiding? It runs without a screen, and you see it in NOVA's Guiding tab." y && phd2=yes
+fi
 
 gsc=no
 if [ "$family" != arch ]; then
@@ -197,6 +210,9 @@ echo "About to install:"
 if [ "$family" = arch ]; then
   echo "  INDI, with drivers for:"
   for key in $brands; do echo "    $(grep "^$key|" <<<"$brand_table" | cut -d'|' -f3)"; done
+  echo "  Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+elif [ "$indi_built" = yes ]; then
+  echo "  INDI: your own build, left as it is"
   echo "  Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
 else
   echo "  INDI with all its drivers, Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
@@ -301,7 +317,10 @@ setup_apt() {
   sudo apt-get update
   sudo apt-get install -y ca-certificates curl gpg unzip xz-utils
 
-  if [ "$family" = debian ]; then
+  if [ "$indi_built" = yes ]; then
+    # Ubuntu's universe has some of the packages below; INDI's own repository isn't needed.
+    [ "$family" = ubuntu ] && { sudo apt-get install -y software-properties-common && sudo add-apt-repository -y universe; }
+  elif [ "$family" = debian ]; then
     if [ ! -f /etc/apt/sources.list.d/astroberry.sources ]; then
       say "Astroberry's repository (current INDI for Debian and Raspberry Pi OS)"
       sudo install -d -m 755 /etc/apt/keyrings
@@ -323,7 +342,9 @@ setup_apt() {
   # The self-contained NOVA build still needs the system's ICU (text and number formats).
   local icu
   icu="$(apt-cache pkgnames libicu | grep -E '^libicu[0-9]+$' | sort -V | tail -1)"
-  local packages="indi-bin libindi1 indi-3rdparty-drivers avahi-daemon libnss-mdns polkitd udisks2 iw ffmpeg v4l-utils hostapd bluez python3-bleak tar $icu"
+  local indi="indi-bin libindi1 indi-3rdparty-drivers"
+  [ "$indi_built" = yes ] && indi=""
+  local packages="$indi avahi-daemon libnss-mdns polkitd udisks2 iw ffmpeg v4l-utils hostapd bluez python3-bleak tar $icu"
   [ "$phd2" = yes ] && packages="$packages phd2 xvfb x11vnc icewm novnc websockify"
   [ "$gsc" = yes ] && packages="$packages gsc"
   [ "$public" = no ] && packages="$packages gh"

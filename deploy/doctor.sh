@@ -40,7 +40,11 @@ else
 fi
 
 section "INDI"
-if has indiserver; then pass "indiserver ($(pacman -Q libindi 2>/dev/null || dpkg-query -W -f '${Package} ${Version}' indi-bin 2>/dev/null || echo 'libindi'))"
+# INDI built by hand (docs/INSTALL.md: Building INDI yourself): an indiserver no package owns. Its drivers are built too.
+indi_built=no
+if has indiserver && ! has pacman && ! dpkg -S "$(readlink -f "$(command -v indiserver)")" >/dev/null 2>&1; then indi_built=yes; fi
+if [ "$indi_built" = yes ]; then pass "indiserver (built by hand)"
+elif has indiserver; then pass "indiserver ($(pacman -Q libindi 2>/dev/null || dpkg-query -W -f '${Package} ${Version}' indi-bin 2>/dev/null || echo 'libindi'))"
 else fail "indiserver missing" "sudo pacman -S libindi"; fi
 drivers="indi_lx200am5 indi_asi_ccd indi_asi_wheel indi_asi_focuser indi_asi_rotator"
 if [ -r /etc/nova/indi.env ]; then
@@ -73,6 +77,8 @@ aur_package() {
 }
 for driver in $drivers; do
   if has "$driver"; then pass "$driver"
+  elif [ "$indi_built" = yes ]; then
+    fail "$driver missing (chosen in Equipment → Drivers…)" "build its driver from indi-3rdparty (docs/INSTALL.md: Building INDI yourself), or untick it there"
   elif [ "$driver" = indi_lx200am5 ]; then fail "$driver missing (ZWO AM3/AM5 mount)" "sudo pacman -S libindi"
   elif [[ "$driver" == indi_asi_* ]]; then
     if [ -z "${asi_hint:-}" ]; then
@@ -122,7 +128,9 @@ section "Headless PHD2 (guiding, its screen at :6080)"
 # Optional: without PHD2 itself there's nothing to check, and its services and ports are left out below.
 phd2=yes
 has phd2 || phd2=no
-if [ "$phd2" = no ]; then
+if [ "$phd2" = no ] && [ "$indi_built" = yes ]; then
+  note "PHD2 isn't installed (optional): with INDI built by hand, setup leaves it out, as its packages need INDI's. NOVA's own guider needs nothing more"
+elif [ "$phd2" = no ]; then
   note "PHD2 isn't installed (optional: NOVA guides through PHD2)" "$setup   (answer yes to PHD2)"
 fi
 for tool in phd2 Xvfb x11vnc icewm websockify; do

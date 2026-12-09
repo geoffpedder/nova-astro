@@ -44,6 +44,13 @@ public sealed record StorageCopyRequest(string Night);
 
 /// <summary>The gain and offset a camera is given whenever it connects; both null to leave the driver's own.</summary>
 public sealed record CameraDefaultsRequest(string Camera, double? Gain, double? Offset);
+/// <summary>A camera to add (by its driver's name) or forget.</summary>
+public sealed record CameraNameRequest(string Camera);
+/// <summary>The sensor of a camera that isn't connected: pixels across and down, pixel size in µm.</summary>
+public sealed record CameraSensorRequest(string Camera, int Width, int Height, double PixelSize);
+/// <summary>A filter wheel's names by slot (index 0 = slot 1).</summary>
+public sealed record FilterNamesRequest(string Wheel, List<string> Names);
+public sealed record FilterWheelRequest(string Wheel);
 
 /// <summary>Bluetooth on for one mount (by name and/or address; one is required) or off (USB).</summary>
 public sealed record MountBluetoothRequest(bool Enabled, string? Mount = null, string? Address = null);
@@ -471,6 +478,25 @@ public static class NovaApi
             storage.CancelCopy();
             return Results.NoContent();
         });
+        // Cameras set up before they connect: added by name, their sensor typed in, forgotten when no longer used.
+        api.MapPost("/optics/camera", (CameraNameRequest request, OpticsService optics) =>
+            BadRequestOnArgument(() =>
+            {
+                optics.AddCamera(request.Camera);
+                return Task.CompletedTask;
+            }));
+        api.MapPost("/optics/camera/forget", (CameraNameRequest request, OpticsService optics) =>
+            BadRequestOnArgument(() =>
+            {
+                optics.ForgetCamera(request.Camera);
+                return Task.CompletedTask;
+            }));
+        api.MapPost("/optics/sensor", (CameraSensorRequest request, OpticsService optics) =>
+            BadRequestOnArgument(() =>
+            {
+                optics.SetSensor(request.Camera, request.Width, request.Height, request.PixelSize);
+                return Task.CompletedTask;
+            }));
         api.MapPost("/camera/defaults", (CameraDefaultsRequest request, OpticsService optics) =>
             BadRequestOnArgument(() =>
             {
@@ -1049,6 +1075,16 @@ public static class NovaApi
             return OperationResult(equipment.StartFilterWheelOperation($"Filter {name}",
                 (wheel, ct) => offsets.ChangeFilterAsync(wheel, request.Slot, ct), out var error), error);
         });
+
+        // Filter names, kept by NOVA too, so they can be set with the wheel away.
+        api.MapPost("/filterwheel/names", (FilterNamesRequest request, FilterNameService names, CancellationToken ct) =>
+            BadRequestOnArgument(() => names.SetNamesAsync(request.Wheel, request.Names, ct)));
+        api.MapPost("/filterwheel/forget", (FilterWheelRequest request, FilterNameService names) =>
+            BadRequestOnArgument(() =>
+            {
+                names.Forget(request.Wheel);
+                return Task.CompletedTask;
+            }));
 
         // Per-filter focus offsets: typed in, or measured by autofocusing on each filter.
         api.MapPost("/focuser/offsets", (FocusOffsetsRequest request, FocusOffsetService offsets) =>

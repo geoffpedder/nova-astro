@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ask } from '../lib/confirm.svelte'
   import { api } from '../lib/api'
+  import { currentWheel } from '../lib/filters'
   import { act, nova } from '../lib/state.svelte'
   import { sequenceInbox } from '../lib/inbox.svelte'
   import type { Sequence, SequenceRow, SequenceTargetPlan } from '../lib/types'
@@ -97,14 +98,16 @@
   const info = $derived(nova.status?.sequencer)
   const status = $derived(info?.status ?? null)
   const running = $derived(info?.running ?? false)
-  const filters = $derived(nova.status?.filterWheel?.names ?? [])
+  // The wheel's names as NOVA keeps them, so a plan can be made with the wheel away.
+  const filters = $derived(currentWheel()?.names ?? [])
   // The frame being taken right now, so it shows here as well as in the camera panel.
   const exposure = $derived(running ? nova.exposure : null)
   const exposurePercent = $derived(
     exposure ? (exposure.totalSeconds > 0 ? Math.min(100, (100 * exposure.elapsedSeconds) / exposure.totalSeconds) : 100) : 0,
   )
-  // No filter wheel: every row is "no filter" (a draft can carry names over from another wheel, e.g. the simulator's).
-  const noWheel = $derived(nova.status != null && !nova.status.filterWheel?.connected)
+  // No filter wheel, here or remembered: every row is "no filter" (a draft can carry names over from another wheel,
+  // e.g. the simulator's).
+  const noWheel = $derived(nova.status != null && filters.length === 0)
   $effect(() => {
     if (!noWheel || running) return
     for (const t of plan.targets ?? []) for (const r of t.rows) if (r.filter !== null) r.filter = null

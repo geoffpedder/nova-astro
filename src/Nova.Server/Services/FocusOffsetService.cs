@@ -77,6 +77,40 @@ public sealed class FocusOffsetService
     }
 
     /// <summary>
+    /// Filters renamed (old name to new, all at once, so swapping two names works): every focuser's offsets and
+    /// reference follow.
+    /// </summary>
+    public void RenameFilters(IReadOnlyDictionary<string, string> renames)
+    {
+        if (renames.Count == 0) return;
+        string To(string name) => renames.TryGetValue(name, out var renamed) ? renamed : name;
+        var changed = false;
+        lock (_sync)
+        {
+            foreach (var (focuser, stored) in _focusers.ToList())
+            {
+                if (!stored.Offsets.Keys.Any(renames.ContainsKey) && (stored.Reference is null || !renames.ContainsKey(stored.Reference))) continue;
+                var offsets = new Dictionary<string, int>();
+                // A renamed filter wins over an old one that had the new name and wasn't itself renamed.
+                foreach (var (filter, offset) in stored.Offsets.OrderBy(o => renames.ContainsKey(o.Key)))
+                    offsets[To(filter)] = offset;
+                _focusers[focuser] = stored with { Reference = stored.Reference is null ? null : To(stored.Reference), Offsets = offsets };
+                changed = true;
+            }
+        }
+        if (changed) Persist();
+    }
+
+    /// <summary>The focusers with offsets saved, whether or not they're here.</summary>
+    public IReadOnlyList<string> Focusers
+    {
+        get
+        {
+            lock (_sync) return _focusers.Keys.Order().ToList();
+        }
+    }
+
+    /// <summary>
     /// Changes filter, then (with offsets on, for a focuser that reports its position) moves the focuser by the
     /// difference between the old and new filters' offsets. A filter without an offset leaves focus alone.
     /// </summary>

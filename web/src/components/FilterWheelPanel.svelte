@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { ask } from '../lib/confirm.svelte'
   import { api } from '../lib/api'
-  import { act, nova } from '../lib/state.svelte'
+  import { currentWheel } from '../lib/filters'
+  import { act, nick, nova } from '../lib/state.svelte'
   import DevicePicker from './DevicePicker.svelte'
   import Panel from './Panel.svelte'
 
@@ -8,6 +10,38 @@
   const ready = $derived(wheel?.connected ?? false)
   const moving = $derived(wheel?.isMoving ?? false)
   const current = $derived(wheel && wheel.position > 0 ? wheel.names[wheel.position - 1] : null)
+  // The names NOVA keeps, for this wheel or, with it away, the one it remembers: editable either way.
+  const known = $derived(currentWheel())
+  const away = $derived(!wheel && known != null)
+  // Connected, what the wheel says; listed but not connected, NOVA's names (the driver has none until it connects).
+  const shown = $derived(wheel?.connected ? wheel.names : (known?.names ?? wheel?.names ?? []))
+
+  let editing = $state(false)
+  let wheelName = $state('')
+  let draft = $state<string[]>([])
+
+  function edit() {
+    wheelName = known?.wheel ?? ''
+    draft = known?.names.length ? [...known.names] : ['L', 'R', 'G', 'B', 'Ha']
+    editing = true
+  }
+
+  const clean = $derived(draft.map((n) => n.trim()))
+  const duplicate = $derived(clean.find((n, i) => n && clean.findIndex((m) => m.toLowerCase() === n.toLowerCase()) !== i) ?? null)
+  const valid = $derived(wheelName.trim().length > 0 && clean.length > 0 && clean.every((n) => n.length > 0) && !duplicate)
+  // Connected, the driver says how many slots there are.
+  const fixedSlots = $derived(ready && known?.wheel === wheel?.name)
+
+  async function save() {
+    if (!valid) return
+    if (await act(() => api.filterNames(wheelName.trim(), clean))) editing = false
+  }
+
+  async function forget() {
+    if (!known || known.present) return
+    if (!(await ask(`Forget ${nick(known.wheel)}'s filter names?`, { confirm: 'Forget', danger: true }))) return
+    act(() => api.forgetFilterWheel(known!.wheel))
+  }
 </script>
 
 <Panel id="filterwheel" title="Filter wheel" kind="filterwheel">
@@ -16,16 +50,16 @@
       <span class="badge {moving ? 'warn' : ready ? 'ok' : 'muted'}">
         {moving ? 'Moving' : ready ? (current ?? 'Ready') : 'Not connected'}
       </span>
+    {:else if away}
+      <span class="badge muted">Away</span>
     {/if}
   {/snippet}
 
   <DevicePicker kind="FilterWheel" disabled={moving} />
 
-  {#if !wheel}
-    <p class="muted">No filter wheel found.</p>
-  {:else}
+  {#if wheel && !editing}
     <div class="filters">
-      {#each wheel.names as name, i (i)}
+      {#each shown as name, i (i)}
         <button
           class="filter"
           class:active={wheel.position === i + 1}
@@ -37,7 +71,55 @@
         </button>
       {/each}
     </div>
-    <p class="muted hint">Rename filters in the wheel's ⚙ driver settings (Filter tab).</p>
+  {:else if away && known && !editing}
+    <p class="muted">{nick(known.wheel)} isn't here. Its filters, as NOVA will give them to it when it connects:</p>
+    <div class="filters">
+      {#each known.names as name, i (i)}
+        <span class="filter" title="Slot {i + 1}">{name}</span>
+      {/each}
+    </div>
+  {:else if !editing}
+    <p class="muted">No filter wheel found.</p>
+  {/if}
+
+  {#if editing}
+    {#if !known}
+      <label class="wheel-name">
+        Wheel
+        <input type="text" maxlength="100" placeholder="e.g. ZWO EFW" bind:value={wheelName} />
+      </label>
+    {/if}
+    <ol class="names">
+      {#each draft as _, i (i)}
+        <li>
+          <span class="muted slot">{i + 1}</span>
+          <input type="text" maxlength="32" bind:value={draft[i]} aria-label="Slot {i + 1}" />
+        </li>
+      {/each}
+    </ol>
+    {#if !fixedSlots}
+      <div class="row">
+        <button class="secondary small" disabled={draft.length >= 32} onclick={() => (draft = [...draft, ''])}>+ Slot</button>
+        <button class="secondary small" disabled={draft.length <= 1} onclick={() => (draft = draft.slice(0, -1))}>− Slot</button>
+      </div>
+    {/if}
+    {#if duplicate}<p class="bad hint">Two filters are called {duplicate}: sequences and focus offsets go by name.</p>{/if}
+    <div class="row">
+      <span class="spacer"></span>
+      <button class="secondary" onclick={() => (editing = false)}>Cancel</button>
+      <button disabled={!valid} onclick={save}>Save</button>
+    </div>
+    <p class="muted hint">
+      {fixedSlots ? 'Sent to the wheel now.' : 'Saved, and given to the wheel whenever it connects.'} Focus offsets follow a renamed
+      filter.
+    </p>
+  {:else}
+    <div class="row">
+      {#if known || !wheel}
+        <button class="link" onclick={edit}>{known ? 'Rename filters…' : 'Set up a filter wheel…'}</button>
+      {/if}
+      {#if away && known && !known.present}<button class="link" onclick={forget}>Forget</button>{/if}
+    </div>
   {/if}
 </Panel>
 
@@ -60,6 +142,11 @@
     border: 1px solid var(--panel-border);
     font-weight: 500;
     padding: 6px 8px;
+    text-align: center;
+    font-size: 13px;
+  }
+  span.filter {
+    color: var(--muted);
   }
   .filter.active {
     background: var(--kind);
@@ -67,8 +154,65 @@
     color: #04140d;
     font-weight: 700;
   }
+  .wheel-name {
+    display: grid;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .wheel-name input {
+    color: var(--text);
+  }
+  .names {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+  }
+  .names li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .names input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .slot {
+    font-size: 11px;
+    width: 1.5em;
+    text-align: right;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .small {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  .link {
+    all: unset;
+    cursor: pointer;
+    text-decoration: underline;
+    font-size: 12px;
+    color: var(--muted);
+  }
   .hint {
     margin: 8px 0 0;
     font-size: 12px;
+  }
+  .bad {
+    color: var(--danger);
   }
 </style>

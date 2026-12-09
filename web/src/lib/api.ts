@@ -124,6 +124,12 @@ export const api = {
   selectOptics: (camera: string, name: string) => post('/api/optics/select', { camera, name }),
   deleteOptics: (camera: string, name: string) => post('/api/optics/delete', { camera, name }),
   cameraDefaults: (camera: string, gain: number | null, offset: number | null) => post('/api/camera/defaults', { camera, gain, offset }),
+  /** A camera to set up before it ever connects, by the name its driver gives it. */
+  addCamera: (camera: string) => post('/api/optics/camera', { camera }),
+  forgetCamera: (camera: string) => post('/api/optics/camera/forget', { camera }),
+  /** The sensor of a camera that isn't connected: pixels across and down, pixel size in µm. */
+  cameraSensor: (camera: string, width: number, height: number, pixelSize: number) =>
+    post('/api/optics/sensor', { camera, width, height, pixelSize }),
   // Where frames are saved
   storageTarget: (target: 'local' | 'usb', device?: string) => post('/api/storage/target', { target, device }),
   storageEject: () => post('/api/storage/eject'),
@@ -369,6 +375,9 @@ export const api = {
   startHotspot: () => post('/api/hotspot/start'),
   stopHotspot: () => post('/api/hotspot/stop'),
   /** Per-filter focus offsets: save (typed in), measure (autofocus on each filter), cancel measuring. */
+  /** Renames a wheel's filters, one per slot; saved for when it connects if it isn't connected. */
+  filterNames: (wheel: string, names: string[]) => post('/api/filterwheel/names', { wheel, names }),
+  forgetFilterWheel: (wheel: string) => post('/api/filterwheel/forget', { wheel }),
   saveFocusOffsets: (focuser: string, enabled: boolean, reference: string | null, offsets: Record<string, number>) =>
     post('/api/focuser/offsets', { focuser, enabled, reference, offsets }),
   measureFocusOffsets: (passes: number) => post('/api/focuser/offsets/measure', { passes }),

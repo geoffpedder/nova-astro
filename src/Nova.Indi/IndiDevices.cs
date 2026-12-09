@@ -1014,6 +1014,21 @@ public sealed class IndiFilterWheel(IndiClient client, string name) : IndiDevice
 
     public bool IsMoving => Client.GetProperty(Name, Slot)?.State == IndiState.Busy;
 
+    public async Task SetNamesAsync(IReadOnlyList<string> names, CancellationToken ct)
+    {
+        EnsureConnected();
+        if (Client.GetProperty(Name, "FILTER_NAME") is not { } property) throw new InvalidOperationException($"{Name} has no filter names to set");
+        var values = names.Select((text, i) => (Element: $"FILTER_SLOT_NAME_{i + 1}", Value: text))
+            .Where(v => property.Elements.ContainsKey(v.Element))
+            .ToArray();
+        if (values.Length != names.Count) throw new ArgumentException($"The wheel has {property.Elements.Count} slots");
+        await Client.SetTextsAsync(Name, "FILTER_NAME", ct, values);
+        // Drivers answer with the names as they now are.
+        var done = await Client.WaitForAsync(Name, "FILTER_NAME",
+            p => p.State == IndiState.Alert || values.All(v => p[v.Element]?.Text == v.Value), TimeSpan.FromSeconds(5), ct);
+        if (done.State == IndiState.Alert) throw new InvalidOperationException($"{Name} didn't take the filter names");
+    }
+
     public Task MoveToAsync(int slot, CancellationToken ct)
     {
         EnsureConnected();

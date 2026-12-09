@@ -12,8 +12,8 @@ public sealed record OpticsPreset(string Name, double FocalLength, double Apertu
 }
 
 /// <summary>
-/// A camera's chosen preset (one of the shared ones), its sensor as last seen (for framing while it's away), and the
-/// gain and offset to set whenever it connects (null: leave the driver's own).
+/// A camera's chosen preset (one of the shared ones), its sensor as last seen (for framing while it's away) or as
+/// typed in before it ever connected, and the gain and offset to set whenever it connects (null: leave the driver's own).
 /// </summary>
 public sealed record CameraOptics(
     string? Active, int? SensorWidth = null, int? SensorHeight = null, double? PixelSize = null,
@@ -28,16 +28,19 @@ public sealed record OpticsPresetInfo(string Name, double FocalLength, double Ap
     IReadOnlyList<string>? UsedBy = null);
 
 /// <param name="ActivePreset">The preset sent to the driver; its values are repeated at the top level for convenience.</param>
+/// <param name="Present">The driver lists this camera now (connected or not); otherwise it's only remembered.</param>
 public sealed record CameraOpticsInfo(
     string Camera, bool Connected, string? ActivePreset, double? FocalLength, double? Aperture,
     double? PixelSize, double? FocalRatio, double? ImageScale, IReadOnlyList<OpticsPresetInfo> Presets,
     int? SensorWidth = null, int? SensorHeight = null, double? DefaultGain = null, double? DefaultOffset = null,
-    bool BuiltInDefaults = false);
+    bool BuiltInDefaults = false, bool Present = false);
 
 /// <summary>
 /// Remembers named optics presets, shared by every camera (two cameras on one telescope, or a camera swapped for
 /// another, use the same one), and gives each camera's chosen preset to its driver every time it connects — whoever
 /// connects it, NOVA or PHD2 — so FITS headers are complete and INDI stops warning "Telescope focal length is missing".
+/// All of it can be set up with the camera away (indoors, before a night out); a camera never connected can be added
+/// by name, with its sensor typed in, and what it reports when it connects replaces that.
 /// </summary>
 public sealed class OpticsService
 {
@@ -75,7 +78,10 @@ public sealed class OpticsService
             {
                 saved.TryGetValue(name, out var presets);
                 var builtIn = presets?.Gain is null && presets?.Offset is null ? BuiltInDefaults(name) : null;
-                var pixel = _equipment.Provider.GetCamera(name)?.PixelSize ?? presets?.PixelSize;
+                // A camera that isn't connected may still list a pixel size (the simulator's), or a stale one: the
+                // saved one (last seen, or typed in) is what counts until it connects.
+                var live = cameras.Any(c => c.Name == name && c.IsConnected) ? _equipment.Provider.GetCamera(name)?.PixelSize : null;
+                var pixel = live ?? presets?.PixelSize ?? _equipment.Provider.GetCamera(name)?.PixelSize;
                 var active = library.FirstOrDefault(p => p.Name == presets?.Active);
                 return new CameraOpticsInfo(
                     name,
@@ -95,7 +101,8 @@ public sealed class OpticsService
                     presets?.SensorHeight,
                     presets?.Gain ?? builtIn?.Gain,
                     presets?.Offset ?? builtIn?.Offset,
-                    builtIn is not null);
+                    builtIn is not null,
+                    cameras.Any(c => c.Name == name));
             }).ToList();
         }
     }
@@ -111,11 +118,72 @@ public sealed class OpticsService
             {
                 var presets = _cameras.TryGetValue(name, out var existing) ? existing : new CameraOptics(null);
                 if (presets.SensorWidth == size.Width && presets.SensorHeight == size.Height && presets.PixelSize == camera.PixelSize) continue;
+                // Not what NOVA had for it (typed in before it ever connected, perhaps): say so, as framing changes.
+                if (presets.SensorWidth is { } w && presets.SensorHeight is { } h && presets.PixelSize is { } p && camera.PixelSize is { } real
+                    && (w != size.Width || h != size.Height || Math.Abs(p - real) > 0.005))
+                    _log.Warn($"{name} reports a {size.Width} × {size.Height} sensor with {real:0.##} µm pixels, not the " +
+                              $"{w} × {h} at {p:0.##} µm NOVA had for it: using the camera's");
                 _cameras[name] = presets with { SensorWidth = size.Width, SensorHeight = size.Height, PixelSize = camera.PixelSize };
                 changed = true;
             }
         }
         if (changed) Save();
+    }
+
+    /// <summary>
+    /// Remembers a camera NOVA hasn't seen yet, by the name its driver gives it (e.g. "ZWO CCD ASI2600MC Pro"), so its
+    /// optics, sensor and gain can be set up before it's ever plugged in.
+    /// </summary>
+    public void AddCamera(string camera)
+    {
+        var name = CheckName(camera);
+        lock (_sync)
+        {
+            if (_cameras.ContainsKey(name)) throw new ArgumentException($"{name} is already in the list");
+            _cameras[name] = new CameraOptics(null);
+        }
+        Save();
+        _log.Info($"{name}: added, to set up before it connects");
+    }
+
+    /// <summary>Forgets a camera that isn't here: its preset choice, sensor and gain. The presets themselves stay.</summary>
+    public void ForgetCamera(string camera)
+    {
+        if (_equipment.Provider.Devices.Any(d => d.Name == camera))
+            throw new ArgumentException($"{camera} is here: only a camera that's away can be forgotten");
+        lock (_sync)
+            if (!_cameras.Remove(camera)) throw new ArgumentException($"There's no camera '{camera}'");
+        Save();
+        _log.Info($"{camera}: forgotten");
+    }
+
+    /// <summary>
+    /// The sensor of a camera that isn't connected (width and height in pixels, pixel size in µm), for framing and the
+    /// image scale. A connected camera's own replace it, and are what's used once it has connected.
+    /// </summary>
+    public void SetSensor(string camera, int width, int height, double pixelSize)
+    {
+        var name = CheckName(camera);
+        if (width is < 16 or > 100_000 || height is < 16 or > 100_000) throw new ArgumentException("Width and height must be between 16 and 100000 pixels");
+        if (pixelSize is < 0.5 or > 50) throw new ArgumentException("Pixel size must be between 0.5 and 50 µm");
+        if (_equipment.Provider.Devices.Any(d => d.Name == name && d.IsConnected))
+            throw new ArgumentException($"{name} is connected, and its sensor is what it reports");
+        pixelSize = Math.Round(pixelSize, 2);
+        lock (_sync)
+        {
+            var presets = _cameras.TryGetValue(name, out var existing) ? existing : new CameraOptics(null);
+            _cameras[name] = presets with { SensorWidth = width, SensorHeight = height, PixelSize = pixelSize };
+        }
+        Save();
+        _log.Info($"{name}: sensor {width} × {height}, {pixelSize:0.##} µm pixels (typed in)");
+    }
+
+    private static string CheckName(string camera)
+    {
+        var name = camera?.Trim() ?? "";
+        if (name.Length == 0) throw new ArgumentException("Which camera?");
+        if (name.Length > 100) throw new ArgumentException("Camera names can be at most 100 characters");
+        return name;
     }
 
     /// <summary>

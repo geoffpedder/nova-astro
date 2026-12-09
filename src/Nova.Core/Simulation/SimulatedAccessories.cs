@@ -5,7 +5,7 @@ namespace Nova.Core.Simulation;
 /// <summary>A five-position LRGB + Ha wheel that takes about a second per slot.</summary>
 internal sealed class SimulatedFilterWheel : IFilterWheel
 {
-    private static readonly string[] FilterNames = ["L", "R", "G", "B", "Ha"];
+    private string[] _names = ["L", "R", "G", "B", "Ha"];
 
     /// <summary>
     /// Where each filter focuses relative to L (focuser steps), as with a real refractor: red and Ha a little further
@@ -19,12 +19,20 @@ internal sealed class SimulatedFilterWheel : IFilterWheel
     public string Name => "Simulated Filter Wheel";
     public bool IsConnected { get; private set; }
     public int Position { get; private set; } = 1;
-    public int SlotCount => FilterNames.Length;
-    public IReadOnlyList<string> Names => FilterNames;
+    public int SlotCount => _names.Length;
+    public IReadOnlyList<string> Names => _names;
     public bool IsMoving { get; private set; }
 
     public Task ConnectAsync(CancellationToken ct) { IsConnected = true; return Task.CompletedTask; }
     public Task DisconnectAsync(CancellationToken ct) { IsConnected = false; return Task.CompletedTask; }
+
+    public Task SetNamesAsync(IReadOnlyList<string> names, CancellationToken ct)
+    {
+        if (!IsConnected) throw new InvalidOperationException("Filter wheel is not connected");
+        if (names.Count != SlotCount) throw new ArgumentException($"The wheel has {SlotCount} slots");
+        _names = [.. names];
+        return Task.CompletedTask;
+    }
 
     public async Task MoveToAsync(int slot, CancellationToken ct)
     {

@@ -601,7 +601,9 @@ export interface CameraOpticsInfo {
   pixelSize: number | null
   focalRatio: number | null
   imageScale: number | null
-  /** Full sensor in unbinned pixels, as last seen while the camera was connected. */
+  /** The driver lists this camera now (connected or not); otherwise NOVA only remembers it. */
+  present: boolean
+  /** Full sensor in unbinned pixels, as last seen while the camera was connected (or typed in before it ever was). */
   sensorWidth: number | null
   sensorHeight: number | null
   /** Set whenever the camera connects; null leaves the driver's own. */
@@ -991,12 +993,14 @@ export interface FocuserStatus {
   temperature: number | null
   presets: FocusPreset[]
   /** Per-filter focus offsets (steps from the reference filter), and a measurement in progress or just done. */
-  offsets: {
-    enabled: boolean
-    reference: string | null
-    offsets: Record<string, number>
-    measuring: { running: boolean; message: string; results: { filter: string; position: number | null; message: string }[]; drift: number | null } | null
-  } | null
+  offsets: FocusOffsetsInfo | null
+}
+
+export interface FocusOffsetsInfo {
+  enabled: boolean
+  reference: string | null
+  offsets: Record<string, number>
+  measuring: { running: boolean; message: string; results: { filter: string; position: number | null; message: string }[]; drift: number | null } | null
 }
 
 export interface GeoLocation {
@@ -1119,6 +1123,24 @@ export interface StatusSnapshot {
   mountBluetooth: MountBluetoothStatus | null
   /** Saved equipment setups. */
   equipmentProfiles: EquipmentProfilesStatus | null
+  /** Filter names NOVA keeps for every wheel it knows, so they can be set with the wheel away. */
+  filterNames: FilterWheelNames[] | null
+  /** Every focuser's saved filter offsets, here or not. */
+  focusOffsets: FocuserOffsets[] | null
+}
+
+export interface FilterWheelNames {
+  wheel: string
+  /** The driver lists this wheel now (connected or not); otherwise NOVA only remembers it. */
+  present: boolean
+  connected: boolean
+  /** By slot (index 0 = slot 1). */
+  names: string[]
+}
+
+export interface FocuserOffsets {
+  focuser: string
+  offsets: FocusOffsetsInfo
 }
 
 /** A folder or FITS file in the mini PC's image folders (Open… → From the mini PC). */

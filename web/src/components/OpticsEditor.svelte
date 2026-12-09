@@ -9,6 +9,7 @@
     $props()
 
   const NewPreset = '\u0000new'
+  const AddCamera = '\u0000add'
 
   let open = $state(false)
   // The setup guide's "Set the optics" button.
@@ -26,7 +27,10 @@
   let loadedKey = $state<string | null>(null)
 
   const cameras = $derived(nova.status?.optics ?? [])
-  const camera = $derived(chosenCamera ?? defaultCamera ?? cameras[0]?.camera ?? null)
+  // The default only if NOVA knows it (with nothing here, the camera chosen in Equipment may be one it's never seen).
+  const camera = $derived(
+    chosenCamera ?? (cameras.some((c) => c.camera === defaultCamera) ? defaultCamera : null) ?? cameras[0]?.camera ?? null,
+  )
   const info = $derived(cameras.find((c) => c.camera === camera) ?? null)
   const presets = $derived(info?.presets ?? [])
   const isImagingCamera = $derived(imaging && camera === defaultCamera)
@@ -44,6 +48,64 @@
     aperture = existing?.aperture ?? null
   })
 
+  // ---- The camera itself: its sensor (typed in until it connects) and the gain and offset it connects with ----
+  let adding = $state(false)
+  let newCamera = $state('')
+  let sensorWidth = $state<number | null>(null)
+  let sensorHeight = $state<number | null>(null)
+  let pixelSize = $state<number | null>(null)
+  let gain = $state<number | null>(null)
+  let offset = $state<number | null>(null)
+  let loadedCamera = $state<string | null>(null)
+  // Load when the camera or its saved values change (after a save, or when it connects); leave them while typing.
+  $effect(() => {
+    const key = JSON.stringify([camera, info?.sensorWidth, info?.sensorHeight, info?.pixelSize, info?.defaultGain, info?.defaultOffset])
+    if (key === loadedCamera) return
+    loadedCamera = key
+    sensorWidth = info?.sensorWidth ?? null
+    sensorHeight = info?.sensorHeight ?? null
+    pixelSize = info?.pixelSize ?? null
+    gain = info?.defaultGain ?? null
+    offset = info?.defaultOffset ?? null
+  })
+  const sensorValid = $derived(!!sensorWidth && !!sensorHeight && !!pixelSize && sensorWidth >= 16 && sensorHeight >= 16 && pixelSize >= 0.5)
+  const sensorChanged = $derived(
+    sensorWidth !== (info?.sensorWidth ?? null) || sensorHeight !== (info?.sensorHeight ?? null) || pixelSize !== (info?.pixelSize ?? null),
+  )
+  const gainChanged = $derived(gain !== (info?.defaultGain ?? null) || offset !== (info?.defaultOffset ?? null))
+  const sensorText = $derived(
+    info?.sensorWidth && info?.sensorHeight ? `${info.sensorWidth} × ${info.sensorHeight} px` : null,
+  )
+
+  function startAdding() {
+    adding = true
+    newCamera = ''
+  }
+
+  async function addCamera() {
+    const name = newCamera.trim()
+    if (!name) return
+    if (await act(() => api.addCamera(name))) {
+      adding = false
+      chooseCamera(name)
+    }
+  }
+
+  async function forgetCamera() {
+    if (!camera || info?.present) return
+    if (!(await ask(`Forget ${nick(camera)}?`, { message: 'Its preset choice, sensor and gain are forgotten. The presets stay, for other cameras.', confirm: 'Forget', danger: true })))
+      return
+    if (await act(() => api.forgetCamera(camera!))) chosenCamera = null
+  }
+
+  function saveSensor() {
+    if (camera && sensorValid) act(() => api.cameraSensor(camera!, sensorWidth!, sensorHeight!, pixelSize!))
+  }
+
+  function saveGain() {
+    if (camera) act(() => api.cameraDefaults(camera!, gain ?? null, offset ?? null))
+  }
+
   const ratio = $derived(focalLength && aperture ? focalLength / aperture : null)
   const scale = $derived(focalLength && info?.pixelSize ? (206.265 * info.pixelSize) / focalLength : null)
   const unsaved = $derived(
@@ -57,6 +119,10 @@
   )
 
   function chooseCamera(name: string) {
+    if (name === AddCamera) {
+      startAdding()
+      return
+    }
     chosenCamera = name
     editing = null
   }
@@ -92,13 +158,32 @@
   </button>
 
   {#if open}
-    {#if cameras.length > 1}
+    {#if adding || cameras.length === 0}
+      <div class="add">
+        <label class="wide">
+          {cameras.length === 0 ? 'No cameras yet: add one by name to set it up before it connects' : 'Add a camera'}
+          <input type="text" maxlength="100" placeholder="e.g. ZWO CCD ASI2600MC Pro" bind:value={newCamera}
+            onkeydown={(e) => e.key === 'Enter' && addCamera()} />
+        </label>
+        <div class="row actions">
+          <button disabled={!newCamera.trim()} onclick={addCamera}>Add</button>
+          {#if cameras.length > 0}<button class="secondary" onclick={() => (adding = false)}>Cancel</button>{/if}
+        </div>
+        <p class="muted hint">
+          The name its driver gives it, which Equipment shows once it's plugged in. What the camera reports when it first
+          connects replaces anything typed in here.
+        </p>
+      </div>
+    {:else}
       <label class="wide">
         For
         <select value={camera} onchange={(e) => chooseCamera(e.currentTarget.value)}>
           {#each cameras as c (c.camera)}
-            <option value={c.camera}>{nick(c.camera)}{c.camera === nova.status?.camera?.name ? ' (imaging)' : ''}</option>
+            <option value={c.camera}
+              >{nick(c.camera)}{c.camera === nova.status?.camera?.name ? ' (imaging)' : ''}{c.present ? '' : ' (away)'}</option
+            >
           {/each}
+          <option value={AddCamera}>+ Add a camera…</option>
         </select>
       </label>
     {/if}
@@ -125,7 +210,7 @@
 
     <p class="muted derived mono">
       {ratio ? `f/${ratio.toFixed(1)}` : 'f/—'},
-      {info?.pixelSize ? `${info.pixelSize} µm pixels` : 'pixel size unknown until connected'}{#if scale},
+      {info?.pixelSize ? `${info.pixelSize} µm pixels` : 'pixel size not known yet'}{#if scale},
         {scale.toFixed(2)}″/px{#if isImagingCamera && binning > 1} ({(scale * binning).toFixed(2)}″/px at {binning}×{binning}){/if}{/if}
     </p>
 
@@ -142,6 +227,43 @@
       The preset marked ✓ is sent to the driver whenever this camera connects (also when PHD2 connects it). Presets are
       shared by every camera: pick the same one for a camera on the same telescope.
     </p>
+
+    {#if info && !adding}
+      <h4 class="sub">Sensor</h4>
+      {#if info.connected}
+        <p class="muted derived mono">{sensorText ?? 'size not reported'}{info.pixelSize ? `, ${info.pixelSize} µm pixels` : ''} (from the camera)</p>
+      {:else}
+        <div class="fields three">
+          <label>Width (px)<input type="number" min="16" step="1" bind:value={sensorWidth} /></label>
+          <label>Height (px)<input type="number" min="16" step="1" bind:value={sensorHeight} /></label>
+          <label>Pixel size (µm)<input type="number" min="0.5" step="0.01" bind:value={pixelSize} /></label>
+        </div>
+        <div class="row actions">
+          <button class="secondary" disabled={!sensorValid || !sensorChanged} onclick={saveSensor}>Save sensor</button>
+        </div>
+        <p class="muted hint">
+          {sensorText ? 'As last seen, or typed in.' : 'Type it in from the maker\'s page, for framing and the image scale.'} When
+          the camera connects, what it reports is used.
+        </p>
+
+        <h4 class="sub">When it connects</h4>
+        <div class="fields">
+          <label>Gain<input type="number" min="0" step="1" bind:value={gain} placeholder="driver's" /></label>
+          <label>Offset<input type="number" min="0" step="1" bind:value={offset} placeholder="driver's" /></label>
+        </div>
+        <div class="row actions">
+          <button class="secondary" disabled={!gainChanged} onclick={saveGain}>Save gain and offset</button>
+        </div>
+        <p class="muted hint">
+          {info.builtInDefaults ? 'NOVA\'s own for a ZWO camera until you choose. ' : ''}Set on the camera every time it connects;
+          empty leaves the driver's own.
+        </p>
+      {/if}
+
+      {#if !info.present}
+        <div class="row actions"><button class="link" onclick={forgetCamera}>Forget {nick(camera)}</button></div>
+      {/if}
+    {/if}
   {/if}
 </div>
 
@@ -200,6 +322,21 @@
   }
   .fields .name {
     grid-column: 1 / -1;
+  }
+  .fields.three {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .link {
+    all: unset;
+    cursor: pointer;
+    text-decoration: underline;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .sub {
+    margin: 14px 0 0;
+    font-size: 12px;
+    font-weight: 600;
   }
   .derived {
     margin: 6px 0 0;

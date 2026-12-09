@@ -38,7 +38,11 @@ public sealed record StatusSnapshot(
     ExposureStatus? Exposure, ImageInfo? LatestImage, IReadOnlyDictionary<string, string> Nicknames, FlatsInfo? Flats = null,
     ImageHistoryStatus? ImageHistory = null, FlatPanelStatus? FlatPanel = null, string? Version = null,
     StorageStatus? Storage = null, HotspotStatus? Hotspot = null, MountBluetoothStatus? MountBluetooth = null,
-    EquipmentProfilesStatus? EquipmentProfiles = null, LiveStackStatus? LiveStack = null);
+    EquipmentProfilesStatus? EquipmentProfiles = null, LiveStackStatus? LiveStack = null,
+    IReadOnlyList<FilterWheelNames>? FilterNames = null, IReadOnlyList<FocuserOffsets>? FocusOffsets = null);
+
+/// <summary>A focuser's saved filter offsets, for setting them up with it away.</summary>
+public sealed record FocuserOffsets(string Focuser, FocusOffsetsInfo Offsets);
 
 /// <summary>
 /// Builds the full state snapshot and pushes it to every browser once a second.
@@ -52,7 +56,8 @@ public sealed class StatusReporter(
     SequencerService sequencer, MountMotionService motion, PowerService power, NetworkService network,
     NicknameService nicknames, FlatsService flats, IHubContext<NovaHub> hub, ILogger<StatusReporter> logger,
     FocusOffsetService? offsets = null, StorageService? storage = null, HotspotService? hotspot = null,
-    MountBluetoothService? mountBluetooth = null, EquipmentProfileService? profiles = null, LiveStackService? liveStack = null)
+    MountBluetoothService? mountBluetooth = null, EquipmentProfileService? profiles = null, LiveStackService? liveStack = null,
+    FilterNameService? filterNames = null)
     : BackgroundService
 {
     public StatusSnapshot GetSnapshot()
@@ -117,7 +122,9 @@ public sealed class StatusReporter(
             hotspot?.Status,
             mountBluetooth?.Status,
             profiles?.Status,
-            liveStack?.Status);
+            liveStack?.Status,
+            filterNames?.All,
+            offsets?.Focusers.Select(f => offsets.For(f) is { } info ? new FocuserOffsets(f, info) : null).OfType<FocuserOffsets>().ToList());
     }
 
     /// <summary>NOVA's version ("0.2.0"; "0.0.0-dev" for a local build), without the build's commit hash.</summary>

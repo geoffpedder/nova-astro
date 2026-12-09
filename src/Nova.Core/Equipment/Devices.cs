@@ -278,6 +278,8 @@ public interface IFilterWheel : IDevice
     IReadOnlyList<string> Names { get; }
     bool IsMoving { get; }
     Task MoveToAsync(int slot, CancellationToken ct);
+    /// <summary>Renames the filters (index 0 = slot 1), one name for every slot.</summary>
+    Task SetNamesAsync(IReadOnlyList<string> names, CancellationToken ct);
 }
 
 /// <summary>A flat panel: a light (maybe dimmable) and, on flip-flats, a cover over the telescope.</summary>

@@ -53,6 +53,12 @@
     if (camera) act(() => api.cameraDefaults(camera.name, null, null))
   }
 
+  // With no camera here: the one chosen in Equipment, as NOVA remembers it.
+  const chosenCamera = $derived.by(() => {
+    const chosen = nova.status?.selection?.camera
+    return chosen && chosen !== '(none)' ? chosen : null
+  })
+
   const temp = (t: number | null | undefined) => (t == null ? '—' : `${t.toFixed(1)} °C`)
 </script>
 
@@ -69,6 +75,8 @@
 
   {#if !camera}
     <p class="muted">No camera.</p>
+    <!-- Set up with the camera away: indoors, before a night out. -->
+    <OpticsEditor defaultCamera={chosenCamera} />
   {:else}
     {#if controls}
       <div class="settings">

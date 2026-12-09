@@ -270,6 +270,21 @@ swapped in) just picks the same preset; each camera remembers its own choice. Ch
 changes it for every camera using it. The active preset is written into the FITS headers and tells the plate
 solver and the Targets tab how big the field is.
 
+**Setting up with the equipment away** (indoors, before a night out): the optics, the sensor, the gain and offset a
+camera connects with, the filter names and the filter offsets can all be set with nothing connected. NOVA keeps them
+and gives them to each device when it connects.
+
+- **Optics** shows every camera NOVA knows, here or away. **+ Add a camera…** adds one it has never seen, by the name
+  its driver gives it (e.g. *ZWO CCD ASI2600MC Pro*, as Equipment shows once it's plugged in). With the camera not
+  connected, type in its **sensor** (width and height in pixels, pixel size in µm, from the maker's page) for
+  framing and the image scale, and the **gain and offset** it should connect with. When it connects, the sensor it
+  reports replaces what was typed in (the activity log says if they differed). **Forget** removes a camera that's
+  away.
+- **Filter names** (Filter wheel panel, **Rename filters…**): NOVA keeps them too, so the Plan tab and filter offsets
+  can use them with the wheel away. A wheel that connects is given NOVA's names; with none saved yet, NOVA takes the
+  driver's, and follows a rename made in the driver's own settings. With the wheel away, slots can be added or
+  removed; connected, the wheel decides how many it has. Filter offsets follow a renamed filter.
+
 **Storage** (Mini PC tab): where frames are saved, on the **Mini PC** (`~/Pictures/Nova`) or a **USB
 drive** plugged into it (in a `Nova` folder on the drive). Each night gets a folder either way
 (`2026-10-10/M 31/...`).
@@ -335,7 +350,7 @@ filters, so a sequence needn't refocus after each filter change (untick *Refocus
 filter and the reference again, a few times over (3 passes by default), and averages; the result lists every
 filter's individual measurements, so you can see how consistent they are. Measure on a steady night, high up,
 with autofocus exposures long enough to average out the seeing: a single autofocus can scatter by tens of
-steps, as much as the offsets themselves. **Edit** types them in instead.
+steps, as much as the offsets themselves. **Edit** types them in instead, also with the focuser and wheel away.
 
 ## Polar alignment
 

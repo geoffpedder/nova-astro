@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ask } from '../lib/confirm.svelte'
   import { api } from '../lib/api'
+  import { awayFocuser, currentWheel } from '../lib/filters'
   import { act, nova } from '../lib/state.svelte'
   import AutofocusChart from './AutofocusChart.svelte'
   import DevicePicker from './DevicePicker.svelte'
@@ -9,6 +10,9 @@
   import Panel from './Panel.svelte'
 
   const focuser = $derived(nova.status?.focuser)
+  // With the focuser away, its filter offsets can still be typed in (for the wheel NOVA remembers).
+  const away = $derived(focuser ? null : awayFocuser())
+  const hasWheel = $derived(currentWheel() != null)
   const ready = $derived(focuser?.connected ?? false)
   const moving = $derived(focuser?.isMoving ?? false)
   const stepSizes = [10, 50, 100, 500, 1000]
@@ -83,6 +87,7 @@
 
   {#if !focuser}
     <p class="muted">No focuser found. Is its driver in /etc/nova/indi.env?</p>
+    {#if away && hasWheel}<FilterOffsets focuser={away.focuser} offsets={away.offsets} away />{/if}
   {:else}
     <div class="readout mono">
       {#if focuser.canMoveAbsolute}
@@ -245,7 +250,7 @@
             </p>
           {/if}
         {/if}
-        {#if focuser?.canMoveAbsolute && nova.status?.filterWheel}<FilterOffsets focuser={focuser} />{/if}
+        {#if focuser?.canMoveAbsolute && hasWheel}<FilterOffsets focuser={focuser.name} offsets={focuser.offsets} away={!focuser.connected} />{/if}
       </div>
     {/if}
   {/if}

@@ -1,16 +1,18 @@
 <script lang="ts">
   // Per-filter focus offsets (Focuser panel): typed in or measured; with them on, every filter change moves the
-  // focuser by the difference, instead of refocusing.
+  // focuser by the difference, instead of refocusing. Typed in, they can be set up with the focuser and wheel away.
   import { ask } from '../lib/confirm.svelte'
   import { api } from '../lib/api'
+  import { currentWheel } from '../lib/filters'
   import { act, nova } from '../lib/state.svelte'
-  import type { FocuserStatus } from '../lib/types'
+  import type { FocusOffsetsInfo } from '../lib/types'
 
-  let { focuser }: { focuser: FocuserStatus } = $props()
+  let { focuser, offsets, away = false }: { focuser: string; offsets: FocusOffsetsInfo | null; away?: boolean } = $props()
 
   const wheel = $derived(nova.status?.filterWheel)
-  const filters = $derived((wheel?.names ?? []).map((name, i) => name || `Slot ${i + 1}`))
-  const info = $derived(focuser.offsets)
+  // The names NOVA keeps for the wheel (here or away), so offsets can be typed in before a night out.
+  const filters = $derived((currentWheel()?.names ?? []).map((name, i) => name || `Slot ${i + 1}`))
+  const info = $derived(offsets)
   const measuring = $derived(info?.measuring?.running ?? false)
   const cameraReady = $derived(!!nova.status?.camera?.connected)
 
@@ -29,15 +31,15 @@
   }
 
   async function save() {
-    const offsets: Record<string, number> = {}
-    for (const [filter, value] of Object.entries(draft)) if (value != null && Number.isFinite(value)) offsets[filter] = Math.round(value)
-    if (reference) offsets[reference] = offsets[reference] ?? 0
-    if (await act(() => api.saveFocusOffsets(focuser.name, enabled, reference, offsets))) editing = false
+    const values: Record<string, number> = {}
+    for (const [filter, value] of Object.entries(draft)) if (value != null && Number.isFinite(value)) values[filter] = Math.round(value)
+    if (reference) values[reference] = values[reference] ?? 0
+    if (await act(() => api.saveFocusOffsets(focuser, enabled, reference, values))) editing = false
   }
 
   async function toggle(on: boolean) {
     if (!info) return
-    await act(() => api.saveFocusOffsets(focuser.name, on, info.reference, info.offsets))
+    await act(() => api.saveFocusOffsets(focuser, on, info.reference, info.offsets))
   }
 
   async function measure() {
@@ -117,13 +119,15 @@
         {#if measuring}
           <button class="danger" onclick={() => act(api.cancelFocusOffsets)}>Cancel measuring</button>
         {:else}
-          <button disabled={!cameraReady || !wheel?.connected} title={cameraReady ? 'Autofocus on every filter and work out the offsets' : 'Connect a camera first'}
-            onclick={measure}>Measure…</button
-          >
-          <label class="passes" title="How many times every filter is measured: more passes average out the scatter of single autofocus runs">
-            <input type="number" min="1" max="5" bind:value={passes} /> passes
-          </label>
-          <button class="secondary" onclick={edit}>Edit</button>
+          {#if !away}
+            <button disabled={!cameraReady || !wheel?.connected} title={cameraReady ? 'Autofocus on every filter and work out the offsets' : 'Connect a camera first'}
+              onclick={measure}>Measure…</button
+            >
+            <label class="passes" title="How many times every filter is measured: more passes average out the scatter of single autofocus runs">
+              <input type="number" min="1" max="5" bind:value={passes} /> passes
+            </label>
+          {/if}
+          <button class="secondary" disabled={filters.length === 0} title={filters.length ? '' : 'Name the filters first (Filter wheel)'} onclick={edit}>Edit</button>
         {/if}
       </div>
     {/if}

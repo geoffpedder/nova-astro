@@ -10,6 +10,12 @@ What changed in each release. The newest is first. A release's section here beco
   equipment's drivers from INDI's own source, for when the ready-made packages are broken. `setup.sh` notices INDI
   built this way and leaves it alone (it then leaves out PHD2, whose packages would overwrite it), and `nova doctor`
   shows it as built by hand.
+- **Set up the optical train with the equipment away** (indoors, before a night out): the optics presets, each
+  camera's sensor and the gain and offset it connects with, the filter names and the filter offsets can all be set
+  with nothing connected, and are given to each device when it connects. A camera NOVA has never seen can be added
+  by name, with its sensor typed in; what it reports when it connects replaces that. Filter names are now kept by
+  NOVA as well as the wheel's driver (**Rename filters…** in the Filter wheel panel), so the Plan tab keeps its
+  filters with the wheel away, and filter offsets follow a renamed filter.
 
 ### Fixed
 

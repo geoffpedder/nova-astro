@@ -8,7 +8,9 @@ What changed in each release. The newest is first. A release's section here beco
 
 - **12- or 24-hour times** (⏻ → *Clock on every browser*): every time in the page (the log, image times, the
   Targets chart and list, the Plan tab, file dates) can show as 12-hour or 24-hour. It's one setting on the mini PC,
-  so every browser follows it. **Automatic**, the default, leaves it to each browser's language, as before.
+  so every browser follows it. **Automatic**, the default, leaves it to each browser's language, as before. The time
+  boxes (the Plan tab's *Start after*, *Stop at* and *Stop at a set time*, and the Targets page's *Show the sky at*)
+  follow it too, and take times typed either way ("21:30", "9:30 pm", "9pm").
 
 ## [0.4.1] - 2026-12-09
 

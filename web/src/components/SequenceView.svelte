@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TimeInput from './TimeInput.svelte'
   import { clockHM } from '../lib/clock'
   import { ask } from '../lib/confirm.svelte'
   import { api } from '../lib/api'
@@ -482,7 +483,7 @@
               <option value="Never">never</option>
             </select>
             {#if stopKind === 'time'}
-              <input type="time" value={plan.end.stopAt} onchange={(e) => (plan.end.stopAt = e.currentTarget.value || '05:00')} />
+              <TimeInput value={plan.end.stopAt ?? null} onchange={(v) => (plan.end.stopAt = v ?? '05:00')} />
             {/if}
           </label>
           <div class="checks">
@@ -672,7 +673,7 @@
     font-size: 12px;
     margin-bottom: 8px;
   }
-  .night-end input {
+  .night-end :global(input) {
     width: 7em;
   }
   .checks {

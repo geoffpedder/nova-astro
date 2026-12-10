@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TimeInput from './TimeInput.svelte'
   import { clockHM } from '../lib/clock'
   import { tick, untrack } from 'svelte'
   import { api } from '../lib/api'
@@ -621,7 +622,12 @@
             <div class="layers-menu time-menu panel over" role="group" aria-label="The time the chart shows">
               <label class="stack">
                 Show the sky at
-                <input type="datetime-local" value={localInput(viewTime)} onchange={(e) => setPlan(new Date(e.currentTarget.value).getTime())} />
+                <span class="date-time">
+                  <input type="date" value={localInput(viewTime).slice(0, 10)}
+                    onchange={(e) => e.currentTarget.value && setPlan(new Date(`${e.currentTarget.value}T${localInput(viewTime).slice(11)}`).getTime())} />
+                  <TimeInput value={localInput(viewTime).slice(11)}
+                    onchange={(v) => v && setPlan(new Date(`${localInput(viewTime).slice(0, 10)}T${v}`).getTime())} />
+                </span>
               </label>
               {#if nightSpan}
                 <label class="stack">
@@ -1024,9 +1030,17 @@
     white-space: normal;
     cursor: default;
   }
-  .time-menu input[type='range'],
-  .time-menu input[type='datetime-local'] {
+  .time-menu input[type='range'] {
     width: 100%;
+  }
+  .date-time {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: 6px;
+  }
+  .date-time input {
+    width: 100%;
+    min-width: 0;
   }
   .quick {
     display: flex;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TimeInput from './TimeInput.svelte'
   import { act, nova } from '../lib/state.svelte'
   import { planner, sequenceInbox } from '../lib/inbox.svelte'
   import { formatDec, formatRa, fromStellarium } from '../lib/stellarium'
@@ -33,7 +34,6 @@
 
   const frameTypes: FrameType[] = ['Light', 'Dark', 'Flat', 'Bias']
   const optional = (value: string) => (value.trim() === '' ? null : Number(value))
-  const text = (value: string) => (value.trim() === '' ? null : value.trim())
 
   const totals = $derived.by(() => {
     const rows = plan.rows.filter((r) => r.enabled)
@@ -156,16 +156,11 @@
   <div class="grid when">
     <label title="Local time: wait until then before starting this target (empty: no wait)">
       Start after
-      <input
-        type="time"
-        value={plan.startAfter ?? ''}
-        disabled={running}
-        onchange={(e) => (plan.startAfter = text(e.currentTarget.value))}
-      />
+      <TimeInput value={plan.startAfter ?? null} disabled={running} onchange={(v) => (plan.startAfter = v)} />
     </label>
     <label title="Local time: move on to the next target then (empty: when its frames are done)">
       Stop at
-      <input type="time" value={plan.stopAt ?? ''} disabled={running} onchange={(e) => (plan.stopAt = text(e.currentTarget.value))} />
+      <TimeInput value={plan.stopAt ?? null} disabled={running} onchange={(v) => (plan.stopAt = v)} />
     </label>
     <label title="Wait until the target is this high, and move on when it sinks below (empty: the horizon)">
       Min altitude (°)

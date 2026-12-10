@@ -156,11 +156,11 @@
   <div class="grid when">
     <label title="Local time: wait until then before starting this target (empty: no wait)">
       Start after
-      <TimeInput value={plan.startAfter ?? null} disabled={running} onchange={(v) => (plan.startAfter = v)} />
+      <TimeInput clearable value={plan.startAfter ?? null} disabled={running} onchange={(v) => (plan.startAfter = v)} />
     </label>
     <label title="Local time: move on to the next target then (empty: when its frames are done)">
       Stop at
-      <TimeInput value={plan.stopAt ?? null} disabled={running} onchange={(v) => (plan.stopAt = v)} />
+      <TimeInput clearable value={plan.stopAt ?? null} disabled={running} onchange={(v) => (plan.stopAt = v)} />
     </label>
     <label title="Wait until the target is this high, and move on when it sinks below (empty: the horizon)">
       Min altitude (°)

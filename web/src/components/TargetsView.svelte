@@ -1035,7 +1035,7 @@
   }
   .date-time {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 96px;
+    grid-template-columns: minmax(0, 1fr) 112px;
     gap: 6px;
   }
   .date-time input {

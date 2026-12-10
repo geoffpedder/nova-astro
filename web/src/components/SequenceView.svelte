@@ -673,8 +673,8 @@
     font-size: 12px;
     margin-bottom: 8px;
   }
-  .night-end :global(input) {
-    width: 7em;
+  .night-end :global(.time-wrap) {
+    width: 8.5em;
   }
   .checks {
     display: flex;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockHM, clockTime } from '../lib/clock'
   import { abortExposure, expose, exposure } from '../lib/exposure.svelte'
   import FileBrowserDialog from './FileBrowserDialog.svelte'
   import { api } from '../lib/api'
@@ -248,7 +249,7 @@
         }
         let name =
           shown.openedFile?.replace(/\.(fits?|fts)(\.gz)?$/i, '') ??
-          `Image ${new Date(shown.capturedUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+          `Image ${clockHM(shown.capturedUtc)}`
         try {
           const object = (await api.fitsHeader(shown.id)).find((c) => c.key === 'OBJECT')?.value?.trim()
           if (object) name = object
@@ -323,7 +324,7 @@
   })
 
   const fmt = (n: number) => Math.round(n).toLocaleString()
-  const time = (iso: string) => new Date(iso).toLocaleTimeString()
+  const time = (iso: string) => clockTime(iso)
 </script>
 
 <svelte:window onclick={closeMenuOnOutsideClick} />

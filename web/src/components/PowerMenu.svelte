@@ -8,6 +8,7 @@
   import { download } from '../lib/download'
   import PasswordDialog from './PasswordDialog.svelte'
   import NotificationsDialog from './NotificationsDialog.svelte'
+  import type { ClockChoice } from '../lib/clock'
   import { isCompact, setLayoutChoice, uiLayout, type LayoutChoice } from '../lib/uiLayout.svelte'
 
   // ⏻ in the header: restart or shut down the mini PC, after a confirmation that says what will stop.
@@ -111,6 +112,18 @@
     setLayoutChoice(choice)
   }
 
+  // 12- or 24-hour times: one setting on the mini PC, so every browser shows the same.
+  const clock = $derived(nova.status?.clock ?? 'auto')
+  const clocks: { value: ClockChoice; label: string; title: string }[] = [
+    { value: 'auto', label: 'Automatic', title: "Each browser's language decides (12-hour in the US, 24-hour in most places)" },
+    { value: '12', label: '12-hour', title: 'Times like 9:30 PM' },
+    { value: '24', label: '24-hour', title: 'Times like 21:30' },
+  ]
+  function chooseClock(choice: ClockChoice) {
+    open = false
+    act(() => api.setClockFormat(choice))
+  }
+
   function closeOnOutsideClick(event: MouseEvent) {
     if (open && !(event.target as Element).closest('.power-wrap')) open = false
   }
@@ -149,6 +162,13 @@
       <button role="menuitem" class="item" onclick={() => ((open = false), restoreInput?.click())}
         title="Put back the settings from a backup (this mini PC's or another's); NOVA restarts to finish">Restore settings…</button
       >
+      <hr />
+      <div class="menu-title muted">Clock on every browser</div>
+      {#each clocks as c (c.value)}
+        <button role="menuitemradio" aria-checked={clock === c.value} class="item layout" title={c.title} onclick={() => chooseClock(c.value)}>
+          <span class="tick">{clock === c.value ? '●' : ''}</span>{c.label}
+        </button>
+      {/each}
       <hr />
       <div class="menu-title muted">Layout on this browser{uiLayout.choice === 'auto' ? `: ${isCompact() ? 'compact' : 'desktop'}` : ''}</div>
       {#each layouts as l (l.value)}

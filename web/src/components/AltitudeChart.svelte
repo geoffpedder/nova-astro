@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockHM } from '../lib/clock'
   import type { AltitudeCurve } from '../lib/types'
 
   // A target's altitude through the night: daylight and twilight shaded, the Moon dashed, the
@@ -57,7 +58,7 @@
     start.setMinutes(0, 0, 0)
     for (let t = start.getTime() + 3600_000; t < t1; t += 3600_000) {
       const d = new Date(t)
-      if (d.getHours() % every === 0) ticks.push({ x: x(t), text: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
+      if (d.getHours() % every === 0) ticks.push({ x: x(t), text: clockHM(d) })
     }
     return ticks
   })

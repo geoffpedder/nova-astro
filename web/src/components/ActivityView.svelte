@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockTime } from '../lib/clock'
   import { nova } from '../lib/state.svelte'
 
   // The Activity tab: the whole activity log: newest at the bottom, kept in view unless you've scrolled up to read older entries.
@@ -17,7 +18,7 @@
     if (following) list?.scrollTo({ top: list.scrollHeight })
   })
 
-  const time = (iso: string) => new Date(iso).toLocaleTimeString()
+  const time = (iso: string) => clockTime(iso)
 </script>
 
 <div class="panel activity">

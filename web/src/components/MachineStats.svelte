@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockDateTime } from '../lib/clock'
   import { api } from '../lib/api'
   import { download } from '../lib/download'
   import type { SystemStats, TerminalStatus } from '../lib/types'
@@ -97,7 +98,7 @@
   })
   const update = $derived(updates.status)
   const checkedAt = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null
+    iso ? clockDateTime(iso) : null
   const memPercent = $derived(stats?.memoryUsedBytes != null && stats.memoryTotalBytes ? (100 * stats.memoryUsedBytes) / stats.memoryTotalBytes : null)
 </script>
 

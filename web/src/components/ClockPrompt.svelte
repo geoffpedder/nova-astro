@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockDateTime } from '../lib/clock'
   // The mini PC's clock against this device's, over every tab: with no internet (a dark site, the hotspot) nothing
   // corrects the mini PC's, and the sky NOVA works out, and the time it gives the mount, come from it. A clock that's
   // set from the internet is trusted: then it's this device that's out, and nothing is shown.
@@ -72,7 +73,7 @@
       : `${Math.floor(s / 60)} min ${s % 60} s`
     return `${text} ${ms > 0 ? 'ahead of' : 'behind'}`
   }
-  const clock = (ms: number) => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const clock = (ms: number) => clockDateTime(ms)
 </script>
 
 {#if visible && status}

@@ -92,6 +92,8 @@ export const api = {
   /** Empty removes the nickname. */
   setNickname: (device: string, nickname: string) => post('/api/equipment/nickname', { device, nickname }),
   disconnect: () => post('/api/equipment/disconnect'),
+  /** 12- or 24-hour clock times on every browser, or 'auto'. */
+  setClockFormat: (clock: 'auto' | '12' | '24') => post('/api/display/clock', { clock }),
   /** Saves what's in use now as an equipment profile (originalName: the one to replace or rename). */
   saveEquipmentProfile: (name: string, originalName?: string) => post('/api/equipment/profiles', { name, originalName }),
   /** Puts a profile's devices, drivers and mount connection back (equipment must be disconnected). */

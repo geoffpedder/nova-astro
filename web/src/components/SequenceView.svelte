@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockHM } from '../lib/clock'
   import { ask } from '../lib/confirm.svelte'
   import { api } from '../lib/api'
   import { currentWheel } from '../lib/filters'
@@ -132,7 +133,7 @@
   }
   // Numbers from inputs: empty means "not set" for the optional ones.
   const optional = (value: string) => (value.trim() === '' ? null : Number(value))
-  const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '–')
+  const clock = (iso: string | null) => (iso ? clockHM(iso) : '–')
 
   // Targets sent from the framing tool: fill an empty plan's first target, then add the rest (copying frames).
   $effect(() => {

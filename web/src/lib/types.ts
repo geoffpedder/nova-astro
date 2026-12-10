@@ -1127,6 +1127,8 @@ export interface StatusSnapshot {
   filterNames: FilterWheelNames[] | null
   /** Every focuser's saved filter offsets, here or not. */
   focusOffsets: FocuserOffsets[] | null
+  /** Clock times on every browser: 12- or 24-hour, or 'auto' (each browser's language decides). */
+  clock: 'auto' | '12' | '24'
 }
 
 export interface FilterWheelNames {

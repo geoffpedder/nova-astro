@@ -21,6 +21,7 @@ public sealed record SetPropertyRequest(Dictionary<string, string> Values);
 /// </summary>
 public sealed record OpticsRequest(string Camera, string Name, double FocalLength, double Aperture, string? OriginalName = null);
 public sealed record NicknameRequest(string Device, string? Nickname);
+public sealed record ClockFormatRequest(string? Clock);
 public sealed record SunAvoidanceRequest(double? Degrees = null, bool? Enabled = null);
 
 /// <summary>Seconds the mount is left to settle after every GoTo (0 for none).</summary>
@@ -415,6 +416,20 @@ public static class NovaApi
             {
                 await settings.SetPropertyAsync(device, property, request.Values, ct);
                 log.Info($"{device}: set {property} {string.Join(", ", request.Values.Select(v => $"{v.Key}={v.Value}"))}");
+                return Results.NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
+
+        // 12- or 24-hour times on every browser ("auto": each browser's language decides).
+        api.MapPost("/display/clock", (ClockFormatRequest request, DisplaySettingsService display) =>
+        {
+            try
+            {
+                display.SetClock(request.Clock);
                 return Results.NoContent();
             }
             catch (ArgumentException ex)

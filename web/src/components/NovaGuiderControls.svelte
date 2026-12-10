@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockDateTime } from '../lib/clock'
   import { api } from '../lib/api'
   import { act, nova } from '../lib/state.svelte'
   import { guideView } from '../lib/guideView.svelte'
@@ -120,7 +121,7 @@
     if (ok) act(() => api.guideDarks(darkExposures, darkFrames))
   }
 
-  const when = (utc: string) => new Date(utc).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const when = (utc: string) => clockDateTime(utc)
   const rate = (px: number, arcsec: number | null) => (arcsec != null ? `${arcsec.toFixed(1)}″/s` : `${px.toFixed(1)} px/s`)
 </script>
 

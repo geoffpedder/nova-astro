@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockTime } from '../../lib/clock'
   import { api } from '../../lib/api'
   import { abortExposure, expose, exposure } from '../../lib/exposure.svelte'
   import { mainView } from '../../lib/inbox.svelte'
@@ -110,7 +111,7 @@
   <div class="spacer extra"></div>
   <div class="thumbs extra">
     {#each history as h (h.info.id)}
-      <img src={api.thumbnailUrl(h.info)} alt="Frame from {new Date(h.info.capturedUtc).toLocaleTimeString()}" />
+      <img src={api.thumbnailUrl(h.info)} alt="Frame from {clockTime(h.info.capturedUtc)}" />
     {/each}
   </div>
 </aside>

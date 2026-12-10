@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockDateTime } from '../lib/clock'
   import { onMount, untrack } from 'svelte'
   import { api } from '../lib/api'
   import { auth } from '../lib/auth.svelte'
@@ -132,7 +133,7 @@
 
   const size = (bytes: number) =>
     bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
-  const when = (utc: string) => new Date(utc).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const when = (utc: string) => clockDateTime(utc)
   // What's in this folder, for the line under the list.
   const summary = $derived.by(() => {
     if (!listing) return ''

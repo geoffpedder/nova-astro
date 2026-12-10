@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockTime } from '../lib/clock'
   import { api } from '../lib/api'
   import { imageFloat } from '../lib/floats.svelte'
   import { liveStack } from '../lib/liveStack.svelte'
@@ -26,7 +27,7 @@
     showingStack && stack
       ? `${stack.label}, ${stack.frames} stacked`
       : image
-      ? `${image.durationSeconds} s at ${new Date(image.capturedUtc).toLocaleTimeString()}${hfr != null ? `, HFR ${hfr.toFixed(2)}` : ''}`
+      ? `${image.durationSeconds} s at ${clockTime(image.capturedUtc)}${hfr != null ? `, HFR ${hfr.toFixed(2)}` : ''}`
       : '',
   )
 </script>

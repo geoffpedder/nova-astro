@@ -4,6 +4,12 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **12- or 24-hour times** (⏻ → *Clock on every browser*): every time in the page (the log, image times, the
+  Targets chart and list, the Plan tab, file dates) can show as 12-hour or 24-hour. It's one setting on the mini PC,
+  so every browser follows it. **Automatic**, the default, leaves it to each browser's language, as before.
+
 ## [0.4.1] - 2026-12-09
 
 ### Added

@@ -135,6 +135,10 @@ On a tablet the panels slide out beside the icons, and Targets and Plan cover th
 **Which layout:** ⏻ → *Layout on this browser*: **Automatic** (compact on phones and tablets, desktop otherwise),
 **Desktop** or **Compact**. Each browser remembers its own choice, so an iPad can use either.
 
+**12- or 24-hour times:** ⏻ → *Clock on every browser*: **Automatic** (each browser's language decides: 12-hour
+in the US, 24-hour in most places), **12-hour** or **24-hour**. It's one setting on the mini PC, so every browser
+shows times the same way.
+
 **Pop-outs:** the Webcam tab, the Image tab and the guiding graph (Guiding tab, or under the Guider panel's graph)
 each have **Pop out**, which keeps a small window of it on screen whichever tab is showing. Drag one by its title,
 resize it from its bottom-right corner; ⤢ opens its tab, ✕ or **Pop out** again closes it. Each browser remembers where

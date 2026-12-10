@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockTime } from '../lib/clock'
   // The last few images down the right of the viewer: click one to look at it, pin one to keep it, or pick two to
   // compare side by side or blinking.
   import { api } from '../lib/api'
@@ -34,7 +35,7 @@
     oncollapse: () => void
   } = $props()
 
-  const time = (utc: string) => new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const time = (utc: string) => clockTime(utc)
   const shownId = $derived(viewing ?? latestId)
   // A newer frame arrived while looking at an older one.
   const behind = $derived(viewing != null && latestId != null && viewing !== latestId)

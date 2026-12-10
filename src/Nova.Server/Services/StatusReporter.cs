@@ -39,7 +39,8 @@ public sealed record StatusSnapshot(
     ImageHistoryStatus? ImageHistory = null, FlatPanelStatus? FlatPanel = null, string? Version = null,
     StorageStatus? Storage = null, HotspotStatus? Hotspot = null, MountBluetoothStatus? MountBluetooth = null,
     EquipmentProfilesStatus? EquipmentProfiles = null, LiveStackStatus? LiveStack = null,
-    IReadOnlyList<FilterWheelNames>? FilterNames = null, IReadOnlyList<FocuserOffsets>? FocusOffsets = null);
+    IReadOnlyList<FilterWheelNames>? FilterNames = null, IReadOnlyList<FocuserOffsets>? FocusOffsets = null,
+    string Clock = "auto");
 
 /// <summary>A focuser's saved filter offsets, for setting them up with it away.</summary>
 public sealed record FocuserOffsets(string Focuser, FocusOffsetsInfo Offsets);
@@ -57,7 +58,7 @@ public sealed class StatusReporter(
     NicknameService nicknames, FlatsService flats, IHubContext<NovaHub> hub, ILogger<StatusReporter> logger,
     FocusOffsetService? offsets = null, StorageService? storage = null, HotspotService? hotspot = null,
     MountBluetoothService? mountBluetooth = null, EquipmentProfileService? profiles = null, LiveStackService? liveStack = null,
-    FilterNameService? filterNames = null)
+    FilterNameService? filterNames = null, DisplaySettingsService? display = null)
     : BackgroundService
 {
     public StatusSnapshot GetSnapshot()
@@ -124,7 +125,8 @@ public sealed class StatusReporter(
             profiles?.Status,
             liveStack?.Status,
             filterNames?.All,
-            offsets?.Focusers.Select(f => offsets.For(f) is { } info ? new FocuserOffsets(f, info) : null).OfType<FocuserOffsets>().ToList());
+            offsets?.Focusers.Select(f => offsets.For(f) is { } info ? new FocuserOffsets(f, info) : null).OfType<FocuserOffsets>().ToList(),
+            display?.Clock ?? "auto");
     }
 
     /// <summary>NOVA's version ("0.2.0"; "0.0.0-dev" for a local build), without the build's commit hash.</summary>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockHM } from '../lib/clock'
   import { tick, untrack } from 'svelte'
   import { api } from '../lib/api'
   import { framing, mainView, planner, sequenceInbox, stellariumPick } from '../lib/inbox.svelte'
@@ -259,7 +260,7 @@
   const planLabel = $derived.by(() => {
     if (planAt == null) return 'now'
     const d = new Date(planAt)
-    const clockTime = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    const clockTime = clockHM(d)
     return sameDay(planAt, clock) ? `${clockTime} today` : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${clockTime}`
   })
   const planAway = $derived.by(() => {
@@ -375,7 +376,7 @@
     planning && night ? `Night of ${new Date(night.sunset).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}` : 'Tonight',
   )
 
-  const time = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '–')
+  const time = (iso: string | null | undefined) => (iso ? clockHM(iso) : '–')
   const size = (t: TargetInfo) =>
     t.majorArcmin == null
       ? ''

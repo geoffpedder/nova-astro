@@ -80,6 +80,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateCheckService
 builder.Services.AddSingleton<NetworkService>();
 builder.Services.AddSingleton<SkyTileService>();
 builder.Services.AddSingleton<NicknameService>();
+builder.Services.AddSingleton<DisplaySettingsService>();
 builder.Services.AddSingleton<SetupGuideService>();
 builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddSingleton<FocusOffsetService>();

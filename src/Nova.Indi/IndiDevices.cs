@@ -257,6 +257,17 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
         await Client.SetTextsAsync(Name, "ACTIVE_DEVICES", ct, values);
     }
 
+    // DSLR drivers (gphoto: Canon, Nikon…) learn the sensor from their first frame, and refuse to take one until
+    // CCD_INFO has a pixel size ("Please update the CCD Information…"), so the first frame never comes.
+    public async Task SetSensorAsync(int width, int height, double pixelSize, CancellationToken ct)
+    {
+        var info = await Client.WaitForAsync(Name, "CCD_INFO", _ => true, TimeSpan.FromSeconds(10), ct);
+        var bits = info["CCD_BITSPERPIXEL"]?.TryNumber is > 0 and var b ? b : 16;
+        await Client.SetNumbersAsync(Name, "CCD_INFO", ct,
+            ("CCD_MAX_X", width), ("CCD_MAX_Y", height), ("CCD_PIXEL_SIZE", pixelSize),
+            ("CCD_PIXEL_SIZE_X", pixelSize), ("CCD_PIXEL_SIZE_Y", pixelSize), ("CCD_BITSPERPIXEL", bits));
+    }
+
     public async Task SetOpticsAsync(Optics optics, CancellationToken ct)
     {
         // Since INDI 2.0 every camera has its own SCOPE_INFO, defined once the camera is connected.
@@ -406,7 +417,9 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
             {
                 if (p.State == IndiState.Alert)
                 {
-                    image.TrySetException(new InvalidOperationException("The camera driver reported the exposure failed"));
+                    image.TrySetException(new InvalidOperationException(PixelSize is null
+                        ? "The camera driver reported the exposure failed. It doesn't know its sensor size: type it in under Sensor in the Camera panel"
+                        : "The camera driver reported the exposure failed"));
                     return;
                 }
                 var remaining = p["CCD_EXPOSURE_VALUE"]?.Number ?? 0;

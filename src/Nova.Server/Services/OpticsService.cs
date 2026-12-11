@@ -29,11 +29,12 @@ public sealed record OpticsPresetInfo(string Name, double FocalLength, double Ap
 
 /// <param name="ActivePreset">The preset sent to the driver; its values are repeated at the top level for convenience.</param>
 /// <param name="Present">The driver lists this camera now (connected or not); otherwise it's only remembered.</param>
+/// <param name="SensorFromCamera">Connected, and its driver reports its own pixel size (a DSLR's doesn't: NOVA's is used).</param>
 public sealed record CameraOpticsInfo(
     string Camera, bool Connected, string? ActivePreset, double? FocalLength, double? Aperture,
     double? PixelSize, double? FocalRatio, double? ImageScale, IReadOnlyList<OpticsPresetInfo> Presets,
     int? SensorWidth = null, int? SensorHeight = null, double? DefaultGain = null, double? DefaultOffset = null,
-    bool BuiltInDefaults = false, bool Present = false);
+    bool BuiltInDefaults = false, bool Present = false, bool SensorFromCamera = false);
 
 /// <summary>
 /// Remembers named optics presets, shared by every camera (two cameras on one telescope, or a camera swapped for
@@ -74,6 +75,8 @@ public sealed class OpticsService
             lock (_sync) (saved, library) = (new(_cameras), [.. _presets]);
 
             var hidden = _equipment.Provider.Devices.Select(d => d.Name).Except(cameras.Select(c => c.Name)).ToHashSet();
+            HashSet<string> dslrFilled;
+            lock (_sync) dslrFilled = new(_filled);
             return cameras.Select(c => c.Name).Union(saved.Keys.Where(k => !hidden.Contains(k))).Order().Select(name =>
             {
                 saved.TryGetValue(name, out var presets);
@@ -102,7 +105,8 @@ public sealed class OpticsService
                     presets?.Gain ?? builtIn?.Gain,
                     presets?.Offset ?? builtIn?.Offset,
                     builtIn is not null,
-                    cameras.Any(c => c.Name == name));
+                    cameras.Any(c => c.Name == name),
+                    live is not null && !dslrFilled.Contains(name));
             }).ToList();
         }
     }
@@ -113,7 +117,9 @@ public sealed class OpticsService
         var changed = false;
         foreach (var name in connected)
         {
-            if (_equipment.Provider.GetCamera(name) is not { SensorSize: { } size } camera) continue;
+            // A DSLR's driver learns the width and height from its first frame but never the pixel size: that stays
+            // NOVA's (typed in), and nothing is remembered from a driver that knows neither.
+            if (_equipment.Provider.GetCamera(name) is not { SensorSize: { } size } camera || camera.PixelSize is null) continue;
             lock (_sync)
             {
                 var presets = _cameras.TryGetValue(name, out var existing) ? existing : new CameraOptics(null);
@@ -166,7 +172,10 @@ public sealed class OpticsService
         var name = CheckName(camera);
         if (width is < 16 or > 100_000 || height is < 16 or > 100_000) throw new ArgumentException("Width and height must be between 16 and 100000 pixels");
         if (pixelSize is < 0.5 or > 50) throw new ArgumentException("Pixel size must be between 0.5 and 50 µm");
-        if (_equipment.Provider.Devices.Any(d => d.Name == name && d.IsConnected))
+        var connected = _equipment.Provider.Devices.Any(d => d.Name == name && d.IsConnected);
+        bool filled;
+        lock (_sync) filled = _filled.Contains(name);
+        if (connected && !filled && _equipment.Provider.GetCamera(name)?.PixelSize is not null)
             throw new ArgumentException($"{name} is connected, and its sensor is what it reports");
         pixelSize = Math.Round(pixelSize, 2);
         lock (_sync)
@@ -176,6 +185,41 @@ public sealed class OpticsService
         }
         Save();
         _log.Info($"{name}: sensor {width} × {height}, {pixelSize:0.##} µm pixels (typed in)");
+        // Connected but not knowing its sensor (a DSLR): it needs it before it will take a frame.
+        if (connected) _ = FillSensorAsync(name, CancellationToken.None, replace: true);
+    }
+
+    /// <summary>
+    /// Gives a connected camera whose driver doesn't know its sensor (DSLR drivers until their first frame, which they
+    /// refuse to take without one) the sensor NOVA has for it. True when the driver has a pixel size afterwards.
+    /// </summary>
+    /// <param name="replace">Give it NOVA's even though it has one (NOVA's own, given earlier, then changed).</param>
+    public async Task<bool> FillSensorAsync(string camera, CancellationToken ct, bool replace = false)
+    {
+        if (_equipment.Provider.GetCamera(camera) is not { IsConnected: true } device) return false;
+        if (device.PixelSize is not null && !replace) return true;
+        CameraOptics? saved;
+        lock (_sync) _cameras.TryGetValue(camera, out saved);
+        if (saved is not { SensorWidth: { } w, SensorHeight: { } h, PixelSize: { } p })
+        {
+            _log.Warn($"{camera} doesn't know its sensor size, and won't take a frame until it does. Type it in under " +
+                      "Sensor in the Camera panel (the camera's width and height in pixels, and its pixel size in µm).");
+            return false;
+        }
+        try
+        {
+            await device.SetSensorAsync(w, h, p, ct);
+            for (var i = 0; i < 20 && (device.PixelSize is not { } now || Math.Abs(now - p) > 0.005); i++) await Task.Delay(100, ct);
+            if (device.PixelSize is null) return false;
+            lock (_sync) _filled.Add(camera);
+            _log.Info($"{camera} doesn't report its sensor until its first frame: gave it NOVA's ({w} × {h}, {p:0.##} µm pixels)");
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.Warn($"Couldn't give {camera} its sensor size: {ex.Message}");
+            return false;
+        }
     }
 
     private static string CheckName(string camera)
@@ -316,7 +360,30 @@ public sealed class OpticsService
 
         foreach (var (camera, optics, settings) in due)
             _ = ApplyAsync(camera, optics, settings, CancellationToken.None);
+
+        List<string> fresh;
+        lock (_sync)
+        {
+            _sensorChecked.RemoveWhere(name => !connected.Contains(name));
+            _filled.RemoveWhere(name => !connected.Contains(name));
+            fresh = connected.Where(_sensorChecked.Add).ToList();
+        }
+        foreach (var camera in fresh) _ = FillSensorSoonAsync(camera);
     }
+
+    // Cameras whose current connection has had its sensor checked, and those given NOVA's (so still editable).
+    private readonly HashSet<string> _sensorChecked = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _filled = new(StringComparer.Ordinal);
+
+    private async Task FillSensorSoonAsync(string camera)
+    {
+        // Drivers define CCD_INFO as they connect: give them a moment before deciding it has no pixel size.
+        await Task.Delay(SensorCheckDelay);
+        await FillSensorAsync(camera, CancellationToken.None);
+    }
+
+    /// <summary>How long after a camera connects its sensor is checked (shorter in tests).</summary>
+    public TimeSpan SensorCheckDelay { get; init; } = TimeSpan.FromSeconds(3);
 
     private async Task ApplyAsync(string camera, Optics? optics, CameraSettingsUpdate? settings, CancellationToken ct)
     {

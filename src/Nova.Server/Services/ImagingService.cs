@@ -309,6 +309,7 @@ public sealed class ImagingService(
             _exposure = cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         }
 
+        if (camera.PixelSize is null) await optics.FillSensorAsync(camera.Name, ct); // a DSLR needs it first
         log.Info($"Exposing {durationSeconds.ToString("0.###", CultureInfo.InvariantCulture)}s on {camera.Name}");
         var ended = 0;
         void End()
@@ -397,6 +398,7 @@ public sealed class ImagingService(
         bool rethrow = false, string? target = null, int? frameNumber = null, string? subfolder = null, bool keep = true,
         string? stackAs = null)
     {
+        if (camera.PixelSize is null) await optics.FillSensorAsync(camera.Name, cts.Token); // a DSLR needs it first
         log.Info($"Exposing {duration.ToString("0.###", CultureInfo.InvariantCulture)}s on {camera.Name}");
         try
         {

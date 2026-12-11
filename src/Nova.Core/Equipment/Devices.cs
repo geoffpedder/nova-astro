@@ -143,6 +143,12 @@ public interface ICamera : IDevice
     /// <summary>Full sensor size in (unbinned) pixels, if the driver reports it.</summary>
     (int Width, int Height)? SensorSize => null;
 
+    /// <summary>
+    /// Tells a driver that doesn't know its sensor (DSLR drivers until their first frame) its size in pixels and its
+    /// pixel size in µm. Drivers that always know theirs ignore it.
+    /// </summary>
+    Task SetSensorAsync(int width, int height, double pixelSize, CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>Tells the driver the optics, so FITS headers carry FOCALLEN/APTDIA (INDI's SCOPE_INFO).</summary>
     Task SetOpticsAsync(Optics optics, CancellationToken ct);
 

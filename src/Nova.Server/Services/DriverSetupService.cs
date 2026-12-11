@@ -111,6 +111,32 @@ public sealed partial class DriverSetupService(EquipmentService equipment, IOpti
         }
     }
 
+    /// <summary>
+    /// Stops and starts a running driver, so it looks for its devices again (DSLR drivers only look when they start).
+    /// False when it can't be done now (no control pipe) or the driver isn't one indiserver runs.
+    /// </summary>
+    public async Task<bool> RestartAsync(string driver, string why, CancellationToken ct)
+    {
+        if (!Applicable || equipment.Provider.Drivers is not { Available: true } control) return false;
+        if (!SelectedDrivers(out _).Contains(driver) || !IsInstalled(driver)) return false;
+        await _applying.WaitAsync(ct);
+        try
+        {
+            log.Info($"{why}: restarting {driver}");
+            await control.StopAsync(driver, ct);
+            await Task.Delay(RestartPause, ct);
+            await control.StartAsync(driver, ct);
+            return true;
+        }
+        finally
+        {
+            _applying.Release();
+        }
+    }
+
+    /// <summary>The pause between stopping and starting a driver when restarting it.</summary>
+    public TimeSpan RestartPause { get; init; } = TimeSpan.FromSeconds(1);
+
     // ---- indi.env ----
 
     /// <summary>The drivers listed in INDI_DRIVERS="…".</summary>

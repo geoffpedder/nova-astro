@@ -40,6 +40,7 @@ public sealed class EquipmentService : IAsyncDisposable
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal); // every device seen since NOVA started
     private readonly HashSet<string> _connecting = new(StringComparer.Ordinal);
     private static readonly TimeSpan ReappearSettleTime = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan RetryConnectTime = TimeSpan.FromSeconds(5);
 
     public EquipmentService(IOptions<NovaOptions> options, ActivityLog log)
     {
@@ -425,6 +426,13 @@ public sealed class EquipmentService : IAsyncDisposable
                 var device = SelectableKinds.Select(DeviceFor).FirstOrDefault(d => d?.Name == name);
                 if (device is null || device.IsConnected) return;
                 _log.Info(returning.Contains(name) ? $"{name} is back, reconnecting" : $"{name} appeared, connecting");
+                await ConnectDeviceAsync(device, CancellationToken.None);
+                // A camera just plugged in or switched on can refuse its first connection (a DSLR answers "unknown
+                // model" for a few seconds): try once more.
+                if (device.IsConnected || !EquipmentConnected) return;
+                await Task.Delay(RetryConnectTime);
+                if (device.IsConnected || !EquipmentConnected) return;
+                _log.Info($"Trying {name} again");
                 await ConnectDeviceAsync(device, CancellationToken.None);
             });
         }

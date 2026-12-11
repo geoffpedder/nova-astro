@@ -603,6 +603,8 @@ export interface CameraOpticsInfo {
   imageScale: number | null
   /** The driver lists this camera now (connected or not); otherwise NOVA only remembers it. */
   present: boolean
+  /** Connected, and its driver reports its own pixel size (a DSLR's doesn't: NOVA gives it the one typed in). */
+  sensorFromCamera: boolean
   /** Full sensor in unbinned pixels, as last seen while the camera was connected (or typed in before it ever was). */
   sensorWidth: number | null
   sensorHeight: number | null

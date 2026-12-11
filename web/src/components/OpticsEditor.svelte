@@ -230,7 +230,7 @@
 
     {#if info && !adding}
       <h4 class="sub">Sensor</h4>
-      {#if info.connected}
+      {#if info.connected && info.sensorFromCamera}
         <p class="muted derived mono">{sensorText ?? 'size not reported'}{info.pixelSize ? `, ${info.pixelSize} µm pixels` : ''} (from the camera)</p>
       {:else}
         <div class="fields three">
@@ -241,11 +241,20 @@
         <div class="row actions">
           <button class="secondary" disabled={!sensorValid || !sensorChanged} onclick={saveSensor}>Save sensor</button>
         </div>
-        <p class="muted hint">
-          {sensorText ? 'As last seen, or typed in.' : 'Type it in from the maker\'s page, for framing and the image scale.'} When
-          the camera connects, what it reports is used.
-        </p>
+        {#if info.connected}
+          <p class="muted hint">
+            This camera's driver doesn't report its sensor (DSLRs and mirrorless cameras don't), and won't take a frame
+            without one: NOVA gives it this. Find the size in pixels and the pixel size on the maker's page.
+          </p>
+        {:else}
+          <p class="muted hint">
+            {sensorText ? 'As last seen, or typed in.' : 'Type it in from the maker\'s page, for framing and the image scale.'} When
+            the camera connects, what it reports is used (a DSLR's driver doesn't report one, so it's given this).
+          </p>
+        {/if}
+      {/if}
 
+      {#if !info.connected}
         <h4 class="sub">When it connects</h4>
         <div class="fields">
           <label>Gain<input type="number" min="0" step="1" bind:value={gain} placeholder="driver's" /></label>

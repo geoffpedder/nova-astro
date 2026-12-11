@@ -289,6 +289,19 @@ and gives them to each device when it connects.
   driver's, and follows a rename made in the driver's own settings. With the wheel away, slots can be added or
   removed; connected, the wheel decides how many it has. Filter offsets follow a renamed filter.
 
+**DSLR and mirrorless cameras** (Canon, Nikon, Sony, Fujifilm, through INDI's gphoto drivers such as
+`indi_canon_ccd`):
+
+- **The sensor:** their drivers don't know the sensor until the first frame, and won't take a frame until they do. So
+  type the sensor into **Optics** (width and height in pixels, pixel size in µm, from the maker's page; a Canon EOS R8
+  is 6000 × 4000 at 5.98 µm). NOVA gives it to the driver when the camera connects, and before each exposure if it's
+  still missing. The fields stay editable while such a camera is connected.
+- **Plugging in:** their drivers only look for cameras when they start, so a camera plugged in or switched on later
+  isn't found, and one unplugged and plugged back in is left with a dead link. NOVA notices one of these cameras
+  arriving or leaving on USB and restarts its driver (the activity log says so), then connects it like any device
+  that comes back.
+- **Raw files:** set the camera's own image quality to **RAW**. With it on JPEG, frames come through as 8-bit JPEGs.
+
 **Storage** (Mini PC tab): where frames are saved, on the **Mini PC** (`~/Pictures/Nova`) or a **USB
 drive** plugged into it (in a `Nova` folder on the drive). Each night gets a folder either way
 (`2026-10-10/M 31/...`).

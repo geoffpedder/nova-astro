@@ -4,6 +4,21 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **DSLR and mirrorless cameras plugged in after the driver started** (Canon, Nikon, Sony, Fujifilm): their INDI
+  drivers (gphoto) only look for cameras when they start, so a camera plugged in or switched on later was never
+  found, and one unplugged and plugged back in was left with a dead link. NOVA now notices such a camera arriving or
+  leaving on USB, restarts its driver, and connects it again. A device that comes back and refuses its first
+  connection (a camera just switched on) is tried once more.
+
+### Fixed
+
+- **DSLR exposures failed every time** (*"Please update the CCD Information…"*, then *Exposure failed*): their drivers
+  won't take a frame until they know the sensor's pixel size, and they only learn it from a frame. NOVA now gives the
+  driver the sensor typed in under **Optics** when the camera connects, and before an exposure if it's missing; the
+  sensor can be typed in with the camera connected. Without one, the failure now says what to do.
+
 ## [0.4.2] - 2026-12-10
 
 ### Added

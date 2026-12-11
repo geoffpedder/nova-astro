@@ -282,6 +282,10 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
         return current.Label.Trim();
     }
 
+    // gphoto's "autoexposuremode" (Canon): what the mode dial is on.
+    public string? ShootingMode =>
+        Client.GetProperty(Name, "autoexposuremode")?.Elements.Values.FirstOrDefault(e => e.IsOn)?.Label.Trim();
+
     public IReadOnlyList<ExposurePreset>? ExposurePresets =>
         Client.GetProperty(Name, "CCD_EXPOSURE_PRESETS") is { Elements.Count: > 0 } presets
             ? presets.Elements.Values.Select(e => ParseShutterSpeed(e.Label) is { } s ? new ExposurePreset(e.Label.Trim(), s) : null)
@@ -488,9 +492,10 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
                     image.TrySetException(new InvalidOperationException(PixelSize is null
                         ? "The camera driver reported the exposure failed. It doesn't know its sensor size: type it in under Sensor in the Camera panel"
                         : IsDslr && duration < 1
-                            // Under 1 s INDI's DSLR driver uses the camera's own shutter speed, which fails on some
-                            // cameras (a Canon EOS R8: the picture is taken but never found); 1 s and up use bulb.
-                            ? "The camera driver reported the exposure failed. With this camera, INDI's DSLR driver can't take exposures shorter than 1 s yet: use 1 s or longer"
+                            // Under 1 s INDI's DSLR driver uses the camera's own shutter speed when it has them (mode
+                            // dial on M), which fails on some cameras (a Canon EOS R8: the picture is taken but never
+                            // found). On B there are none, so it uses bulb, which works.
+                            ? "The camera driver reported the exposure failed. For exposures shorter than 1 s, set the camera's mode dial to B (bulb), or use 1 s or longer"
                             : "The camera driver reported the exposure failed"));
                     return;
                 }

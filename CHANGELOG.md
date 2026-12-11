@@ -16,9 +16,11 @@ What changed in each release. The newest is first. A release's section here beco
   awake. On a Canon EOS it also turns auto power off off, and **Disconnect equipment** puts back what it had.
 - **ISO for DSLRs** in the Camera panel (and on the compact layout's shooting bar, in place of gain), and an ISO
   column in place of gain and offset in the Plan tab when the camera is a DSLR.
-- **A DSLR's shutter speeds under 1 s** (1/50…) to pick from next to the exposure time. Where INDI's DSLR driver
-  can't take them (a Canon EOS R8: the picture is taken but never found), the failure says to use 1 s or longer,
-  and automatic flats with a DSLR stay at 1 s or longer.
+- **Exposures under 1 s with a DSLR:** with the mode dial on M, INDI's DSLR driver takes them at the camera's own
+  shutter speed, which fails on some cameras (a Canon EOS R8: the picture is taken but never found); on B (bulb)
+  they work. The failure now says to set the dial to B, and the activity log suggests it when a Canon connects on
+  another mode. On M, the camera's shutter speeds under 1 s (1/50…) can be picked next to the exposure time.
+  Automatic flats with a DSLR stay at 1 s or longer.
 
 ### Fixed
 

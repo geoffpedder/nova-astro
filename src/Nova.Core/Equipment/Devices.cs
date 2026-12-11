@@ -174,6 +174,9 @@ public interface ICamera : IDevice
     /// </summary>
     IReadOnlyList<ExposurePreset>? ExposurePresets => null;
 
+    /// <summary>A DSLR's shooting mode as the camera reports it ("Manual", "Bulb"), or null.</summary>
+    string? ShootingMode => null;
+
     /// <summary>Puts back the auto power off setting <see cref="PreventSleepAsync"/> returned.</summary>
     Task AllowSleepAsync(string setting, CancellationToken ct) => Task.CompletedTask;
 

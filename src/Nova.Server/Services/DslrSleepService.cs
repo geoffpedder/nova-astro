@@ -56,6 +56,10 @@ public sealed class DslrSleepService
     {
         await Task.Delay(ConnectDelay);
         if (_equipment.Provider.GetCamera(camera) is not { IsConnected: true, IsDslr: true } device) return;
+        // On M, INDI's DSLR driver takes exposures under 1 s at the camera's shutter speed, which fails on some
+        // cameras (a Canon EOS R8); on B it uses bulb for everything, which works.
+        if (device.ShootingMode is { } mode && !mode.Equals("Bulb", StringComparison.OrdinalIgnoreCase))
+            _log.Info($"{camera} is on {mode}: for exposures shorter than 1 s, set its mode dial to B (bulb)");
         // Every DSLR is nudged: even "0" (off) only stretched a Canon EOS R8's sleep from 30 s to about 6 minutes,
         // while sending it its ISO every 15 s kept it awake with auto power off at 60 s.
         {

@@ -303,10 +303,12 @@ and gives them to each device when it connects.
   the next time NOVA disconnects it).
 - **ISO:** the Camera panel has an **ISO** list in place of gain, and the Plan tab's rows have an **ISO** column in
   place of gain and offset.
-- **Short exposures:** next to the exposure time, a list offers the camera's own shutter speeds under 1 s (1/50…).
-  Under 1 s INDI's DSLR driver uses the camera's shutter speed rather than bulb, and with some cameras that fails
-  (on a Canon EOS R8 the picture is taken but never found): NOVA then says to use 1 s or longer. Automatic flats
-  with a DSLR stay at 1 s or longer, the panel's brightness doing the rest.
+- **Mode dial on B (bulb):** on M, INDI's DSLR driver takes exposures under 1 s at the camera's own shutter speed,
+  and with some cameras that fails (on a Canon EOS R8 the picture is taken but never found). On B the camera has no
+  shutter speeds to set, so every exposure, short ones too, uses bulb, which works. NOVA mentions it in the activity
+  log when a Canon connects on another mode. On M, a list next to the exposure time offers the camera's shutter
+  speeds under 1 s (1/50…), for cameras where they work. Automatic flats with a DSLR stay at 1 s or longer, as bulb
+  timing is only good to a few hundredths of a second.
 - **Plugging in:** their drivers only look for cameras when they start, so a camera plugged in or switched on later
   isn't found, and one unplugged and plugged back in is left with a dead link. NOVA notices one of these cameras
   arriving or leaving on USB and restarts its driver (the activity log says so), then connects it like any device

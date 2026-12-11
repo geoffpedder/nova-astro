@@ -139,6 +139,13 @@ export interface CameraStatus {
   connected: boolean
   state: CameraState
   controls: CameraControls | null
+  /** A DSLR's shutter speeds under 1 s ("1/50"), to pick from; null for other cameras. */
+  shortExposures: ExposurePreset[] | null
+}
+
+export interface ExposurePreset {
+  label: string
+  seconds: number
 }
 
 /** Coordinates are J2000 (converted from the mount's JNow, which is also given). */
@@ -226,6 +233,8 @@ export interface SequenceRow {
   binning: number | null
   frameType: FrameType
   enabled: boolean
+  /** A DSLR's ISO ("800"), in place of gain and offset; null keeps the camera's. */
+  iso?: string | null
 }
 
 export interface SequenceTarget {

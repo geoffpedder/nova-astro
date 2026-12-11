@@ -282,6 +282,24 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
         return current.Label.Trim();
     }
 
+    public IReadOnlyList<ExposurePreset>? ExposurePresets =>
+        Client.GetProperty(Name, "CCD_EXPOSURE_PRESETS") is { Elements.Count: > 0 } presets
+            ? presets.Elements.Values.Select(e => ParseShutterSpeed(e.Label) is { } s ? new ExposurePreset(e.Label.Trim(), s) : null)
+                .OfType<ExposurePreset>().DistinctBy(p => p.Seconds).OrderBy(p => p.Seconds).ToList()
+            : null;
+
+    /// <summary>A shutter speed as gphoto labels it ("1/50", "0.3", "2.5", "30") in seconds, or null.</summary>
+    public static double? ParseShutterSpeed(string label)
+    {
+        var text = label.Trim().TrimEnd('s', '"').Trim();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var slash = text.IndexOf('/');
+        if (slash > 0)
+            return double.TryParse(text[..slash], inv, out var n) && double.TryParse(text[(slash + 1)..], inv, out var d) && n > 0 && d > 0
+                ? n / d : null;
+        return double.TryParse(text, inv, out var seconds) && seconds > 0 ? seconds : null;
+    }
+
     public async Task KeepAliveAsync(CancellationToken ct)
     {
         if (Client.GetProperty(Name, "CCD_ISO")?.Elements.Values.FirstOrDefault(e => e.IsOn) is { } iso)
@@ -469,7 +487,11 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
                 {
                     image.TrySetException(new InvalidOperationException(PixelSize is null
                         ? "The camera driver reported the exposure failed. It doesn't know its sensor size: type it in under Sensor in the Camera panel"
-                        : "The camera driver reported the exposure failed"));
+                        : IsDslr && duration < 1
+                            // Under 1 s INDI's DSLR driver uses the camera's own shutter speed, which fails on some
+                            // cameras (a Canon EOS R8: the picture is taken but never found); 1 s and up use bulb.
+                            ? "The camera driver reported the exposure failed. With this camera, INDI's DSLR driver can't take exposures shorter than 1 s yet: use 1 s or longer"
+                            : "The camera driver reported the exposure failed"));
                     return;
                 }
                 var remaining = p["CCD_EXPOSURE_VALUE"]?.Number ?? 0;

@@ -136,7 +136,15 @@
         <button class:on={exposure.duration === p} onclick={() => ((exposure.duration = p), (menu = null))}>{p} s</button>
       {/each}
     </div>
-    <label class="custom">Seconds <input type="number" min="0" max="3600" step="0.5" bind:value={exposure.duration} /></label>
+    {#if camera?.shortExposures?.length}
+      <!-- A DSLR's own shutter speeds under 1 s. -->
+      <div class="presets short">
+        {#each camera.shortExposures as p (p.seconds)}
+          <button class:on={Math.abs(exposure.duration - p.seconds) < 1e-6} onclick={() => ((exposure.duration = p.seconds), (menu = null))}>{p.label}</button>
+        {/each}
+      </div>
+    {/if}
+    <label class="custom">Seconds <input type="number" min="0" max="3600" step="any" bind:value={exposure.duration} /></label>
   </div>
 {/if}
 
@@ -350,6 +358,12 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 4px;
+  }
+  .presets.short {
+    grid-template-columns: repeat(4, 1fr);
+    max-height: 140px;
+    overflow-y: auto;
+    margin-top: 6px;
   }
   .presets button {
     all: unset;

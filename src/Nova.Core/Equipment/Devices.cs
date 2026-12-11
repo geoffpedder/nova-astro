@@ -107,6 +107,9 @@ public sealed record CameraControls(
     bool? DewHeater = null,
     ChoiceSetting? Iso = null);
 
+/// <summary>One of a DSLR's shutter speeds: as the camera labels it ("1/50") and in seconds.</summary>
+public sealed record ExposurePreset(string Label, double Seconds);
+
 /// <summary>A setting picked from a list (a DSLR's ISO: "Auto", "100", "200"…); Value is the one in use.</summary>
 public sealed record ChoiceSetting(IReadOnlyList<string> Choices, string? Value);
 
@@ -165,6 +168,11 @@ public interface ICamera : IDevice
     /// setting it had ("30", in seconds), to put back later, or null when it has none or it was already off.
     /// </summary>
     Task<string?> PreventSleepAsync(CancellationToken ct) => Task.FromResult<string?>(null);
+
+    /// <summary>
+    /// The shutter speeds a DSLR offers ("1/50", "0.3", "30"), shortest first; null for cameras that take any time.
+    /// </summary>
+    IReadOnlyList<ExposurePreset>? ExposurePresets => null;
 
     /// <summary>Puts back the auto power off setting <see cref="PreventSleepAsync"/> returned.</summary>
     Task AllowSleepAsync(string setting, CancellationToken ct) => Task.CompletedTask;

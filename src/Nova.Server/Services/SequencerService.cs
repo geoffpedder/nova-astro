@@ -293,7 +293,7 @@ public sealed class SequencerService
         public string? FlipNote;
         /// <summary>The flip this warning was for (its due time), so each flip is announced once.</summary>
         public DateTime? FlipWarnedFor;
-        public (double? Gain, double? Offset, int? Binning, FrameType? Type) Applied;
+        public (double? Gain, double? Offset, int? Binning, FrameType? Type, string? Iso) Applied;
 
         /// <summary>Starting the next target: keep what describes the equipment and the night, not the target.</summary>
         public void TakeOver(RunState previous)
@@ -937,7 +937,7 @@ public sealed class SequencerService
 
     private async Task ApplyCameraAsync(SequenceRow row, RunState state, CancellationToken ct)
     {
-        var wanted = (row.Gain, row.Offset, row.Binning, (FrameType?)row.FrameType);
+        var wanted = (row.Gain, row.Offset, row.Binning, (FrameType?)row.FrameType, row.Iso);
         if (wanted == state.Applied) return;
         var camera = _equipment.Camera ?? throw new InvalidOperationException("The camera went away");
         var controls = camera.Controls;
@@ -945,7 +945,8 @@ public sealed class SequencerService
             Gain: controls.Gain is null ? null : row.Gain,
             Offset: controls.Offset is null ? null : row.Offset,
             Binning: controls.Binning is null ? null : row.Binning,
-            FrameType: controls.FrameType is null ? null : row.FrameType), ct);
+            FrameType: controls.FrameType is null ? null : row.FrameType,
+            Iso: controls.Iso is null || string.IsNullOrWhiteSpace(row.Iso) ? null : row.Iso), ct);
         state.Applied = wanted;
     }
 

@@ -35,6 +35,13 @@
   const frameTypes: FrameType[] = ['Light', 'Dark', 'Flat', 'Bias']
   const optional = (value: string) => (value.trim() === '' ? null : Number(value))
 
+  // A DSLR has ISO instead of gain and offset: its own list when connected, the usual steps when it's away.
+  const camera = $derived(nova.status?.camera)
+  const isoChoices = $derived(camera?.controls?.iso?.choices ?? ['Auto', '100', '200', '400', '800', '1600', '3200', '6400', '12800'])
+  const dslr = $derived(
+    camera?.controls?.iso != null || /DSLR/i.test(camera?.name ?? '') || plan.rows.some((r) => r.iso != null && r.iso !== ''),
+  )
+
   const totals = $derived.by(() => {
     const rows = plan.rows.filter((r) => r.enabled)
     const frames = rows.reduce((n, r) => n + (r.count || 0), 0)
@@ -196,8 +203,12 @@
         <th>Filter</th>
         <th>Exposure (s)</th>
         <th>Count</th>
-        <th title="Empty: keep the camera's setting">Gain</th>
-        <th title="Empty: keep the camera's setting">Offset</th>
+        {#if dslr}
+          <th title="Empty: keep the camera's setting">ISO</th>
+        {:else}
+          <th title="Empty: keep the camera's setting">Gain</th>
+          <th title="Empty: keep the camera's setting">Offset</th>
+        {/if}
         <th title="Empty: keep the camera's setting">Bin</th>
         <th>Type</th>
         <th>Time</th>
@@ -235,24 +246,34 @@
               <input type="number" min="0" step="1" bind:value={row.count} disabled={running} aria-label="Count" />
             {/if}
           </td>
-          <td>
-            <input
-              type="number"
-              value={row.gain ?? ''}
-              disabled={running}
-              oninput={(e) => (row.gain = optional(e.currentTarget.value))}
-              aria-label="Gain"
-            />
-          </td>
-          <td>
-            <input
-              type="number"
-              value={row.offset ?? ''}
-              disabled={running}
-              oninput={(e) => (row.offset = optional(e.currentTarget.value))}
-              aria-label="Offset"
-            />
-          </td>
+          {#if dslr}
+            <td>
+              <select value={row.iso ?? ''} disabled={running} onchange={(e) => (row.iso = e.currentTarget.value || null)} aria-label="ISO">
+                <option value="">—</option>
+                {#each isoChoices as choice (choice)}<option value={choice}>{choice}</option>{/each}
+                {#if row.iso && !isoChoices.includes(row.iso)}<option value={row.iso}>{row.iso}</option>{/if}
+              </select>
+            </td>
+          {:else}
+            <td>
+              <input
+                type="number"
+                value={row.gain ?? ''}
+                disabled={running}
+                oninput={(e) => (row.gain = optional(e.currentTarget.value))}
+                aria-label="Gain"
+              />
+            </td>
+            <td>
+              <input
+                type="number"
+                value={row.offset ?? ''}
+                disabled={running}
+                oninput={(e) => (row.offset = optional(e.currentTarget.value))}
+                aria-label="Offset"
+              />
+            </td>
+          {/if}
           <td>
             <input
               type="number"

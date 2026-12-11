@@ -4,7 +4,9 @@ using Nova.Server.Hubs;
 
 namespace Nova.Server.Services;
 
-public sealed record CameraStatus(string Name, bool Connected, CameraState State, CameraControls? Controls);
+/// <param name="ShortExposures">A DSLR's shutter speeds under 1 s ("1/50"), to pick from; null for other cameras.</param>
+public sealed record CameraStatus(string Name, bool Connected, CameraState State, CameraControls? Controls,
+    IReadOnlyList<ExposurePreset>? ShortExposures = null);
 
 /// <param name="RaHours">J2000 (converted from the mount's JNow).</param>
 /// <param name="HourAngle">Hours from the meridian (negative: still rising in the east), when the site is known.</param>
@@ -80,7 +82,8 @@ public sealed class StatusReporter(
             equipment.VisibleDevices,
             equipment.Selection,
             camera is null ? null : new CameraStatus(camera.Name, camera.IsConnected, camera.State,
-                camera.IsConnected ? camera.Controls : null),
+                camera.IsConnected ? camera.Controls : null,
+                camera.IsConnected && camera.IsDslr ? camera.ExposurePresets?.Where(p => p.Seconds < 1).ToList() : null),
             mount is null ? null : new MountStatus(mount.Name, mount.IsConnected, mount.State,
                 j2000.RaHours, j2000.DecDegrees, j2000.RaText, j2000.DecText, coords.RaText, coords.DecText,
                 mount.IsConnected ? mount.SideOfPier : null,

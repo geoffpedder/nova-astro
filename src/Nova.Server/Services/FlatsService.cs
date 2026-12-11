@@ -174,6 +174,10 @@ public sealed class FlatsService
         var panel = settings.UsePanel && _equipment.FlatPanel is { IsConnected: true, HasLight: true } p ? p : null;
         var coverWasOpen = panel is { HasCover: true, CoverClosed: false };
         var camera = _equipment.Camera is { IsConnected: true } c ? c : throw new InvalidOperationException("No camera connected");
+        // INDI's DSLR driver can't be trusted under 1 s (it fails on a Canon EOS R8): flats stay at 1 s or longer,
+        // the panel's brightness doing the rest.
+        if (camera.IsDslr && settings.MinExposure < 1)
+            settings = settings with { MinExposure = 1, MaxExposure = Math.Max(settings.MaxExposure, 1) };
         var target = settings.TargetPercent / 100 * FullScale;
         var name = string.IsNullOrWhiteSpace(request.Name) ? DateTime.Now.ToString("HH-mm") : request.Name.Trim();
         var tests = new List<FlatTest>();

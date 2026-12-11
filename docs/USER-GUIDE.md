@@ -301,7 +301,12 @@ and gives them to each device when it connects.
   every 15 seconds, which counts as using it and keeps it awake. On a Canon EOS it also turns the camera's auto power
   off off, and **Disconnect equipment** puts back what it had (unplugged without disconnecting, it stays off until
   the next time NOVA disconnects it).
-- **ISO:** the Camera panel has an **ISO** list in place of gain.
+- **ISO:** the Camera panel has an **ISO** list in place of gain, and the Plan tab's rows have an **ISO** column in
+  place of gain and offset.
+- **Short exposures:** next to the exposure time, a list offers the camera's own shutter speeds under 1 s (1/50…).
+  Under 1 s INDI's DSLR driver uses the camera's shutter speed rather than bulb, and with some cameras that fails
+  (on a Canon EOS R8 the picture is taken but never found): NOVA then says to use 1 s or longer. Automatic flats
+  with a DSLR stay at 1 s or longer, the panel's brightness doing the rest.
 - **Plugging in:** their drivers only look for cameras when they start, so a camera plugged in or switched on later
   isn't found, and one unplugged and plugged back in is left with a dead link. NOVA notices one of these cameras
   arriving or leaving on USB and restarts its driver (the activity log says so), then connects it like any device

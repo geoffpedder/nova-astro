@@ -344,12 +344,26 @@
       type="number"
       min="0"
       max="3600"
-      step="0.5"
+      step="any"
       bind:value={exposure.duration}
       disabled={!!nova.exposure || !nova.status?.camera?.connected}
       aria-label="Exposure (seconds)"
       title="Exposure in seconds (the same as the Camera panel's)"
     /><span class="unit muted">s</span>
+    {#if nova.status?.camera?.shortExposures?.length}
+      <!-- A DSLR's own shutter speeds under 1 s ("1/50"). -->
+      <select
+        class="speeds"
+        value={nova.status.camera.shortExposures.find((p) => Math.abs(p.seconds - exposure.duration) < 1e-6)?.seconds ?? ''}
+        disabled={!!nova.exposure}
+        onchange={(e) => e.currentTarget.value && (exposure.duration = Number(e.currentTarget.value))}
+        aria-label="Shutter speed"
+        title="The camera's shutter speeds under 1 s"
+      >
+        <option value="">1/…</option>
+        {#each nova.status.camera.shortExposures as p (p.seconds)}<option value={p.seconds}>{p.label}</option>{/each}
+      </select>
+    {/if}
     {#if nova.exposure}
       <button
         class="danger small shoot"
@@ -878,6 +892,14 @@
     border-radius: var(--radius) 0 0 var(--radius);
     border-right: none;
     text-align: right;
+  }
+  .shoot-group .speeds {
+    width: auto;
+    padding: 2px 4px;
+    font-size: 12px;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
   }
   .shoot-group .unit {
     display: flex;

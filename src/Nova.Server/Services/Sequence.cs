@@ -14,10 +14,12 @@ public sealed record SequenceTarget(string Name, string Ra, string Dec, double? 
 
 /// <summary>One line of the exposure plan: <see cref="Count"/> frames of <see cref="ExposureSeconds"/> through a filter.</summary>
 /// <param name="Filter">Filter name as the wheel knows it; null to leave the wheel alone.</param>
-/// <param name="Gain">Null keeps the camera's current setting; likewise Offset and Binning.</param>
+/// <param name="Gain">Null keeps the camera's current setting; likewise Offset, Binning and Iso.</param>
+/// <param name="Iso">A DSLR's ISO ("800"), in place of gain and offset.</param>
 public sealed record SequenceRow(
     string? Filter, double ExposureSeconds, int Count,
-    double? Gain = null, double? Offset = null, int? Binning = null, FrameType FrameType = FrameType.Light, bool Enabled = true);
+    double? Gain = null, double? Offset = null, int? Binning = null, FrameType FrameType = FrameType.Light, bool Enabled = true,
+    string? Iso = null);
 
 /// <param name="CoolTo">Sensor temperature to cool to (°C) before imaging, when <see cref="CoolCamera"/>.</param>
 /// <param name="CenterTarget">Slew to the target and plate solve until centred.</param>

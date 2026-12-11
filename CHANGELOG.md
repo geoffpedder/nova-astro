@@ -14,7 +14,11 @@ What changed in each release. The newest is first. A release's section here beco
 - **DSLRs stay awake while connected:** their own auto power off (30 s on a Canon EOS R8) put them to sleep between
   frames. While one is connected and idle, NOVA sends it the ISO it already has every 15 seconds, which keeps it
   awake. On a Canon EOS it also turns auto power off off, and **Disconnect equipment** puts back what it had.
-- **ISO for DSLRs** in the Camera panel (and on the compact layout's shooting bar, in place of gain).
+- **ISO for DSLRs** in the Camera panel (and on the compact layout's shooting bar, in place of gain), and an ISO
+  column in place of gain and offset in the Plan tab when the camera is a DSLR.
+- **A DSLR's shutter speeds under 1 s** (1/50…) to pick from next to the exposure time. Where INDI's DSLR driver
+  can't take them (a Canon EOS R8: the picture is taken but never found), the failure says to use 1 s or longer,
+  and automatic flats with a DSLR stay at 1 s or longer.
 
 ### Fixed
 

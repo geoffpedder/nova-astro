@@ -257,6 +257,44 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
         await Client.SetTextsAsync(Name, "ACTIVE_DEVICES", ct, values);
     }
 
+    private static readonly HashSet<string> GphotoDrivers =
+        ["indi_canon_ccd", "indi_nikon_ccd", "indi_sony_ccd", "indi_fuji_ccd", "indi_gphoto_ccd"];
+
+    public bool IsDslr =>
+        Client.GetProperty(Name, "DRIVER_INFO") is { } info
+        && (GphotoDrivers.Contains(info["DRIVER_EXEC"]?.Text ?? "")
+            || (info["DRIVER_NAME"]?.Text ?? "").Contains("GPhoto", StringComparison.OrdinalIgnoreCase));
+
+    // The camera's own setting, as gphoto lists it: one switch per choice, labelled in seconds ("30"), "0" being off.
+    private const string AutoPowerOff = "autopoweroff";
+
+    public async Task<string?> PreventSleepAsync(CancellationToken ct)
+    {
+        if (Client.GetProperty(Name, AutoPowerOff) is not { } setting) return null;
+        // "0" is off (an EOS R8 still sleeps after a few minutes, hence the nudging too); a camera without it gets its
+        // longest time.
+        var off = setting.Elements.Values.FirstOrDefault(e => e.Label.Trim() == "0")
+                  ?? setting.Elements.Values.Where(e => double.TryParse(e.Label.Trim(), System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0)
+                      .MaxBy(e => double.Parse(e.Label.Trim(), System.Globalization.CultureInfo.InvariantCulture));
+        var current = setting.Elements.Values.FirstOrDefault(e => e.IsOn);
+        if (off is null || current is null || current.Name == off.Name) return null;
+        await Client.SetSwitchesAsync(Name, AutoPowerOff, ct, (off.Name, true));
+        return current.Label.Trim();
+    }
+
+    public async Task KeepAliveAsync(CancellationToken ct)
+    {
+        if (Client.GetProperty(Name, "CCD_ISO")?.Elements.Values.FirstOrDefault(e => e.IsOn) is { } iso)
+            await Client.SetSwitchesAsync(Name, "CCD_ISO", ct, (iso.Name, true));
+    }
+
+    public async Task AllowSleepAsync(string setting, CancellationToken ct)
+    {
+        if (Client.GetProperty(Name, AutoPowerOff) is not { } property) return;
+        var choice = property.Elements.Values.FirstOrDefault(e => e.Label.Trim() == setting);
+        if (choice is not null && !choice.IsOn) await Client.SetSwitchesAsync(Name, AutoPowerOff, ct, (choice.Name, true));
+    }
+
     // DSLR drivers (gphoto: Canon, Nikon…) learn the sensor from their first frame, and refuse to take one until
     // CCD_INFO has a pixel size ("Please update the CCD Information…"), so the first frame never comes.
     public async Task SetSensorAsync(int width, int height, double pixelSize, CancellationToken ct)
@@ -307,7 +345,11 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
                 ToSetting(FindElement(OffsetSources)),
                 ToSetting(Client.GetProperty(Name, "CCD_BINNING")?["HOR_BIN"]),
                 frameType,
-                DewHeaterElement?.TryNumber is { } heater ? heater > 0 : null);
+                DewHeaterElement?.TryNumber is { } heater ? heater > 0 : null,
+                Client.GetProperty(Name, "CCD_ISO") is { Elements.Count: > 0 } iso
+                    ? new ChoiceSetting(iso.Elements.Values.Select(e => e.Label.Trim()).ToList(),
+                        iso.Elements.Values.FirstOrDefault(e => e.IsOn)?.Label.Trim())
+                    : null);
         }
     }
 
@@ -325,6 +367,14 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
             var element = RequireProperty("CCD_BINNING", "binning")["HOR_BIN"];
             Validate("Binning", binning, element);
             await Client.SetNumbersAsync(Name, "CCD_BINNING", ct, ("HOR_BIN", binning), ("VER_BIN", binning));
+        }
+        if (update.Iso is { } isoChoice)
+        {
+            // A DSLR's ISO (gphoto drivers): one switch per choice, labelled "100", "200"…
+            var iso = RequireProperty("CCD_ISO", "ISO");
+            var choice = iso.Elements.Values.FirstOrDefault(e => e.Label.Trim() == isoChoice.Trim())
+                         ?? throw new ArgumentException($"{Name} has no ISO {isoChoice}");
+            await Client.SetSwitchesAsync(Name, "CCD_ISO", ct, (choice.Name, true));
         }
         if (update.Gain is { } gain) await SetFirstAsync(GainSources, "Gain", gain, ct);
         if (update.Offset is { } offset) await SetFirstAsync(OffsetSources, "Offset", offset, ct);

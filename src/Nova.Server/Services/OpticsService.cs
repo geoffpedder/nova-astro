@@ -106,7 +106,7 @@ public sealed class OpticsService
                     presets?.Offset ?? builtIn?.Offset,
                     builtIn is not null,
                     cameras.Any(c => c.Name == name),
-                    live is not null && !dslrFilled.Contains(name));
+                    live is not null && !dslrFilled.Contains(name) && _equipment.Provider.GetCamera(name)?.IsDslr != true);
             }).ToList();
         }
     }
@@ -175,7 +175,7 @@ public sealed class OpticsService
         var connected = _equipment.Provider.Devices.Any(d => d.Name == name && d.IsConnected);
         bool filled;
         lock (_sync) filled = _filled.Contains(name);
-        if (connected && !filled && _equipment.Provider.GetCamera(name)?.PixelSize is not null)
+        if (connected && !filled && _equipment.Provider.GetCamera(name) is { IsDslr: false, PixelSize: not null })
             throw new ArgumentException($"{name} is connected, and its sensor is what it reports");
         pixelSize = Math.Round(pixelSize, 2);
         lock (_sync)
@@ -193,6 +193,19 @@ public sealed class OpticsService
     /// Gives a connected camera whose driver doesn't know its sensor (DSLR drivers until their first frame, which they
     /// refuse to take without one) the sensor NOVA has for it. True when the driver has a pixel size afterwards.
     /// </summary>
+    /// <summary>
+    /// Before a frame, and when a camera connects: makes sure its driver has a sensor it uses. A DSLR's driver is
+    /// given NOVA's once per connection even when it shows one, as it may show a pixel size it saved without using it.
+    /// </summary>
+    public Task<bool> EnsureSensorAsync(string camera, CancellationToken ct)
+    {
+        if (_equipment.Provider.GetCamera(camera) is not { IsConnected: true } device) return Task.FromResult(false);
+        bool given;
+        lock (_sync) given = _filled.Contains(camera);
+        if (device.IsDslr && !given) return FillSensorAsync(camera, ct, replace: true);
+        return device.PixelSize is null ? FillSensorAsync(camera, ct) : Task.FromResult(true);
+    }
+
     /// <param name="replace">Give it NOVA's even though it has one (NOVA's own, given earlier, then changed).</param>
     public async Task<bool> FillSensorAsync(string camera, CancellationToken ct, bool replace = false)
     {
@@ -379,7 +392,7 @@ public sealed class OpticsService
     {
         // Drivers define CCD_INFO as they connect: give them a moment before deciding it has no pixel size.
         await Task.Delay(SensorCheckDelay);
-        await FillSensorAsync(camera, CancellationToken.None);
+        await EnsureSensorAsync(camera, CancellationToken.None);
     }
 
     /// <summary>How long after a camera connects its sensor is checked (shorter in tests).</summary>

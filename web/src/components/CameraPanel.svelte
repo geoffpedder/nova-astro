@@ -104,6 +104,15 @@
             </select>
           </label>
         {/if}
+        {#if controls.iso}
+          <label>
+            ISO
+            <select value={controls.iso.value ?? ''} disabled={busy} onchange={(e) => apply({ iso: e.currentTarget.value })}>
+              {#if controls.iso.value == null}<option value="" disabled>—</option>{/if}
+              {#each controls.iso.choices as choice (choice)}<option value={choice}>{choice}</option>{/each}
+            </select>
+          </label>
+        {/if}
         {#if controls.gain}
           <label>
             Gain

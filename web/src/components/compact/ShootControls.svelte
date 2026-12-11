@@ -31,6 +31,7 @@
   const wheel = $derived(nova.status?.filterWheel)
   const filter = $derived(wheel?.connected ? (wheel.names[wheel.position - 1] ?? `${wheel.position}`) : null)
   const gain = $derived(camera?.controls?.gain?.value ?? null)
+  const iso = $derived(camera?.controls?.iso?.value ?? null)
   const history = $derived((nova.status?.imageHistory?.images ?? []).slice(0, 3))
 
   // The mode: just frames, frames stacked as they come, or the night's plan. Live stacking is the only one that
@@ -80,7 +81,11 @@
   <button class="param exp menu-anchor" disabled={busy} onclick={(ev) => openMenu('exposure', ev)} aria-haspopup="menu">
     <span class="k">Exposure</span><span class="v mono">{exposure.duration} s</span>
   </button>
-  <button class="param extra" onclick={() => onopen('camera')}><span class="k">Gain</span><span class="v mono">{gain ?? '—'}</span></button>
+  {#if iso != null}
+    <button class="param extra" onclick={() => onopen('camera')}><span class="k">ISO</span><span class="v mono">{iso}</span></button>
+  {:else}
+    <button class="param extra" onclick={() => onopen('camera')}><span class="k">Gain</span><span class="v mono">{gain ?? '—'}</span></button>
+  {/if}
   {#if wheel}
     <button class="param extra" onclick={() => onopen('filterwheel')}><span class="k">Filter</span><span class="v mono">{filter ?? '—'}</span></button>
   {/if}

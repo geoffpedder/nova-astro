@@ -114,9 +114,17 @@ export interface CameraControls {
   frameType: FrameType | null
   /** The anti-dew heater around the window (ZWO Pro cameras); null when the camera has none. */
   dewHeater: boolean | null
+  /** A DSLR's ISO choices and the one in use; null for cameras with gain instead. */
+  iso: ChoiceSetting | null
+}
+
+export interface ChoiceSetting {
+  choices: string[]
+  value: string | null
 }
 
 export interface CameraSettingsUpdate {
+  iso?: string
   coolerOn?: boolean
   targetTemperature?: number
   gain?: number

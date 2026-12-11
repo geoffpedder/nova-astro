@@ -104,7 +104,11 @@ public sealed record CameraControls(
     NumberSetting? Offset,
     NumberSetting? Binning,
     FrameType? FrameType,
-    bool? DewHeater = null);
+    bool? DewHeater = null,
+    ChoiceSetting? Iso = null);
+
+/// <summary>A setting picked from a list (a DSLR's ISO: "Auto", "100", "200"…); Value is the one in use.</summary>
+public sealed record ChoiceSetting(IReadOnlyList<string> Choices, string? Value);
 
 /// <summary>Settings to change; null members are left as they are.</summary>
 public sealed record CameraSettingsUpdate(
@@ -114,7 +118,8 @@ public sealed record CameraSettingsUpdate(
     double? Offset = null,
     int? Binning = null,
     FrameType? FrameType = null,
-    bool? DewHeater = null);
+    bool? DewHeater = null,
+    string? Iso = null);
 
 /// <summary>Telescope optics in front of a camera, in millimetres.</summary>
 public sealed record Optics(double FocalLength, double Aperture)
@@ -148,6 +153,27 @@ public interface ICamera : IDevice
     /// pixel size in µm. Drivers that always know theirs ignore it.
     /// </summary>
     Task SetSensorAsync(int width, int height, double pixelSize, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
+    /// A DSLR or mirrorless camera (INDI's gphoto drivers): its driver learns the sensor only from a frame, and may show
+    /// a pixel size it saved without using it, so it's always given NOVA's.
+    /// </summary>
+    bool IsDslr => false;
+
+    /// <summary>
+    /// Turns off the camera's own auto power off (a DSLR's), so it doesn't fall asleep between frames. Returns the
+    /// setting it had ("30", in seconds), to put back later, or null when it has none or it was already off.
+    /// </summary>
+    Task<string?> PreventSleepAsync(CancellationToken ct) => Task.FromResult<string?>(null);
+
+    /// <summary>Puts back the auto power off setting <see cref="PreventSleepAsync"/> returned.</summary>
+    Task AllowSleepAsync(string setting, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
+    /// Talks to the camera without changing anything (sends it the ISO it already has), so a DSLR whose auto power
+    /// off can't be turned off sees it in use and stays awake.
+    /// </summary>
+    Task KeepAliveAsync(CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>Tells the driver the optics, so FITS headers carry FOCALLEN/APTDIA (INDI's SCOPE_INFO).</summary>
     Task SetOpticsAsync(Optics optics, CancellationToken ct);

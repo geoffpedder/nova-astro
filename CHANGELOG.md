@@ -11,13 +11,18 @@ What changed in each release. The newest is first. A release's section here beco
   found, and one unplugged and plugged back in was left with a dead link. NOVA now notices such a camera arriving or
   leaving on USB, restarts its driver, and connects it again. A device that comes back and refuses its first
   connection (a camera just switched on) is tried once more.
+- **DSLRs stay awake while connected:** their own auto power off (30 s on a Canon EOS R8) put them to sleep between
+  frames. While one is connected and idle, NOVA sends it the ISO it already has every 15 seconds, which keeps it
+  awake. On a Canon EOS it also turns auto power off off, and **Disconnect equipment** puts back what it had.
+- **ISO for DSLRs** in the Camera panel (and on the compact layout's shooting bar, in place of gain).
 
 ### Fixed
 
 - **DSLR exposures failed every time** (*"Please update the CCD Information…"*, then *Exposure failed*): their drivers
   won't take a frame until they know the sensor's pixel size, and they only learn it from a frame. NOVA now gives the
-  driver the sensor typed in under **Optics** when the camera connects, and before an exposure if it's missing; the
-  sensor can be typed in with the camera connected. Without one, the failure now says what to do.
+  driver the sensor typed in under **Optics** every time the camera connects (after a restart the driver can show the
+  pixel size it saved without using it); the sensor can be typed in with the camera connected. Without one, the
+  failure now says what to do.
 
 ## [0.4.2] - 2026-12-10
 

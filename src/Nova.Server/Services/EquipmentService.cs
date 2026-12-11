@@ -130,6 +130,9 @@ public sealed class EquipmentService : IAsyncDisposable
     }
 
     /// <summary>Disconnects the selected devices. The INDI server connection stays up.</summary>
+    /// <summary>Raised for each device just before Disconnect equipment disconnects it, while it can still be set.</summary>
+    public event Func<IDevice, CancellationToken, Task>? Disconnecting;
+
     public async Task DisconnectAsync(CancellationToken ct)
     {
         CancelOperations();
@@ -137,6 +140,18 @@ public sealed class EquipmentService : IAsyncDisposable
         foreach (var device in SelectableKinds.Select(DeviceFor))
         {
             if (device is not { IsConnected: true }) continue;
+            if (Disconnecting is { } handlers)
+                foreach (var handler in handlers.GetInvocationList().Cast<Func<IDevice, CancellationToken, Task>>())
+                {
+                    try
+                    {
+                        await handler(device, ct);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _log.Warn($"Before disconnecting {device.Name}: {ex.Message}");
+                    }
+                }
             try
             {
                 await device.DisconnectAsync(ct);

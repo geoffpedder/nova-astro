@@ -81,6 +81,7 @@ builder.Services.AddSingleton<NetworkService>();
 builder.Services.AddSingleton<SkyTileService>();
 builder.Services.AddSingleton<NicknameService>();
 builder.Services.AddSingleton<DisplaySettingsService>();
+builder.Services.AddSingleton<DslrSleepService>();
 builder.Services.AddSingleton<SetupGuideService>();
 builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddSingleton<FocusOffsetService>();
@@ -130,6 +131,7 @@ app.Services.GetRequiredService<PlateSolveService>().Notifications = notificatio
 app.Services.GetRequiredService<SequencerService>().FocusOffsets = app.Services.GetRequiredService<FocusOffsetService>();
 // Created now, so a wheel that connects gets its saved filter names straight away.
 app.Services.GetRequiredService<FilterNameService>();
+app.Services.GetRequiredService<DslrSleepService>();
 // Frames go to the mini PC or a USB drive; a fall-back to the mini PC is worth a message to the phone.
 var storage = app.Services.GetRequiredService<StorageService>();
 app.Services.GetRequiredService<ImagingService>().Storage = storage;

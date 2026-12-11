@@ -294,8 +294,14 @@ and gives them to each device when it connects.
 
 - **The sensor:** their drivers don't know the sensor until the first frame, and won't take a frame until they do. So
   type the sensor into **Optics** (width and height in pixels, pixel size in µm, from the maker's page; a Canon EOS R8
-  is 6000 × 4000 at 5.98 µm). NOVA gives it to the driver when the camera connects, and before each exposure if it's
-  still missing. The fields stay editable while such a camera is connected.
+  is 6000 × 4000 at 5.98 µm). NOVA gives it to the driver every time the camera connects (the driver can show a
+  pixel size it saved without using it). The fields stay editable while such a camera is connected.
+- **Sleeping:** the camera's own auto power off (30 s on a Canon EOS R8) would put it to sleep between frames, and a
+  sleeping camera fails its next exposure. While one is connected and idle, NOVA sends it the ISO it already has
+  every 15 seconds, which counts as using it and keeps it awake. On a Canon EOS it also turns the camera's auto power
+  off off, and **Disconnect equipment** puts back what it had (unplugged without disconnecting, it stays off until
+  the next time NOVA disconnects it).
+- **ISO:** the Camera panel has an **ISO** list in place of gain.
 - **Plugging in:** their drivers only look for cameras when they start, so a camera plugged in or switched on later
   isn't found, and one unplugged and plugged back in is left with a dead link. NOVA notices one of these cameras
   arriving or leaving on USB and restarts its driver (the activity log says so), then connects it like any device

@@ -762,6 +762,17 @@ public static class NovaApi
             }
         });
 
+        // Restart one running driver, so it looks for its devices again (one switched on after it started).
+        api.MapPost("/drivers/{driver}/restart", async (string driver, DriverSetupService drivers, CancellationToken ct) =>
+        {
+            if (drivers.IsBusy(driver))
+                return Results.Problem($"{driver} is taking a frame: restart it when the frame is done", statusCode: StatusCodes.Status409Conflict);
+            return await drivers.RestartAsync(driver, "Restart pressed in Drivers", ct)
+                ? Results.NoContent()
+                : Results.Problem($"Can't restart {driver} now: it has to be ticked, installed and running under NOVA's indiserver",
+                    statusCode: StatusCodes.Status409Conflict);
+        });
+
         // The image history: thumbnails, how many to keep, pins.
         api.MapGet("/images/{id:int}/thumbnail.png", (int id, ImagingService imaging, HttpResponse response) =>
         {

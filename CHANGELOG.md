@@ -4,6 +4,12 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **Restart a driver from the Drivers dialog:** a ↻ button on each ticked driver, for devices switched on or
+  plugged in after their driver started (many INDI drivers only look for devices when they start). Not while a
+  camera on that driver is taking a frame.
+
 ## [0.4.3] - 2026-12-11
 
 ### Added

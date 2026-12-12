@@ -394,6 +394,8 @@ export const api = {
   /** Puts the first-run guide away (or brings it back). */
   setSetupHidden: (hidden: boolean) => post('/api/setup/hidden', { hidden }),
   drivers: () => get<DriverSetup>('/api/drivers'),
+  /** Stops and starts one running driver, so it looks for its devices again. */
+  restartDriver: (driver: string) => post(`/api/drivers/${encodeURIComponent(driver)}/restart`),
   /** Saves the INDI drivers to run, and starts or stops them now when indiserver allows. */
   setDrivers: async (drivers: string[]): Promise<{ started: string[]; stopped: string[]; missing: string[]; note: string | null }> => {
     const response = await fetch('/api/drivers', {

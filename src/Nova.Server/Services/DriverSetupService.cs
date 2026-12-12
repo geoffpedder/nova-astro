@@ -134,6 +134,12 @@ public sealed partial class DriverSetupService(EquipmentService equipment, IOpti
         }
     }
 
+    /// <summary>A camera on this driver is in the middle of a frame: restarting it would lose the frame.</summary>
+    public bool IsBusy(string driver) =>
+        equipment.Provider.Drivers is { } control
+        && equipment.Provider.Devices.Any(d => d.IsConnected && control.DriverOf(d.Name) == driver
+            && equipment.Provider.GetCamera(d.Name)?.State is Nova.Core.Equipment.CameraState.Exposing or Nova.Core.Equipment.CameraState.Downloading);
+
     /// <summary>The pause between stopping and starting a driver when restarting it.</summary>
     public TimeSpan RestartPause { get; init; } = TimeSpan.FromSeconds(1);
 

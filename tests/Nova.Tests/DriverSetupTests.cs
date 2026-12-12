@@ -75,6 +75,10 @@ public class DriverSetupTests : IDisposable
         Assert.Contains("#INDI_DEVICE_NAMES=\"indi_lx200am5=ZWO AM3\"", lines); // the rest kept
         Assert.Empty(change.Missing);
         Assert.Equal(["indi_lx200am5", "indi_asi_ccd"], setup.SelectedDrivers(out _));
+
+        // Restart: not without indiserver's control pipe, and nothing is mid-frame with no devices.
+        Assert.False(await setup.RestartAsync("indi_asi_ccd", "test", CancellationToken.None));
+        Assert.False(setup.IsBusy("indi_asi_ccd"));
     }
 
     [Theory]

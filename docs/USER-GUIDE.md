@@ -155,7 +155,9 @@ panels already float over the image.
 kind (mounts, cameras, focusers…), with a search box. **All installed / Ticked / Running** narrows the list to
 the ones you've ticked, or those with a device connected right now. Tick the ones for your equipment and press **Apply**.
 NOVA saves the choice and starts and stops drivers straight away (stopping one disconnects its devices). A
-ticked driver that isn't installed shows the package that provides it.
+ticked driver that isn't installed shows the package that provides it. **↻** restarts a ticked driver, so it
+looks for its devices again: for a device switched on or plugged in after its driver started, as many drivers
+only look when they start. Its devices disconnect and reconnect by themselves.
 
 The devices the drivers find appear in the Equipment panel. Pick which camera, mount, focuser and so on to use
 in their own panels (automatic picks the first one found), then press **Connect equipment**, which also
@@ -303,6 +305,9 @@ and gives them to each device when it connects.
   the next time NOVA disconnects it).
 - **ISO:** the Camera panel has an **ISO** list in place of gain, and the Plan tab's rows have an **ISO** column in
   place of gain and offset.
+- **Restarting a driver by hand:** in **Equipment → Drivers**, each ticked driver has a **↻** button that restarts
+  it, so it looks for its devices again. Useful for any driver that only finds devices when it starts. It waits
+  if a camera on that driver is in the middle of a frame.
 - **Mode dial on B (bulb):** on M, INDI's DSLR driver takes exposures under 1 s at the camera's own shutter speed,
   and with some cameras that fails (on a Canon EOS R8 the picture is taken but never found). On B the camera has no
   shutter speeds to set, so every exposure, short ones too, uses bulb, which works. NOVA mentions it in the activity

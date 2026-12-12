@@ -6,7 +6,7 @@ namespace Nova.Server.Services;
 /// unplugged and plugged back in is left with a dead link. This notices such a camera appearing or going on USB and
 /// restarts its driver, so it finds it again; NOVA then connects it as it does any device that comes back. Linux only.
 /// </summary>
-public sealed class UsbCameraWatcher(DriverSetupService drivers, EquipmentService equipment, ActivityLog log) : BackgroundService
+public sealed class UsbCameraWatcher(DriverSetupService drivers, ActivityLog log) : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(3);
 
@@ -64,7 +64,7 @@ public sealed class UsbCameraWatcher(DriverSetupService drivers, EquipmentServic
         var selected = drivers.SelectedDrivers(out _);
         foreach (var driver in DriversFor(makers, selected))
         {
-            if (Busy(driver))
+            if (drivers.IsBusy(driver))
             {
                 log.Warn($"A {string.Join("/", makers)} camera was {what}, but {driver} is taking a frame: not restarting it");
                 continue;
@@ -73,11 +73,6 @@ public sealed class UsbCameraWatcher(DriverSetupService drivers, EquipmentServic
         }
     }
 
-    // Another camera on the same driver in the middle of a frame: restarting would lose it.
-    private bool Busy(string driver) =>
-        equipment.Provider.Drivers is { } control
-        && equipment.Provider.Devices.Any(d => d.IsConnected && control.DriverOf(d.Name) == driver
-            && equipment.Provider.GetCamera(d.Name)?.State is Nova.Core.Equipment.CameraState.Exposing or Nova.Core.Equipment.CameraState.Downloading);
 
     /// <summary>The makers (Canon, Nikon…) of the camera devices among these, from their vendor ids.</summary>
     public static IReadOnlyList<string> Cameras(IEnumerable<string> devices) =>

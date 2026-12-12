@@ -20,6 +20,22 @@
     running: setup?.drivers.filter((d) => d.devices.length > 0).length ?? 0,
   })
   let applying = $state(false)
+  let restarting = $state<string | null>(null)
+
+  // Restart one driver: for a device switched on or plugged in after the driver started (many only look at start).
+  async function restart(d: DriverEntry) {
+    restarting = d.exec
+    result = null
+    try {
+      await act(async () => {
+        await api.restartDriver(d.exec)
+        result = `Restarted ${name(d)}: its devices reconnect in a few seconds.`
+        setTimeout(load, 4000)
+      })
+    } finally {
+      restarting = null
+    }
+  }
   let result = $state<string | null>(null)
 
   async function load() {
@@ -151,9 +167,19 @@
               {:else if d.devices.length}
                 <span class="ok" title={d.devices.join(', ')}>running: {d.devices.join(', ')}</span>
               {:else if d.selected}
-                <span class="muted" title="Running with nothing plugged in, or not started yet">no device</span>
+                <span class="muted" title="Running with nothing plugged in, or not started yet. Switched the device on after the driver started? Restart it">no device</span>
               {/if}
             </span>
+            {#if d.selected && d.installed && setup?.applicable && setup.liveControl}
+              <button
+                class="secondary small restart"
+                disabled={restarting !== null || applying}
+                onclick={(e) => (e.preventDefault(), restart(d))}
+                title="Restart this driver, so it looks for its devices again: for one switched on or plugged in after the driver started. Its devices disconnect and reconnect"
+              >{restarting === d.exec ? '…' : '↻'}</button>
+            {:else}
+              <span></span>
+            {/if}
           </label>
         {/each}
       {:else}
@@ -245,12 +271,17 @@
   }
   .driver {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto 28px;
     align-items: center;
     gap: 10px;
     padding: 4px 6px;
     border-radius: var(--radius);
     cursor: pointer;
+  }
+  .restart {
+    padding: 1px 0;
+    width: 28px;
+    font-size: 13px;
   }
   .driver:hover {
     background: var(--input);

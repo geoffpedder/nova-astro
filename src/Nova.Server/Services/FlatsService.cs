@@ -47,6 +47,9 @@ public sealed record FlatsInfo(bool Running, FlatsSettings Settings, FlatsStatus
 /// </summary>
 public sealed class FlatsService
 {
+    /// <summary>Stopped before flats: the panel hides the guide star (set at startup).</summary>
+    public GuiderService? Guider { get; set; }
+
     /// <summary>Tells your phone when a sequence's flats wait for you (set at startup).</summary>
     public NotificationService? Notifications { get; set; }
     private bool _fromSequence;
@@ -191,6 +194,7 @@ public sealed class FlatsService
 
         try
         {
+            if (Guider is not null) await Guider.StopBeforeAsync("flats", ct);
             await camera.ApplyAsync(new CameraSettingsUpdate(
                 Gain: camera.Controls.Gain is null ? null : request.Gain,
                 Offset: camera.Controls.Offset is null ? null : request.Offset,

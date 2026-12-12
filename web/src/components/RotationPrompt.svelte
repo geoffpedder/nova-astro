@@ -7,9 +7,18 @@
   const r = $derived(nova.status?.plateSolve?.rotation ?? null)
   let dismissed = $state(false)
   let wasRunning = false
+  // Done (kept as it is, or turned to within a degree): it closes by itself after a few seconds, so nobody has to
+  // reach for ✕. A failure stays until it's read and dismissed.
+  const CloseAfter = 6000
+  let closeTimer: ReturnType<typeof setTimeout> | undefined
   $effect(() => {
     const running = r?.running ?? false
     if (running && !wasRunning) dismissed = false // a new run shows again
+    if (!running && wasRunning && !/fail|couldn|error/i.test(r?.message ?? '')) {
+      clearTimeout(closeTimer)
+      closeTimer = setTimeout(() => (dismissed = true), CloseAfter)
+    }
+    if (running) clearTimeout(closeTimer)
     wasRunning = running
   })
   const visible = $derived(!!r && (r.running || !dismissed))

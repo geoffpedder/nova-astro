@@ -875,8 +875,12 @@ public static class NovaApi
         });
         api.MapPost("/solve/sync", (PlateSolveService solver, CancellationToken ct) =>
             ConflictOnRefusal(() => solver.SyncToLastAsync(ct)));
-        api.MapPost("/mount/park", (EquipmentService equipment) =>
-            OperationResult(equipment.StartMountOperation("Parking", (m, ct) => m.ParkAsync(ct), out var error), error));
+        api.MapPost("/mount/park", (EquipmentService equipment, GuiderService guider) =>
+            OperationResult(equipment.StartMountOperation("Parking", async (m, ct) =>
+            {
+                await guider.StopBeforeAsync("parking", ct);
+                await m.ParkAsync(ct);
+            }, out var error), error));
         api.MapPost("/mount/unpark", (EquipmentService equipment) =>
             OperationResult(equipment.StartMountOperation("Unparking", (m, ct) => m.UnparkAsync(ct), out var error), error));
         api.MapPost("/mount/abort", async (EquipmentService equipment, PlateSolveService solver, CancellationToken ct) =>

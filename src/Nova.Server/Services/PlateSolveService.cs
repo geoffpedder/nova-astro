@@ -243,7 +243,9 @@ public sealed class PlateSolveService
             catch (Exception ex)
             {
                 Centering = Centering is { } c ? c with { Running = false, Message = ex.Message } : null;
-                _log.Error("Centring failed", ex);
+                // A refusal (parked, no camera) is said plainly; anything else keeps its details for a bug report.
+                if (ex is InvalidOperationException) _log.Error($"Centring failed: {ex.Message}");
+                else _log.Error("Centring failed", ex);
             }
             finally
             {

@@ -218,11 +218,13 @@ public sealed class SiteService
     /// </summary>
     private async Task SlewResendingSiteAsync(IMount mount, EquatorialCoordinates targetJNow, CancellationToken ct)
     {
+        // Parked: no use resending the site, the mount has to be unparked.
+        if (mount.State == MountState.Parked) throw new InvalidOperationException($"{mount.Name} is parked: unpark it first");
         try
         {
             await mount.SlewAsync(targetJNow, ct);
         }
-        catch (InvalidOperationException) when (!ct.IsCancellationRequested && SiteToSend(mount) is { } where)
+        catch (InvalidOperationException) when (!ct.IsCancellationRequested && mount.State != MountState.Parked && SiteToSend(mount) is { } where)
         {
             _log.Info($"{mount.Name} refused the GoTo: sending it the site and time again, then trying once more");
             await mount.SetSiteAsync(where, DateTimeOffset.Now, ct);

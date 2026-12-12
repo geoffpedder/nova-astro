@@ -996,6 +996,7 @@ public sealed class SequencerService
         }
         if (end.Park && _equipment.Mount is { IsConnected: true } mount)
         {
+            if (_guider.IsConnected) await _guider.StopBeforeAsync("parking", ct);
             report("Ending", "Parking the mount");
             await mount.ParkAsync(ct);
         }

@@ -278,6 +278,18 @@ public sealed class GuiderService : IAsyncDisposable
             _log.Warn($"Guiding didn't start again after the slew: {error}");
     }
 
+    /// <summary>
+    /// Stops guiding, if it's on, before something that takes the guide star away for good: parking, flats (the
+    /// panel or its cover over the scope). Left on, it chases a star that isn't there and pulses a parked mount.
+    /// </summary>
+    public async Task StopBeforeAsync(string what, CancellationToken ct)
+    {
+        var state = IsNova ? _nova!.State : _phd2.IsConnected ? _phd2.State : GuiderState.Disconnected;
+        if (!IsConnected || state is not (GuiderState.Guiding or GuiderState.LostLock or GuiderState.Calibrating or GuiderState.Paused)) return;
+        _log.Info($"Guiding is on: stopping it before {what}");
+        await StopAsync(ct);
+    }
+
     /// <summary>Why guiding can't start now (no guide camera, PHD2 not connected).</summary>
     public string NotReady => IsNova ? "No guide camera: choose one in the Guider panel" : "Not connected to PHD2";
 

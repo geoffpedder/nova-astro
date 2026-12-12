@@ -127,6 +127,7 @@ app.Services.GetRequiredService<SequencerService>().Notifications = notification
 // Live stacking: created now so it hears every frame, and sequences can ask for it.
 app.Services.GetRequiredService<SequencerService>().LiveStack = app.Services.GetRequiredService<LiveStackService>();
 app.Services.GetRequiredService<FlatsService>().Notifications = notifications;
+app.Services.GetRequiredService<FlatsService>().Guider = app.Services.GetRequiredService<GuiderService>();
 app.Services.GetRequiredService<PlateSolveService>().Notifications = notifications;
 app.Services.GetRequiredService<SequencerService>().FocusOffsets = app.Services.GetRequiredService<FocusOffsetService>();
 // Created now, so a wheel that connects gets its saved filter names straight away.

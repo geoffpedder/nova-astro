@@ -6,9 +6,17 @@
   const f = $derived(nova.status?.flats?.status ?? null)
   let dismissed = $state(false)
   let wasRunning = false
+  // Finished: it closes by itself after a few seconds; a failure stays until it's dismissed.
+  const CloseAfter = 6000
+  let closeTimer: ReturnType<typeof setTimeout> | undefined
   $effect(() => {
     const running = f?.running ?? false
     if (running && !wasRunning) dismissed = false
+    if (!running && wasRunning && f?.phase !== 'Failed') {
+      clearTimeout(closeTimer)
+      closeTimer = setTimeout(() => (dismissed = true), CloseAfter)
+    }
+    if (running) clearTimeout(closeTimer)
     wasRunning = running
   })
   const visible = $derived(!!f && (f.running || !dismissed))

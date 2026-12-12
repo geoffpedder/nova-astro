@@ -697,7 +697,7 @@ public sealed class IndiMount(IndiClient client, string name) : IndiDevice(clien
     public async Task SlewAsync(EquatorialCoordinates target, CancellationToken ct)
     {
         EnsureConnected();
-        if (State == MountState.Parked) throw new InvalidOperationException("Mount is parked");
+        if (State == MountState.Parked) throw new InvalidOperationException($"{Name} is parked: unpark it first");
         // A mount whose clock has reset (ZWO mounts restart at 2000-01-01) refuses or misplaces every GoTo.
         if (ClockUtc is { Year: < 2021 }) await SetClockAsync(DateTimeOffset.Now, ct);
 
@@ -810,7 +810,7 @@ public sealed class IndiMount(IndiClient client, string name) : IndiDevice(clien
     public Task StartMotionAsync(MotionDirection direction, CancellationToken ct)
     {
         EnsureConnected();
-        if (State == MountState.Parked) throw new InvalidOperationException("Mount is parked");
+        if (State == MountState.Parked) throw new InvalidOperationException($"{Name} is parked: unpark it first");
         return direction switch
         {
             MotionDirection.North => Client.SetSwitchesAsync(Name, "TELESCOPE_MOTION_NS", ct, ("MOTION_NORTH", true)),
@@ -891,7 +891,7 @@ public sealed class IndiMount(IndiClient client, string name) : IndiDevice(clien
     public async Task MoveRaAxisAsync(double degrees, CancellationToken ct)
     {
         EnsureConnected();
-        if (State == MountState.Parked) throw new InvalidOperationException("Mount is parked");
+        if (State == MountState.Parked) throw new InvalidOperationException($"{Name} is parked: unpark it first");
         if (!CanMoveRaAxis) throw new NotSupportedException($"{Name} can't drive its RA axis directly");
 
         // Brisk but safe: the second-fastest rate the driver lists (rates are names like "720x", not °/s). The fastest

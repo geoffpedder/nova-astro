@@ -4,6 +4,19 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Changed
+
+- **The rotation and flats pop-ups close by themselves** a few seconds after they finish (kept as it is, turned
+  into place, flats done); a failure stays until it's dismissed.
+
+### Fixed
+
+- **Guiding kept running through parking and flats**, chasing a guide star that was gone and sending full-length
+  corrections to a parked mount (and spoiling the night's guiding numbers). It's now stopped before parking (by
+  hand, at the end of a sequence, or before a shutdown) and before flats.
+- **A GoTo while the mount is parked** says to unpark it first, instead of resending the site and time and
+  trying again several times.
+
 ## [0.4.4] - 2026-12-12
 
 ### Added

@@ -14,7 +14,7 @@ public sealed record PowerStatus(bool Available, string? Problem, string? Pendin
 /// </summary>
 public sealed class PowerService(
     EquipmentService equipment, ImagingService imaging, SequencerService sequencer, AutofocusService autofocus,
-    PolarAlignmentService polar, ActivityLog log)
+    PolarAlignmentService polar, ActivityLog log, GuiderService? guider = null)
 {
     private static readonly TimeSpan RecheckEvery = TimeSpan.FromMinutes(1);
     private string? _allowedProblem;
@@ -105,6 +105,7 @@ public sealed class PowerService(
 
             if (park && equipment.Mount is { IsConnected: true } mount && mount.State != MountState.Parked)
             {
+                if (guider is not null) await guider.StopBeforeAsync("parking", ct);
                 log.Info("Parking the mount before powering down");
                 try
                 {

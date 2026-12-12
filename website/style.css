@@ -309,12 +309,10 @@ figcaption b {
 /* A tall picture beside two wide ones, stacked. */
 .taken {
   display: grid;
-  grid-template-columns: minmax(0, 17fr) minmax(0, 18fr);
+  /* Two tall pictures over two wide ones: each pair is the same shape, so the rows line up. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
-}
-.taken .tall {
-  grid-row: span 2;
 }
 @media (max-width: 760px) {
   .taken {

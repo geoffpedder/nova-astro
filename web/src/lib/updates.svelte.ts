@@ -24,6 +24,8 @@ export const updates = $state({
   checking: false,
   /** The version put away with "Not now". */
   dismissed: stored(),
+  /** The version this page is waiting to come back with, after pressing Update. */
+  updating: null as string | null,
 })
 
 export async function refreshUpdates(): Promise<void> {
@@ -46,6 +48,35 @@ export function dismissUpdate() {
   } catch {
     // no storage (a private window): put away for this visit
   }
+}
+
+/**
+ * The Update button: starts the update on the mini PC, then watches until NOVA is back with the new version (the
+ * installer restarts it, so the page loses it for a minute or so) or the update fails.
+ */
+export async function installUpdate(version: string) {
+  try {
+    await api.installUpdate(version)
+  } catch (e) {
+    nova.error = (e as Error).message
+    return
+  }
+  await refreshUpdates()
+  updates.updating = version
+  const until = Date.now() + 20 * 60_000
+  const timer = setInterval(async () => {
+    await refreshUpdates()
+    const s = updates.status
+    if (!s || Date.now() > until) return clearInterval(timer)
+    if (s.installed === version) {
+      clearInterval(timer)
+      // The new NOVA's page: load it.
+      location.reload()
+    } else if (!s.installing) {
+      clearInterval(timer)
+      updates.updating = null
+    }
+  }, 3000)
 }
 
 export async function checkNow() {

@@ -93,7 +93,9 @@ main() {
 
   echo "Removing NOVA's permissions (polkit)"
   rm -f "$root"/etc/polkit-1/rules.d/49-nova-power.rules "$root"/etc/polkit-1/rules.d/49-nova-clock.rules \
-        "$root"/etc/polkit-1/rules.d/49-nova-storage.rules "$root"/etc/polkit-1/rules.d/49-nova-hotspot.rules
+        "$root"/etc/polkit-1/rules.d/49-nova-storage.rules "$root"/etc/polkit-1/rules.d/49-nova-hotspot.rules \
+        "$root"/etc/polkit-1/rules.d/49-nova-update.rules
+  rm -f "$root/etc/systemd/system/nova-update@.service"
 
   # The time-server fallback setup added on Ubuntu.
   if [ -f "$root/etc/chrony/sources.d/nova.sources" ] || [ -f "$root/etc/chrony/conf.d/nova.conf" ]; then

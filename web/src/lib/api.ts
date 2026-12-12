@@ -260,6 +260,8 @@ export const api = {
   systemStats: () => get<SystemStats>('/api/system/stats'),
   update: () => get<UpdateStatus>('/api/system/update'),
   checkUpdate: () => post('/api/system/update/check'),
+  /** Installs the newest release (NOVA restarts). */
+  installUpdate: (version: string) => post('/api/system/update/install', { version }),
   updateSettings: (enabled: boolean) => post('/api/system/update/settings', { enabled }),
   clock: () => get<ClockStatus>('/api/system/clock'),
   /** Sets the mini PC's clock to this device's. */

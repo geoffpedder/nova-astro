@@ -191,7 +191,9 @@ Installing NOVA also installs a `nova` command on the mini PC:
 
 NOVA says when a newer release is out (an **Update** button in the top bar, and the Mini PC box): once a day the
 mini PC asks GitHub's public API for the latest release, sending nothing about your install. It never updates by
-itself; **Check daily** in the Mini PC box turns the check off.
+itself: the release notes' **Update** button installs it when you press it (through `nova-update@.service`, which
+runs `nova update` as root, allowed to NOVA by a polkit rule for that one service), or run `nova update` yourself.
+**check daily** in the Mini PC box turns the check off.
 
 `nova update` downloads the build for the computer (x64 or arm64), checks its checksum, and installs it.
 Nothing is compiled. Settings, sites, sequences and images are kept across updates.

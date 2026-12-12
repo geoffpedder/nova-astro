@@ -3,7 +3,8 @@
   // tells: the update itself is "nova update" on the mini PC, when it suits (not in the middle of a night).
   import { onMount } from 'svelte'
   import { portal } from '../lib/portal'
-  import { dismissUpdate, updates, watchUpdates } from '../lib/updates.svelte'
+  import { dismissUpdate, installUpdate, updates, watchUpdates } from '../lib/updates.svelte'
+  import { ask } from '../lib/confirm.svelte'
 
   onMount(watchUpdates)
 
@@ -53,6 +54,22 @@
     }
   }
   const close = () => (updates.open = false)
+  const installing = $derived(updates.updating ?? status?.installing ?? null)
+  let starting = $state(false)
+  async function update() {
+    if (!latest) return
+    const yes = await ask(`Update NOVA to ${latest.version}?`, {
+      message: 'The mini PC downloads the release and installs it. NOVA restarts, so the page goes away for a minute or two and comes back by itself. Your settings are kept.',
+      confirm: 'Update',
+    })
+    if (!yes) return
+    starting = true
+    try {
+      await installUpdate(latest.version)
+    } finally {
+      starting = false
+    }
+  }
 </script>
 
 <svelte:window onkeydown={(e) => updates.open && e.key === 'Escape' && close()} />
@@ -80,21 +97,35 @@
       {/each}
     </div>
 
-    {#if status.available}
+    {#if installing}
+      <p class="updating"><span class="spinner" aria-hidden="true"></span>Updating to {installing}: NOVA restarts in a minute or two, and this page reloads by itself.</p>
+    {:else if status.available}
+      {#if status.installProblem}<p class="bad small problem">The last update didn't work: {status.installProblem}</p>{/if}
       <div class="how">
-        <span>To update, run this on the mini PC (its terminal is in the Mini PC tab), when nothing is running:</span>
+        {#if status.canInstall}
+          <span class="muted">Update installs it now; NOVA restarts, so do it when nothing is running. Or, in the Mini PC tab's terminal:</span>
+        {:else}
+          <span>To update, run this on the mini PC (its terminal is in the Mini PC tab), when nothing is running:</span>
+        {/if}
         <span class="command"><code>nova update</code><button class="secondary small" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button></span>
-        <span class="muted">It takes a minute or two, and NOVA restarts. Your settings are kept.</span>
+        {#if !status.canInstall}
+          <span class="muted">It takes a minute or two, and NOVA restarts. Your settings are kept. After this update, the Update button here does it for you.</span>
+        {/if}
       </div>
     {/if}
 
     <div class="actions">
       <a class="muted" href={latest.url} target="_blank" rel="noopener noreferrer">On GitHub</a>
       <span class="spacer"></span>
-      {#if status.available}
+      {#if status.available && !installing}
         <button class="secondary" onclick={dismissUpdate} title="Hide the top bar's Update button until the next release">Not now</button>
       {/if}
-      <button onclick={close}>Close</button>
+      {#if status.available && status.canInstall && !installing}
+        <button disabled={starting} onclick={update} title="Download and install NOVA {latest.version} now (NOVA restarts)">{starting ? 'Starting…' : 'Update'}</button>
+        <button class="secondary" onclick={close}>Close</button>
+      {:else}
+        <button onclick={close}>Close</button>
+      {/if}
     </div>
   </div>
 {/if}
@@ -171,6 +202,30 @@
   code {
     font-family: var(--font-mono);
     font-size: 12px;
+  }
+  .updating {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+  .spinner {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--panel-border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+    flex: none;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .problem {
+    margin: 0;
+    white-space: pre-line;
   }
   .how {
     display: grid;

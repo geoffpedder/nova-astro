@@ -1,0 +1,10 @@
+// Lets NOVA (running as NOVA_USER) install a NOVA release from its web page (nova-update@vX.Y.Z.service): it
+// starts that one service, which runs /opt/nova/scripts/update.sh (root-owned), and nothing else.
+// Installed to /etc/polkit-1/rules.d/49-nova-update.rules by deploy/install.sh.
+polkit.addRule(function (action, subject) {
+    if (subject.user == "NOVA_USER" && action.id == "org.freedesktop.systemd1.manage-units" &&
+        /^nova-update@v[0-9]+\.[0-9]+\.[0-9]+\.service$/.test(action.lookup("unit") || "") &&
+        action.lookup("verb") == "start") {
+        return polkit.Result.YES;
+    }
+});

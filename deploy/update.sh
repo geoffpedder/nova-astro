@@ -6,7 +6,8 @@
 #   nova update --force     reinstall even if that version is already installed
 #   nova update --file nova-0.2.0-linux-x64.tar.gz   a release downloaded already, e.g. brought on a USB stick
 #                           (its .sha256 file, if it's alongside, is checked too)
-# Run it as yourself (not with sudo): it asks for sudo only to install. While the repository is private it downloads
+# Run it as yourself (not with sudo): it asks for sudo only to install. NOVA's Update button runs it as root through
+# nova-update@vX.Y.Z.service, which sets NOVA_OWNER so the services stay that user's. While the repository is private it downloads
 # through the GitHub CLI, so run "gh auth login" once first.
 set -euo pipefail
 REPO="${NOVA_REPO:-geoffpedder/nova-astro}"
@@ -69,4 +70,4 @@ fi
 
 echo "Installing NOVA $version (installed now: $installed)…"
 tar -C "$work" -xzf "$archive"
-sudo "$work/nova-$version-$rid/deploy/install.sh" "$work/nova-$version-$rid/app"
+sudo "$work/nova-$version-$rid/deploy/install.sh" "$work/nova-$version-$rid/app" ${NOVA_OWNER:+"$NOVA_OWNER"}

@@ -69,7 +69,7 @@ chown "$NOVA_USER" /etc/nova/indi.env
 chown "$NOVA_USER" /etc/nova/hotspot.conf
 chmod 600 /etc/nova/hotspot.conf
 
-for unit in indiserver nova nova-display nova-wm phd2 nova-screen nova-hotspot nova-mdns; do
+for unit in indiserver nova nova-display nova-wm phd2 nova-screen nova-hotspot nova-mdns nova-update@; do
   sed "s/NOVA_USER/$NOVA_USER/" "$HERE/$unit.service" > "/etc/systemd/system/$unit.service"
 done
 
@@ -91,6 +91,9 @@ if [ -d /etc/polkit-1/rules.d ]; then
   chmod 644 /etc/polkit-1/rules.d/49-nova-clock.rules
   sed "s/NOVA_USER/$NOVA_USER/" "$HERE/nova-storage.rules" > /etc/polkit-1/rules.d/49-nova-storage.rules
   chmod 644 /etc/polkit-1/rules.d/49-nova-storage.rules
+  # Install a release from its page (nova-update@vX.Y.Z.service, running the root-owned update.sh), nothing else.
+  sed "s/NOVA_USER/$NOVA_USER/" "$HERE/nova-update.rules" > /etc/polkit-1/rules.d/49-nova-update.rules
+  chmod 644 /etc/polkit-1/rules.d/49-nova-update.rules
   # And start and stop its Wi-Fi hotspot (nova-hotspot.service), no other service.
   sed "s/NOVA_USER/$NOVA_USER/" "$HERE/nova-hotspot.rules" > /etc/polkit-1/rules.d/49-nova-hotspot.rules
   chmod 644 /etc/polkit-1/rules.d/49-nova-hotspot.rules

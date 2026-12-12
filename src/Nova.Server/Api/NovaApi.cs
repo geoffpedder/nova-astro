@@ -119,6 +119,7 @@ public sealed record SequenceNameRequest(string Name);
 public sealed record PowerRequest(bool Park = true, bool CoolerOff = true);
 public sealed record ClockRequest(DateTimeOffset Utc);
 public sealed record UpdateSettingsRequest(bool Enabled);
+public sealed record UpdateInstallRequest(string? Version);
 public sealed record SequenceCountRequest(int Row, int Count, int Target = 0);
 
 /// <summary>
@@ -942,6 +943,29 @@ public static class NovaApi
         // Whether a newer release is out (asked of GitHub daily): it only tells; updating is "nova update".
         api.MapGet("/system/update", (UpdateCheckService updates) => updates.Status);
         api.MapPost("/system/update/check", async (UpdateCheckService updates, CancellationToken ct) => await updates.CheckAsync(ct));
+        // Install the newest release from the page (nova-update@vX.Y.Z.service); not while NOVA is in the middle of
+        // something, as the installer restarts it.
+        api.MapPost("/system/update/install", async (UpdateInstallRequest request, UpdateCheckService updates, SequencerService sequencer,
+            ImagingService imaging, AutofocusService autofocus, PolarAlignmentService polar, FlatsService flats, CancellationToken ct) =>
+        {
+            var busy = new[]
+            {
+                sequencer.Running ? "the sequence" : null, imaging.IsBusy ? "the exposure" : null,
+                autofocus.Running ? "autofocus" : null, polar.Running ? "polar alignment" : null, flats.Running ? "flats" : null,
+            }.OfType<string>().ToList();
+            if (busy.Count > 0)
+                return Results.Problem($"NOVA restarts to update: wait until {string.Join(" and ", busy)} {(busy.Count == 1 ? "is" : "are")} done, or stop {(busy.Count == 1 ? "it" : "them")}",
+                    statusCode: StatusCodes.Status409Conflict);
+            try
+            {
+                await updates.InstallAsync(request.Version ?? "", ct);
+                return Results.Ok(updates.Status);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+            }
+        });
         api.MapPost("/system/update/settings", (UpdateSettingsRequest request, UpdateCheckService updates) =>
         {
             updates.SetEnabled(request.Enabled);

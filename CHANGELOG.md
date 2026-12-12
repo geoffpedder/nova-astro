@@ -4,8 +4,16 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **Update from the page:** the release notes dialog has an **Update** button that installs the new release (as
+  `nova update` does) and reloads the page when NOVA is back. Not while something is running; a failure shows why.
+  It needs this release's installer once (`nova update` in the terminal), then works from the page.
+
 ### Changed
 
+- **The Mini PC box's update controls** are on a line of their own, labelled **Updates**: **Check for updates**
+  and **check daily**, with when it last checked.
 - **The rotation and flats pop-ups close by themselves** a few seconds after they finish (kept as it is, turned
   into place, flats done); a failure stays until it's dismissed.
 

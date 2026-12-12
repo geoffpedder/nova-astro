@@ -11,8 +11,12 @@ public sealed record ReleaseInfo(string Version, string Url, string Notes, DateT
 /// The installed version against the newest release. Available: a newer release is out (never for a build made from
 /// source, which has no release version to compare).
 /// </summary>
+/// <param name="CanInstall">The Update button works here: an installed release with nova-update@.service and its
+/// polkit rule (set up by the installer from 0.4.5 on).</param>
+/// <param name="Installing">The version being installed now, from the page's Update button.</param>
+/// <param name="InstallProblem">Why the last update from the page failed (the end of its log).</param>
 public sealed record UpdateStatus(string Installed, bool DevBuild, bool Enabled, ReleaseInfo? Latest, bool Available,
-    DateTime? CheckedUtc, string? Problem);
+    DateTime? CheckedUtc, string? Problem, bool CanInstall = false, string? Installing = null, string? InstallProblem = null);
 
 /// <summary>
 /// Tells the page when a newer NOVA release is out: asks GitHub for the latest release once a day (and when asked),
@@ -38,6 +42,8 @@ public sealed class UpdateCheckService : BackgroundService
     private string? _problem;
     private string? _announced;
     private CancellationTokenSource _wake = new();
+    private string? _installing;
+    private string? _installProblem;
 
     public UpdateCheckService(IOptions<NovaOptions> options, ActivityLog log)
     {
@@ -71,8 +77,105 @@ public sealed class UpdateCheckService : BackgroundService
             {
                 var dev = IsDevBuild(Installed);
                 return new UpdateStatus(Installed, dev, _enabled, _latest,
-                    !dev && _latest is { } latest && IsNewer(latest.Version, Installed), _checkedUtc, _problem);
+                    !dev && _latest is { } latest && IsNewer(latest.Version, Installed), _checkedUtc, _problem,
+                    !dev && CanInstallHere(), _installing, _installProblem);
             }
+        }
+    }
+
+    // ---- Updating from the page ----
+
+    /// <summary>The unit and polkit rule the installer sets up for the Update button. Replaceable for tests.</summary>
+    public string UpdateUnitFile { get; set; } = "/etc/systemd/system/nova-update@.service";
+    public string UpdateRuleFile { get; set; } = "/etc/polkit-1/rules.d/49-nova-update.rules";
+
+    /// <summary>Runs a command and returns its exit code and output (replaceable in tests).</summary>
+    public Func<string, string, CancellationToken, Task<(int Code, string Output)>> Run { get; set; } = RunProcessAsync;
+
+    /// <summary>How often a running update is looked at.</summary>
+    public TimeSpan InstallPoll { get; set; } = TimeSpan.FromSeconds(3);
+
+    private bool CanInstallHere() => File.Exists(UpdateUnitFile) && File.Exists(UpdateRuleFile);
+
+    /// <summary>
+    /// Installs the newest release, as "nova update" would: starts nova-update@v{version}.service, a job of its own
+    /// (as root, through a polkit rule) that downloads the release, checks it and runs its installer, which restarts
+    /// NOVA. Only the release this page was told about, and only a newer one.
+    /// </summary>
+    public async Task InstallAsync(string version, CancellationToken ct)
+    {
+        var status = Status;
+        if (status.DevBuild) throw new InvalidOperationException("This NOVA was built from source: update it with git pull and deploy/publish.sh");
+        if (!status.CanInstall) throw new InvalidOperationException("This mini PC can't update from the page yet: run nova update in the terminal (from then on it can)");
+        if (status.Latest is not { } latest || latest.Version != version || !status.Available)
+            throw new InvalidOperationException($"NOVA {version} isn't the newest release here: check for updates again");
+        if (Numbers(version) is null || !System.Text.RegularExpressions.Regex.IsMatch(version, @"^\d+\.\d+\.\d+$"))
+            throw new InvalidOperationException($"'{version}' isn't a release version");
+        lock (_sync)
+        {
+            if (_installing is not null) throw new InvalidOperationException($"NOVA {_installing} is being installed already");
+            _installing = version;
+            _installProblem = null;
+        }
+        var unit = $"nova-update@v{version}.service";
+        var started = await Run("systemctl", $"start --no-block --no-ask-password {unit}", ct);
+        if (started.Code != 0)
+        {
+            lock (_sync) _installing = null;
+            throw new InvalidOperationException($"Couldn't start the update: {started.Output.Trim()}");
+        }
+        _log.Info($"Updating NOVA to {version}: it downloads the release, then NOVA restarts (a minute or two). This page reconnects by itself");
+        _ = Task.Run(() => WatchInstallAsync(version, unit));
+    }
+
+    // Until NOVA is restarted by the installer (which ends this process), or the update fails or does nothing.
+    private async Task WatchInstallAsync(string version, string unit)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(20);
+        await Task.Delay(InstallPoll);
+        while (DateTime.UtcNow < deadline)
+        {
+            var state = (await Run("systemctl", $"is-active {unit}", CancellationToken.None)).Output.Trim();
+            if (state is "failed")
+            {
+                var tail = (await Run("journalctl", $"-u {unit} -n 6 --no-pager -o cat", CancellationToken.None)).Output.Trim();
+                var problem = string.IsNullOrWhiteSpace(tail) ? "the update failed" : tail;
+                lock (_sync) { _installing = null; _installProblem = problem; }
+                _log.Error($"Updating NOVA to {version} failed: {problem.Split('\n').LastOrDefault()?.Trim()}");
+                return;
+            }
+            if (state is "inactive")
+            {
+                // Finished without restarting NOVA: the version was installed already, or nothing to do.
+                lock (_sync) _installing = null;
+                return;
+            }
+            await Task.Delay(InstallPoll);
+        }
+        lock (_sync) { _installing = null; _installProblem = "The update took too long: see journalctl -u " + unit; }
+    }
+
+    private static async Task<(int Code, string Output)> RunProcessAsync(string file, string arguments, CancellationToken ct)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file, arguments)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            });
+            if (process is null) return (-1, $"Couldn't run {file}");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var errors = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            return (process.ExitCode, await output + await errors);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return (-1, ex.Message);
         }
     }
 
@@ -130,7 +233,7 @@ public sealed class UpdateCheckService : BackgroundService
                 announce = found is not null && !IsDevBuild(Installed) && IsNewer(found.Version, Installed) && _announced != found.Version;
                 if (announce) _announced = found!.Version;
             }
-            if (announce) _log.Info($"NOVA {found!.Version} is out (this is {Installed}). To update, on the mini PC: nova update");
+            if (announce) _log.Info($"NOVA {found!.Version} is out (this is {Installed}): see the Mini PC tab to update");
             return Status;
         }
         finally

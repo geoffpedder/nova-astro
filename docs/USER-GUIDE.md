@@ -860,10 +860,14 @@ the activity log. Your own ntfy server works too: set its address, and an access
   later when NOVA restarts.
 - **New releases:** once a day the mini PC asks GitHub whether a newer NOVA release is out. When one is, an
   **Update** button appears in the top bar (desktop layout) and the Mini PC box says so beside NOVA's version; either
-  opens that release's notes and how to update: `nova update` on the mini PC, when nothing is running. NOVA only
-  tells you: it never updates itself. **Not now** puts that release away on this browser until the next one. In the
-  Mini PC box, **Check now** asks straight away and **Check daily** turns the daily check off. With no internet the
-  check is skipped quietly. A NOVA built from source shows the latest release but isn't told to update.
+  opens that release's notes with an **Update** button: it downloads and installs the release (as `nova update`
+  would), NOVA restarts, and the page reloads by itself a minute or two later. It's refused while a sequence,
+  exposure, autofocus, polar alignment or flats are running. If it fails, the dialog shows why. NOVA never updates
+  without you pressing it. (A mini PC set up before 0.4.5 needs one `nova update` in the terminal first; the
+  button works from then on.) **Not now** puts that release away on this browser until the next one. The Mini PC
+  box's **Updates** line has **Check for updates** (asks straight away) and **check daily** (turns the daily check
+  off). With no internet the check is skipped quietly. A NOVA built from source shows the latest release but isn't
+  told to update.
 - **Diagnostics** (beside Terminal) downloads one zip for looking into a problem, or to attach to a bug report:
   NOVA's activity log and its own log, the INDI drivers' log and the kernel's USB messages (the last 36 hours), `nova
   doctor`, the system (OS, disks, memory, USB devices) and NOVA's settings. Passwords, tokens, the Bluetooth code and

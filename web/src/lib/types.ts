@@ -773,6 +773,12 @@ export interface UpdateStatus {
   available: boolean
   checkedUtc: string | null
   problem: string | null
+  /** The Update button works on this mini PC (set up by the installer). */
+  canInstall: boolean
+  /** The version being installed from the page now. */
+  installing: string | null
+  /** Why the last update from the page failed (the end of its log). */
+  installProblem: string | null
 }
 
 /** The mini PC's clock. */

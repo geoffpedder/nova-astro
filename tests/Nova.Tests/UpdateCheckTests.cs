@@ -44,7 +44,49 @@ public sealed class UpdateCheckTests : IDisposable
         Assert.NotNull(status.CheckedUtc);
 
         await updates.CheckAsync(CancellationToken.None);
-        Assert.Single(log.Recent, e => e.Message.Contains("NOVA 0.3.23 is out") && e.Message.Contains("nova update"));
+        Assert.Single(log.Recent, e => e.Message.Contains("NOVA 0.3.23 is out") && e.Message.Contains("Mini PC tab"));
+    }
+
+    [Fact]
+    public async Task TheUpdateButtonStartsTheUpdateServiceForTheNewestReleaseOnly()
+    {
+        var (updates, log) = Service("0.3.22", () => Release("v0.3.23"));
+        var calls = new List<string>();
+        var state = "activating";
+        updates.Run = (file, args, _) =>
+        {
+            calls.Add($"{file} {args}");
+            return Task.FromResult(file == "journalctl" ? (0, "Fetching…\nCouldn't find a release for linux-x64.") : (0, args.StartsWith("is-active") ? state : ""));
+        };
+        updates.InstallPoll = TimeSpan.FromMilliseconds(20);
+        await updates.CheckAsync(CancellationToken.None);
+
+        // Not set up by the installer yet: the terminal it is.
+        Assert.False(updates.Status.CanInstall);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updates.InstallAsync("0.3.23", CancellationToken.None));
+
+        Directory.CreateDirectory(_folder);
+        updates.UpdateUnitFile = Path.Combine(_folder, "nova-update@.service");
+        updates.UpdateRuleFile = Path.Combine(_folder, "49-nova-update.rules");
+        File.WriteAllText(updates.UpdateUnitFile, "");
+        File.WriteAllText(updates.UpdateRuleFile, "");
+        Assert.True(updates.Status.CanInstall);
+
+        // Only the release the page was told about.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updates.InstallAsync("0.3.24", CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updates.InstallAsync("0.3.23; rm -rf /", CancellationToken.None));
+
+        await updates.InstallAsync("0.3.23", CancellationToken.None);
+        Assert.Contains("systemctl start --no-block --no-ask-password nova-update@v0.3.23.service", calls);
+        Assert.Equal("0.3.23", updates.Status.Installing);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updates.InstallAsync("0.3.23", CancellationToken.None)); // once
+
+        // It fails: the end of its log is shown, and it can be tried again.
+        state = "failed";
+        for (var i = 0; i < 100 && updates.Status.Installing is not null; i++) await Task.Delay(20);
+        Assert.Null(updates.Status.Installing);
+        Assert.Contains("Couldn't find a release", updates.Status.InstallProblem);
+        Assert.Contains(log.Recent, e => e.Message.Contains("Updating NOVA to 0.3.23 failed"));
     }
 
     [Theory]

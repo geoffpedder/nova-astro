@@ -138,16 +138,24 @@
       {:else if update.latest && !update.problem}
         <span class="muted small">up to date</span>
       {/if}
-      {#if update.problem}
-        <span class="muted small" title={update.problem}>couldn't check for a new release</span>
-      {:else if update.checkedUtc}
-        <span class="muted small">checked {checkedAt(update.checkedUtc)}</span>
+      {#if update.installing || updates.updating}
+        <span class="small">updating to {update.installing ?? updates.updating}…</span>
+      {:else if update.available && update.latest && update.canInstall}
+        <button class="small-button" onclick={() => (updates.open = true)} title="What's new in {update.latest.version}, and the Update button">Update…</button>
       {/if}
-      <span class="gap"></span>
+    </div>
+    <!-- Its own line, so it's clear these are about NOVA's releases. -->
+    <div class="version updates-line">
+      <span class="label">Updates</span>
+      <button class="secondary small-button" disabled={updates.checking} onclick={checkNow} title="Ask GitHub now whether a newer NOVA release is out">{updates.checking ? 'Checking…' : 'Check for updates'}</button>
       <label class="check small" title="Once a day the mini PC asks GitHub whether a newer release is out. Nothing about this install is sent. It only tells you: updating is still up to you">
-        <input type="checkbox" checked={update.enabled} onchange={(e) => setDailyCheck(e.currentTarget.checked)} /> Check daily
+        <input type="checkbox" checked={update.enabled} onchange={(e) => setDailyCheck(e.currentTarget.checked)} /> check daily
       </label>
-      <button class="secondary small-button" disabled={updates.checking} onclick={checkNow}>{updates.checking ? 'Checking…' : 'Check now'}</button>
+      {#if update.problem}
+        <span class="muted small" title={update.problem}>couldn't reach GitHub</span>
+      {:else if update.checkedUtc}
+        <span class="muted small">last checked {checkedAt(update.checkedUtc)}</span>
+      {/if}
     </div>
   {/if}
   {#if stats}
@@ -216,8 +224,8 @@
     align-items: center;
     gap: 5px;
   }
-  .version .gap {
-    flex: 1;
+  .version:has(+ .updates-line) {
+    margin-bottom: 2px;
   }
   .small-button {
     font-size: 12px;

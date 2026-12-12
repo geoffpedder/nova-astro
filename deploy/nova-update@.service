@@ -1,0 +1,11 @@
+[Unit]
+Description=Update NOVA to %i (started from NOVA's page)
+# Started by NOVA only (polkit rule 49-nova-update.rules), never at boot. A job of its own, so it carries on while
+# the installer stops and restarts NOVA.
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=NOVA_OWNER=NOVA_USER
+ExecStart=/opt/nova/scripts/update.sh %i
+TimeoutStartSec=15min

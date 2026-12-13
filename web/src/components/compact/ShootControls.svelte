@@ -1,7 +1,7 @@
 <script lang="ts">
   import { clockTime } from '../../lib/clock'
   import { api } from '../../lib/api'
-  import { abortExposure, expose, exposure } from '../../lib/exposure.svelte'
+  import { abortExposure, expose, exposure, exposureText, parseExposure } from '../../lib/exposure.svelte'
   import { mainView } from '../../lib/inbox.svelte'
   import { liveStack } from '../../lib/liveStack.svelte'
   import { portal } from '../../lib/portal'
@@ -79,7 +79,7 @@
     <span class="k">Mode</span><span class="v">{modes.find((m) => m.value === mode)?.label}</span>
   </button>
   <button class="param exp menu-anchor" disabled={busy} onclick={(ev) => openMenu('exposure', ev)} aria-haspopup="menu">
-    <span class="k">Exposure</span><span class="v mono">{exposure.duration} s</span>
+    <span class="k">Exposure</span><span class="v mono">{exposureText(exposure.duration, camera?.shortExposures)} s</span>
   </button>
   {#if iso != null}
     <button class="param extra" onclick={() => onopen('camera')}><span class="k">ISO</span><span class="v mono">{iso}</span></button>
@@ -144,7 +144,7 @@
         {/each}
       </div>
     {/if}
-    <label class="custom">Seconds <input type="number" min="0" max="3600" step="any" bind:value={exposure.duration} /></label>
+    <label class="custom">Seconds <input type="text" inputmode="decimal" placeholder="5, 0.5 or 1/250" value={exposureText(exposure.duration, camera?.shortExposures)} onchange={(e) => { const s = parseExposure(e.currentTarget.value, camera?.shortExposures); if (s != null) exposure.duration = s; e.currentTarget.value = exposureText(exposure.duration, camera?.shortExposures) }} /></label>
   </div>
 {/if}
 

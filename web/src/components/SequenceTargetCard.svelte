@@ -1,5 +1,6 @@
 <script lang="ts">
   import TimeInput from './TimeInput.svelte'
+  import ExposureInput from './ExposureInput.svelte'
   import { act, nova } from '../lib/state.svelte'
   import { planner, sequenceInbox } from '../lib/inbox.svelte'
   import { formatDec, formatRa, fromStellarium } from '../lib/stellarium'
@@ -228,7 +229,7 @@
               {#if row.filter && !filters.includes(row.filter)}<option value={row.filter}>{row.filter} (not in wheel)</option>{/if}
             </select>
           </td>
-          <td><input type="number" min="0" step="any" bind:value={row.exposureSeconds} disabled={running} aria-label="Exposure" /></td>
+          <td><ExposureInput bind:value={row.exposureSeconds} speeds={nova.status?.camera?.shortExposures} disabled={running} ariaLabel="Exposure" /></td>
           <td>
             {#if running && p && progress && !['Done', 'Skipped', 'Stopped'].includes(progress.state)}
               <input
@@ -439,7 +440,8 @@
   td {
     padding: 2px 4px;
   }
-  td input[type='number'] {
+  td input[type='number'],
+  td :global(input.mono) {
     width: 72px;
   }
   tr.off td {

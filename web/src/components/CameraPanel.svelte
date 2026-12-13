@@ -6,6 +6,7 @@
   import DevicePicker from './DevicePicker.svelte'
   import OpticsEditor from './OpticsEditor.svelte'
   import Panel from './Panel.svelte'
+  import ExposureInput from './ExposureInput.svelte'
 
   const camera = $derived(nova.status?.camera)
   const controls = $derived(camera?.controls ?? null)
@@ -214,7 +215,7 @@
     <div class="row exposure">
       <label>
         Exposure (s)
-        <input type="number" min="0" max="3600" step="0.5" bind:value={settings.duration} disabled={!ready} />
+        <ExposureInput bind:value={settings.duration} speeds={camera.shortExposures} disabled={!ready} />
       </label>
       <label class="check"><input type="checkbox" bind:checked={settings.save} /> Save FITS</label>
       {#if liveStacking()}
@@ -324,7 +325,7 @@
   .spacer {
     flex: 1;
   }
-  .exposure input[type='number'] {
+  .exposure :global(input.mono) {
     width: 90px;
   }
   label.check {

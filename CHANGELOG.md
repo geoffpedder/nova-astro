@@ -9,6 +9,9 @@ What changed in each release. The newest is first. A release's section here beco
 - **Update from the page:** the release notes dialog has an **Update** button that installs the new release (as
   `nova update` does) and reloads the page when NOVA is back. Not while something is running; a failure shows why.
   It needs this release's installer once (`nova update` in the terminal), then works from the page.
+- **Exposure presets:** clicking an exposure box (the Image tab, the Camera panel, the Plan's rows) opens the usual
+  times, 1 s to 10 min, to pick from, and a DSLR's shutter speeds when NOVA offers them. The box also takes a shutter
+  speed typed as 1/250.
 
 ### Changed
 
@@ -17,9 +20,8 @@ What changed in each release. The newest is first. A release's section here beco
 - **The rotation and flats pop-ups close by themselves** a few seconds after they finish (kept as it is, turned
   into place, flats done); a failure stays until it's dismissed.
 - **A DSLR's list of shutter speeds under 1 s** (1/50…) is gone when NOVA can read its mode dial (Canon, Nikon):
-  on M they don't work, and on B the exposure box takes them (0.5 s). NOVA now reads a Nikon's mode too. Where the
-  speeds are still offered, they're in the Image tab's exposure box itself (type 1/50, or pick one), not a second
-  list beside it.
+  on M they don't work, and on B bulb times them. NOVA now reads a Nikon's mode too. Where the speeds are still
+  offered, they're in the exposure box's presets, not a second list beside it.
 
 ### Fixed
 

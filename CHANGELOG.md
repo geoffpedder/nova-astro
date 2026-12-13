@@ -4,6 +4,8 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-13
+
 ### Added
 
 - **Update from the page:** the release notes dialog has an **Update** button that installs the new release (as
@@ -746,7 +748,8 @@ The first release: ready-made downloads for 64-bit PCs (`linux-x64`) and the Ras
 - **Stellarium:** take its selection, act as its telescope, and turn its Oculars frame to the camera's angle.
 - **The mini PC:** restart and shut down from the page, network status, night mode.
 
-[Unreleased]: https://github.com/geoffpedder/nova-astro/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/geoffpedder/nova-astro/compare/v0.4.5...HEAD
+[0.4.5]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.4.5
 [0.4.4]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.4.4
 [0.4.3]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.4.3
 [0.4.2]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.4.2

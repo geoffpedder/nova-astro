@@ -311,8 +311,8 @@ and gives them to each device when it connects.
 - **Mode dial on B (bulb):** on M, INDI's DSLR driver takes exposures under 1 s at the camera's own shutter speed,
   and with some cameras that fails (on a Canon EOS R8 the picture is taken but never found). On B the camera has no
   shutter speeds to set, so every exposure, short ones too, uses bulb, which works. NOVA mentions it in the activity
-  log when a Canon connects on another mode. On M, a list next to the exposure time offers the camera's shutter
-  speeds under 1 s (1/50…), for cameras where they work. Automatic flats with a DSLR stay at 1 s or longer, as bulb
+  log when a camera connects on another mode. For a camera whose mode NOVA can't read, the exposure box also takes
+  its shutter speeds under 1 s (type 1/50, or pick one from its suggestions). Automatic flats with a DSLR stay at 1 s or longer, as bulb
   timing is only good to a few hundredths of a second.
 - **Plugging in:** their drivers only look for cameras when they start, so a camera plugged in or switched on later
   isn't found, and one unplugged and plugged back in is left with a dead link. NOVA notices one of these cameras

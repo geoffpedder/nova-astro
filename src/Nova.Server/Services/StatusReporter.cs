@@ -83,7 +83,7 @@ public sealed class StatusReporter(
             equipment.Selection,
             camera is null ? null : new CameraStatus(camera.Name, camera.IsConnected, camera.State,
                 camera.IsConnected ? camera.Controls : null,
-                camera.IsConnected && camera.IsDslr ? camera.ExposurePresets?.Where(p => p.Seconds < 1).ToList() : null),
+                camera.IsConnected && camera.IsDslr && OfferShutterSpeeds(camera.ShootingMode) ? camera.ExposurePresets?.Where(p => p.Seconds < 1).ToList() : null),
             mount is null ? null : new MountStatus(mount.Name, mount.IsConnected, mount.State,
                 j2000.RaHours, j2000.DecDegrees, j2000.RaText, j2000.DecText, coords.RaText, coords.DecText,
                 mount.IsConnected ? mount.SideOfPier : null,
@@ -131,6 +131,13 @@ public sealed class StatusReporter(
             offsets?.Focusers.Select(f => offsets.For(f) is { } info ? new FocuserOffsets(f, info) : null).OfType<FocuserOffsets>().ToList(),
             display?.Clock ?? "auto");
     }
+
+    /// <summary>
+    /// Whether to offer a DSLR's shutter speeds under 1 s as a list. Only when its mode dial can't be read: on M they
+    /// fail on some cameras (the picture is never found), on B bulb times them, so the number box (0.5 s) does, and
+    /// on the other modes the camera picks its own shutter speed.
+    /// </summary>
+    public static bool OfferShutterSpeeds(string? shootingMode) => shootingMode is null;
 
     /// <summary>NOVA's version ("0.2.0"; "0.0.0-dev" for a local build), without the build's commit hash.</summary>
     public static string AppVersion { get; } =

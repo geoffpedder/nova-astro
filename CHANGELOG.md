@@ -16,6 +16,10 @@ What changed in each release. The newest is first. A release's section here beco
   and **check daily**, with when it last checked.
 - **The rotation and flats pop-ups close by themselves** a few seconds after they finish (kept as it is, turned
   into place, flats done); a failure stays until it's dismissed.
+- **A DSLR's list of shutter speeds under 1 s** (1/50…) is gone when NOVA can read its mode dial (Canon, Nikon):
+  on M they don't work, and on B the exposure box takes them (0.5 s). NOVA now reads a Nikon's mode too. Where the
+  speeds are still offered, they're in the Image tab's exposure box itself (type 1/50, or pick one), not a second
+  list beside it.
 
 ### Fixed
 

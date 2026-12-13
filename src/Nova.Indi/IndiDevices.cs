@@ -282,9 +282,12 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
         return current.Label.Trim();
     }
 
-    // gphoto's "autoexposuremode" (Canon): what the mode dial is on.
+    // What the mode dial is on: gphoto's "autoexposuremode" (Canon; "autoexposuremodedial" on newer bodies) or
+    // "expprogram" (Nikon).
     public string? ShootingMode =>
-        Client.GetProperty(Name, "autoexposuremode")?.Elements.Values.FirstOrDefault(e => e.IsOn)?.Label.Trim();
+        new[] { "autoexposuremode", "autoexposuremodedial", "expprogram" }
+            .Select(p => Client.GetProperty(Name, p)?.Elements.Values.FirstOrDefault(e => e.IsOn)?.Label.Trim())
+            .FirstOrDefault(m => !string.IsNullOrEmpty(m));
 
     public IReadOnlyList<ExposurePreset>? ExposurePresets =>
         Client.GetProperty(Name, "CCD_EXPOSURE_PRESETS") is { Elements.Count: > 0 } presets

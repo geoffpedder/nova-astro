@@ -17,6 +17,19 @@
   import { framing, mainView } from '../lib/inbox.svelte'
   import { imageFloat, setStackView } from '../lib/floats.svelte'
 
+  // A DSLR's shutter speeds under 1 s, when NOVA offers them: the exposure box then shows and takes "1/50" too.
+  const speeds = $derived(nova.status?.camera?.shortExposures)
+  const speedText = (seconds: number) =>
+    speeds?.find((p) => Math.abs(p.seconds - seconds) < 1e-6)?.label ?? String(seconds)
+  function parseSpeed(text: string): number | null {
+    const t = text.trim()
+    const known = speeds?.find((p) => p.label === t)
+    if (known) return known.seconds
+    const fraction = /^1\/(\d+(?:\.\d+)?)$/.exec(t)
+    const seconds = fraction ? 1 / Number(fraction[1]) : Number(t)
+    return Number.isFinite(seconds) && seconds > 0 && seconds <= 3600 ? seconds : null
+  }
+
   // The history: which image is on screen (null follows the latest), and comparing two.
   const history = $derived(nova.status?.imageHistory ?? null)
   const entries = $derived(history?.images ?? [])
@@ -339,31 +352,37 @@
   <div class="toolbar">
     <!-- The exposure time is the Camera panel's: change it in either place. -->
     <span class="shoot-group">
-    <input
-      class="mono seconds"
-      type="number"
-      min="0"
-      max="3600"
-      step="any"
-      bind:value={exposure.duration}
-      disabled={!!nova.exposure || !nova.status?.camera?.connected}
-      aria-label="Exposure (seconds)"
-      title="Exposure in seconds (the same as the Camera panel's)"
-    /><span class="unit muted">s</span>
-    {#if nova.status?.camera?.shortExposures?.length}
-      <!-- A DSLR's own shutter speeds under 1 s ("1/50"). -->
-      <select
-        class="speeds"
-        value={nova.status.camera.shortExposures.find((p) => Math.abs(p.seconds - exposure.duration) < 1e-6)?.seconds ?? ''}
-        disabled={!!nova.exposure}
-        onchange={(e) => e.currentTarget.value && (exposure.duration = Number(e.currentTarget.value))}
-        aria-label="Shutter speed"
-        title="The camera's shutter speeds under 1 s"
-      >
-        <option value="">1/…</option>
-        {#each nova.status.camera.shortExposures as p (p.seconds)}<option value={p.seconds}>{p.label}</option>{/each}
-      </select>
-    {/if}
+    {#if speeds?.length}
+      <!-- A DSLR whose shutter speeds under 1 s can be picked: one box takes seconds or a speed ("1/50") and suggests
+           the camera's speeds. -->
+      <input
+        class="mono seconds"
+        type="text"
+        inputmode="decimal"
+        list="shutter-speeds"
+        value={speedText(exposure.duration)}
+        onchange={(e) => {
+          const seconds = parseSpeed(e.currentTarget.value)
+          if (seconds != null) exposure.duration = seconds
+          e.currentTarget.value = speedText(exposure.duration)
+        }}
+        disabled={!!nova.exposure || !nova.status?.camera?.connected}
+        aria-label="Exposure (seconds, or a shutter speed such as 1/50)"
+        title="Exposure in seconds, or one of the camera's shutter speeds (1/50)"
+      /><datalist id="shutter-speeds">{#each speeds as p (p.seconds)}<option value={p.label}></option>{/each}</datalist>
+    {:else}
+      <input
+        class="mono seconds"
+        type="number"
+        min="0"
+        max="3600"
+        step="any"
+        bind:value={exposure.duration}
+        disabled={!!nova.exposure || !nova.status?.camera?.connected}
+        aria-label="Exposure (seconds)"
+        title="Exposure in seconds (the same as the Camera panel's)"
+      />
+    {/if}<span class="unit muted">s</span>
     {#if nova.exposure}
       <button
         class="danger small shoot"
@@ -892,14 +911,6 @@
     border-radius: var(--radius) 0 0 var(--radius);
     border-right: none;
     text-align: right;
-  }
-  .shoot-group .speeds {
-    width: auto;
-    padding: 2px 4px;
-    font-size: 12px;
-    border-radius: 0;
-    border-left: none;
-    border-right: none;
   }
   .shoot-group .unit {
     display: flex;

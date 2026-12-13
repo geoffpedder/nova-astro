@@ -289,6 +289,18 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
             .Select(p => Client.GetProperty(Name, p)?.Elements.Values.FirstOrDefault(e => e.IsOn)?.Label.Trim())
             .FirstOrDefault(m => !string.IsNullOrEmpty(m));
 
+    public async Task<string?> PreferRawAsync(CancellationToken ct)
+    {
+        // gphoto drivers: one switch per format the camera offers ("L", "cL", "RAW", "cRAW"); plain RAW, not the
+        // smaller compressed cRAW.
+        if (Client.GetProperty(Name, "CCD_CAPTURE_FORMAT") is not { } format) return null;
+        var raw = format.Elements.Values.FirstOrDefault(e => e.Label.Trim().Equals("RAW", StringComparison.OrdinalIgnoreCase));
+        if (raw is null || raw.IsOn) return null;
+        var was = format.Elements.Values.FirstOrDefault(e => e.IsOn)?.Label.Trim() ?? "another format";
+        await Client.SetSwitchesAsync(Name, "CCD_CAPTURE_FORMAT", ct, (raw.Name, true));
+        return was;
+    }
+
     public IReadOnlyList<ExposurePreset>? ExposurePresets =>
         Client.GetProperty(Name, "CCD_EXPOSURE_PRESETS") is { Elements.Count: > 0 } presets
             ? presets.Elements.Values.Select(e => ParseShutterSpeed(e.Label) is { } s ? new ExposurePreset(e.Label.Trim(), s) : null)

@@ -58,6 +58,15 @@ public sealed class DslrSleepService
         if (_equipment.Provider.GetCamera(camera) is not { IsConnected: true, IsDslr: true } device) return;
         // On M, INDI's DSLR driver takes exposures under 1 s at the camera's shutter speed, which fails on some
         // cameras (a Canon EOS R8); on B it uses bulb for everything, which works.
+        try
+        {
+            if (await device.PreferRawAsync(CancellationToken.None) is { } was)
+                _log.Info($"{camera}: set its capture format to RAW (it was on {was})");
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Couldn't set {camera} to RAW: {ex.Message}");
+        }
         if (device.ShootingMode is { } mode && !mode.Equals("Bulb", StringComparison.OrdinalIgnoreCase))
             _log.Info($"{camera} is on {mode}: for exposures shorter than 1 s, set its mode dial to B (bulb)");
         // Every DSLR is nudged: even "0" (off) only stretched a Canon EOS R8's sleep from 30 s to about 6 minutes,

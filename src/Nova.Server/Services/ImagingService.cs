@@ -391,6 +391,24 @@ public sealed class ImagingService(
         return (await RunAsync(camera, durationSeconds, save, cts, rethrow: true, target, frameNumber, subfolder, keep, stackAs))!;
     }
 
+    private readonly HashSet<string> _jpegWarned = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A DSLR that sends 8-bit colour frames is saving JPEGs, whatever its driver's format says (a Canon EOS R8 on
+    /// JPEG in its own menu): said once, until it sends RAW again.
+    /// </summary>
+    private void WarnIfJpeg(ICamera camera, RawImage image)
+    {
+        var jpeg = camera.IsDslr && image.ColorPlanes is not null && image.BitsPerPixel == 8;
+        lock (_jpegWarned)
+        {
+            if (!jpeg) { _jpegWarned.Remove(camera.Name); return; }
+            if (!_jpegWarned.Add(camera.Name)) return;
+        }
+        log.Warn($"{camera.Name} is sending JPEGs, not RAW: set its image quality to RAW in the camera's own menu. " +
+                 "JPEGs are 8-bit and processed by the camera, so they don't stack well and ISO barely changes them");
+    }
+
     /// <summary>Where frames are offered for live stacking (set by <see cref="LiveStackService"/>).</summary>
     public Action<TakenFrame>? FrameTaken { get; set; }
 
@@ -419,6 +437,7 @@ public sealed class ImagingService(
             var info = await PublishAsync(captured.Image, captured.FitsBytes, captured.StartedUtc, duration,
                 camera.Name, path, openedFile: null, sequence, keep: keep);
             log.Info((path is null ? $"Image {info.Id} ready" : $"Image {info.Id} saved to {path}") + Describe(info.Stars));
+            WarnIfJpeg(camera, captured.Image);
             if (stackAs is not null)
                 FrameTaken?.Invoke(new TakenFrame(captured.Image, info, stackAs, frameType, filter, duration,
                     (int)(camera.Controls.Binning?.Value ?? 1)));

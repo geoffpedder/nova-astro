@@ -1351,6 +1351,7 @@ public static class NovaApi
         u.TargetTemperature is { } t ? $"target {t:0.#} °C" : null,
         u.Gain is { } g ? $"gain {g:0.##}" : null,
         u.Offset is { } o ? $"offset {o:0.##}" : null,
+        u.Iso is { } iso ? $"ISO {iso.Trim()}" : null,
         u.Binning is { } b ? $"bin {b}×{b}" : null,
         u.FrameType is { } f ? $"{f.ToString().ToLowerInvariant()} frames" : null,
     }.Where(s => s is not null));

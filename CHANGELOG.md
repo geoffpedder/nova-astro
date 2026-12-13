@@ -12,6 +12,9 @@ What changed in each release. The newest is first. A release's section here beco
 - **Exposure presets:** clicking an exposure box (the Image tab, the Camera panel, the Plan's rows) opens the usual
   times, 1 s to 10 min, to pick from, and a DSLR's shutter speeds when NOVA offers them. The box also takes a shutter
   speed typed as 1/250.
+- **DSLRs are set to RAW** when they connect, if their driver is on a JPEG size. If the frames still come in as
+  JPEGs (the camera's own menu wins on some, a Canon EOS R8), the activity log says so once, as JPEGs are 8-bit and
+  processed by the camera.
 
 ### Changed
 
@@ -25,6 +28,7 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Fixed
 
+- **Changing a DSLR's ISO** shows in the activity log (it was a blank line).
 - **Guiding kept running through parking and flats**, chasing a guide star that was gone and sending full-length
   corrections to a parked mount (and spoiling the night's guiding numbers). It's now stopped before parking (by
   hand, at the end of a sequence, or before a shutdown) and before flats.

@@ -174,6 +174,12 @@ public interface ICamera : IDevice
     /// </summary>
     IReadOnlyList<ExposurePreset>? ExposurePresets => null;
 
+    /// <summary>
+    /// Sets a DSLR's capture format to RAW when its driver offers it and it's on something else (a JPEG size).
+    /// Returns the format it was on ("L"), or null when nothing changed.
+    /// </summary>
+    Task<string?> PreferRawAsync(CancellationToken ct) => Task.FromResult<string?>(null);
+
     /// <summary>A DSLR's shooting mode as the camera reports it ("Manual", "Bulb"), or null.</summary>
     string? ShootingMode => null;
 

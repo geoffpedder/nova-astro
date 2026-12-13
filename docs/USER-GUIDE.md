@@ -308,6 +308,12 @@ and gives them to each device when it connects.
 - **Restarting a driver by hand:** in **Equipment → Drivers**, each ticked driver has a **↻** button that restarts
   it, so it looks for its devices again. Useful for any driver that only finds devices when it starts. It waits
   if a camera on that driver is in the middle of a frame.
+- **RAW, not JPEG:** NOVA sets a DSLR's capture format to RAW when it connects. Some cameras still send JPEGs
+  (8-bit, processed by the camera) while they save to their own memory: a Canon EOS R8 always does. When a frame
+  comes in as a JPEG, NOVA switches the camera to save to its memory card instead, which gives RAW (and keeps each
+  frame on the card too). If they're still JPEGs, set the camera's image quality to RAW in its own menu.
+- **ISO:** some cameras (a Canon EOS R8) accept the ISO NOVA sends but don't use it, so frames look the same at
+  every ISO. Set ISO on the camera instead. The FITS header still records NOVA's ISO.
 - **Mode dial on B (bulb):** on M, INDI's DSLR driver takes exposures under 1 s at the camera's own shutter speed,
   and with some cameras that fails (on a Canon EOS R8 the picture is taken but never found). On B the camera has no
   shutter speeds to set, so every exposure, short ones too, uses bulb, which works. NOVA mentions it in the activity

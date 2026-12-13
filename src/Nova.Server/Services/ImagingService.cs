@@ -394,10 +394,11 @@ public sealed class ImagingService(
     private readonly HashSet<string> _jpegWarned = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// A DSLR that sends 8-bit colour frames is saving JPEGs, whatever its driver's format says (a Canon EOS R8 on
-    /// JPEG in its own menu): said once, until it sends RAW again.
+    /// A DSLR that sends 8-bit colour frames is sending JPEGs, whatever its driver's format says. Capturing to its
+    /// own memory, a Canon EOS R8 always does; to its card, it sends RAW. So it's switched to its card, once; if it
+    /// still sends JPEGs (its own menu on JPEG), that's said once, until it sends RAW again.
     /// </summary>
-    private void WarnIfJpeg(ICamera camera, RawImage image)
+    private async Task HandleJpegAsync(ICamera camera, RawImage image)
     {
         var jpeg = camera.IsDslr && image.ColorPlanes is not null && image.BitsPerPixel == 8;
         lock (_jpegWarned)
@@ -405,8 +406,23 @@ public sealed class ImagingService(
             if (!jpeg) { _jpegWarned.Remove(camera.Name); return; }
             if (!_jpegWarned.Add(camera.Name)) return;
         }
+        try
+        {
+            if (await camera.CaptureToCardAsync(CancellationToken.None))
+            {
+                lock (_jpegWarned) _jpegWarned.Remove(camera.Name); // so a JPEG from the card is still said
+                log.Warn($"{camera.Name} sent a JPEG, not RAW, while saving to its own memory (some cameras, a Canon " +
+                         "EOS R8, always do): switched it to save to its memory card, which gives RAW. Frames are " +
+                         "kept on the card too");
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            log.Warn($"Couldn't switch {camera.Name} to its memory card: {ex.Message}");
+        }
         log.Warn($"{camera.Name} is sending JPEGs, not RAW: set its image quality to RAW in the camera's own menu. " +
-                 "JPEGs are 8-bit and processed by the camera, so they don't stack well and ISO barely changes them");
+                 "JPEGs are 8-bit and processed by the camera, so they don't stack well");
     }
 
     /// <summary>Where frames are offered for live stacking (set by <see cref="LiveStackService"/>).</summary>
@@ -437,7 +453,7 @@ public sealed class ImagingService(
             var info = await PublishAsync(captured.Image, captured.FitsBytes, captured.StartedUtc, duration,
                 camera.Name, path, openedFile: null, sequence, keep: keep);
             log.Info((path is null ? $"Image {info.Id} ready" : $"Image {info.Id} saved to {path}") + Describe(info.Stars));
-            WarnIfJpeg(camera, captured.Image);
+            await HandleJpegAsync(camera, captured.Image);
             if (stackAs is not null)
                 FrameTaken?.Invoke(new TakenFrame(captured.Image, info, stackAs, frameType, filter, duration,
                     (int)(camera.Controls.Binning?.Value ?? 1)));

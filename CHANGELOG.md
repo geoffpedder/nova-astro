@@ -12,9 +12,10 @@ What changed in each release. The newest is first. A release's section here beco
 - **Exposure presets:** clicking an exposure box (the Image tab, the Camera panel, the Plan's rows) opens the usual
   times, 1 s to 10 min, to pick from, and a DSLR's shutter speeds when NOVA offers them. The box also takes a shutter
   speed typed as 1/250.
-- **DSLRs are set to RAW** when they connect, if their driver is on a JPEG size. If the frames still come in as
-  JPEGs (the camera's own menu wins on some, a Canon EOS R8), the activity log says so once, as JPEGs are 8-bit and
-  processed by the camera.
+- **DSLRs are set to RAW** when they connect, if their driver is on a JPEG size. A DSLR that still sends JPEGs while
+  saving to its own memory (a Canon EOS R8 always does) is switched to save to its memory card, which gives RAW; if
+  they're still JPEGs, the activity log says to set RAW in the camera's menu. The user guide notes that some cameras
+  (the R8) ignore ISO from NOVA, so it's set on the camera.
 
 ### Changed
 

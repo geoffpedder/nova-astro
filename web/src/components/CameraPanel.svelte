@@ -106,7 +106,7 @@
           </label>
         {/if}
         {#if controls.iso}
-          <label>
+          <label title="Some cameras (a Canon EOS R8) accept ISO from NOVA but don't use it: if frames don't change, set ISO on the camera">
             ISO
             <select value={controls.iso.value ?? ''} disabled={busy} onchange={(e) => apply({ iso: e.currentTarget.value })}>
               {#if controls.iso.value == null}<option value="" disabled>—</option>{/if}

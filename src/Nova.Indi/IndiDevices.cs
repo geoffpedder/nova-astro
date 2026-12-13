@@ -301,6 +301,17 @@ public sealed class IndiCamera(IndiClient client, string name) : IndiDevice(clie
         return was;
     }
 
+    public async Task<bool> CaptureToCardAsync(CancellationToken ct)
+    {
+        // gphoto drivers: "RAM" or "SD Card".
+        if (Client.GetProperty(Name, "CCD_CAPTURE_TARGET") is not { } target) return false;
+        var card = target.Elements.Values.FirstOrDefault(e => e.Label.Contains("SD", StringComparison.OrdinalIgnoreCase)
+                                                             || e.Label.Contains("card", StringComparison.OrdinalIgnoreCase));
+        if (card is null || card.IsOn) return false;
+        await Client.SetSwitchesAsync(Name, "CCD_CAPTURE_TARGET", ct, (card.Name, true));
+        return true;
+    }
+
     public IReadOnlyList<ExposurePreset>? ExposurePresets =>
         Client.GetProperty(Name, "CCD_EXPOSURE_PRESETS") is { Elements.Count: > 0 } presets
             ? presets.Elements.Values.Select(e => ParseShutterSpeed(e.Label) is { } s ? new ExposurePreset(e.Label.Trim(), s) : null)

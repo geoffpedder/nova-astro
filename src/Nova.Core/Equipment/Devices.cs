@@ -180,6 +180,12 @@ public interface ICamera : IDevice
     /// </summary>
     Task<string?> PreferRawAsync(CancellationToken ct) => Task.FromResult<string?>(null);
 
+    /// <summary>
+    /// Has a DSLR that captures to its own memory (RAM) save to its memory card instead. Returns true when it was
+    /// switched, false when it has no card option or already uses it.
+    /// </summary>
+    Task<bool> CaptureToCardAsync(CancellationToken ct) => Task.FromResult(false);
+
     /// <summary>A DSLR's shooting mode as the camera reports it ("Manual", "Bulb"), or null.</summary>
     string? ShootingMode => null;
 

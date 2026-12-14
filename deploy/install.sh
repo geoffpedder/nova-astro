@@ -123,7 +123,7 @@ if command -v phd2 >/dev/null && command -v Xvfb >/dev/null; then
   if command -v x11vnc >/dev/null && command -v websockify >/dev/null; then
     systemctl enable nova-screen.service
     systemctl restart nova-screen.service
-    echo "PHD2 screen: http://$(hostname).local:6080/vnc.html"
+    echo "PHD2 screen: http://$(uname -n).local:6080/vnc.html"
   else
     echo "For PHD2's screen in the browser: nova setup (or on Arch: sudo pacman -S x11vnc && yay -S novnc websockify)"
   fi
@@ -146,6 +146,6 @@ elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1;
   echo "Firewall (firewalld): ports 5000 and 10001 (TCP) and mDNS (for .local names) are open"
 fi
 
-echo "NOVA $(cat /opt/nova/VERSION 2>/dev/null || echo '(built here)') running: http://$(hostname).local:5000"
+echo "NOVA $(cat /opt/nova/VERSION 2>/dev/null || echo '(built here)') running: http://$(uname -n).local:5000"
 echo "Choose drivers in NOVA (Equipment → Drivers…), or edit /etc/nova/indi.env and: nova restart"
 echo "Later: nova update (newest release), nova doctor (checks everything), nova stop and nova start, nova help"

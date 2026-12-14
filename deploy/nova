@@ -61,7 +61,7 @@ case "$command" in
       printf '  %-13s %s\n' "$unit" "$state"
     done
     if [ "$stopped" = yes ]; then echo "Start them with: nova start"
-    else echo "http://$(hostname).local:5000"; fi
+    else echo "http://$(uname -n).local:5000"; fi
     ;;
   logs)
     unit="${1:-nova}"
@@ -103,7 +103,7 @@ case "$command" in
     sudo systemctl enable $units >/dev/null 2>&1 || true
     # shellcheck disable=SC2086
     sudo systemctl start $units
-    echo "Started NOVA: http://$(hostname).local:5000" ;;
+    echo "Started NOVA: http://$(uname -n).local:5000" ;;
   password)
     # NOVA keeps the password (hashed) in its user's config folder, so run as that user, with NOVA's settings.
     user="$(systemctl show -p User --value nova 2>/dev/null || true)"

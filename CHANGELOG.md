@@ -4,6 +4,11 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Fixed
+
+- **Arch without `hostname`:** the setup, install and doctor scripts, `nova` and the `.local` check used the
+  `hostname` command, which Arch doesn't install by default. They use `uname -n` now.
+
 ## [0.4.5] - 2026-12-13
 
 ### Added

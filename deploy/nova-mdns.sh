@@ -4,7 +4,7 @@
 # from a new address, or repeated by a router or mesh access points). It never changes back by itself, so this sets
 # it back. Run by nova-mdns.timer (as root) every 30 seconds.
 set -u
-want="$(hostname -s)"
+want="$(uname -n | cut -d. -f1)"
 reply="$(busctl --system call org.freedesktop.Avahi / org.freedesktop.Avahi.Server GetHostName 2>/dev/null)" || exit 0
 have="$(printf '%s' "$reply" | sed -E 's/^s "(.*)"$/\1/')"
 [ -z "$have" ] || [ "$have" = "$want" ] && exit 0

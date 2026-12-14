@@ -418,7 +418,7 @@ if [ "$family" = arch ] && [ ! -d /usr/share/GSC ]; then
   echo "INDI's CCD Simulator draws no stars without the GSC catalog (real cameras don't need it). On Arch it's"
   echo "built by hand: see \"GSC by hand\" in docs/INSTALL.md."
 fi
-say "Done. Open http://$(hostname).local:5000 from any computer on this network."
+say "Done. Open http://$(uname -n).local:5000 from any computer on this network."
 echo "Choose your equipment's drivers in NOVA: Equipment → Drivers…"
 echo "From now on: nova update (newest release), nova doctor (checks everything), nova setup (adds drivers), nova help"
 [ "$phd2" = yes ] && echo "PHD2 needs one-time setup on its screen (NOVA's Guiding tab): its equipment, and Tools → Enable Server."

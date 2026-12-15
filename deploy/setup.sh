@@ -80,7 +80,15 @@ case "$arch" in
 esac
 
 case "$family" in
-  arch) ;;
+  arch)
+    # Systems built on Arch that only use their own packages (StellarMate OS) have no [core] in pacman.conf, so
+    # pacman can't find what NOVA needs: say so now rather than after twenty "target not found" errors.
+    if ! grep -q '^[[:space:]]*\[core\]' /etc/pacman.conf 2>/dev/null; then
+      echo "This system doesn't use Arch Linux's own packages (pacman.conf has no [core] list), so pacman can't" >&2
+      echo "install what NOVA needs. That's how StellarMate OS is set up. Use Raspberry Pi OS (64-bit), Debian," >&2
+      echo "Ubuntu or plain Arch instead." >&2
+      exit 1
+    fi ;;
   debian)
     # INDI 2 (which has the ZWO AM3/AM5 driver) comes from Astroberry's repository, built for Debian 13 only.
     if [ "$codename" != trixie ]; then

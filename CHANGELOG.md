@@ -8,6 +8,8 @@ What changed in each release. The newest is first. A release's section here beco
 
 - **Arch without `hostname`:** the setup, install and doctor scripts, `nova` and the `.local` check used the
   `hostname` command, which Arch doesn't install by default. They use `uname -n` now.
+- **StellarMate OS:** `setup.sh` stops with an explanation on systems built on Arch that don't use Arch's own
+  packages (no `[core]` in `/etc/pacman.conf`), instead of failing with "target not found" for every package.
 
 ## [0.4.5] - 2026-12-13
 

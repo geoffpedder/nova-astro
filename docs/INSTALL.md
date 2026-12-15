@@ -30,7 +30,8 @@ browser on any computer, tablet or phone on the same network.
   | Ubuntu 26.04 or newer | INDI's own repository (`ppa:mutlaqja/ppa`); PHD2 from `ppa:pch/phd2` |
 
   Older Debian and Ubuntu releases only offer INDI 1.9, which has no driver for ZWO's AM3/AM5 mounts, so
-  setup refuses them. If INDI's packages are ever broken, you can
+  setup refuses them. StellarMate OS is built on Arch but only uses StellarMate's own packages, so setup can't
+  install there either; it says so and stops. If INDI's packages are ever broken, you can
   [build INDI yourself](#building-indi-yourself-debian-raspberry-pi-os-ubuntu) instead.
 - **Equipment with INDI drivers:** mounts, cameras, focusers, filter wheels, rotators and flat panels. NOVA
   talks to them through [INDI](https://www.indilib.org/).

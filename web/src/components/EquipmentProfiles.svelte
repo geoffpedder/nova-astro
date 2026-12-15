@@ -34,6 +34,8 @@
     ['filterWheel', 'Filter wheel'],
     ['rotator', 'Rotator'],
     ['flatPanel', 'Flat panel'],
+    ['roof', 'Roof'],
+    ['weather', 'Weather station'],
   ]
   // "(none)": a role left empty, so nothing's connected for it.
   const contents = (p: EquipmentProfile) =>

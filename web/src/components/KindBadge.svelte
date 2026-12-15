@@ -10,6 +10,7 @@
     rotator: 'rotator',
     guider: 'guider',
     flatpanel: 'flatpanel',
+    observatory: 'observatory',
   }
 </script>
 

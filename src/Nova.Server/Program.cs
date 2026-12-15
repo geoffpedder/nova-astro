@@ -97,6 +97,7 @@ builder.Services.AddSingleton<DiagnosticsService>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<LiveStackService>();
 builder.Services.AddSingleton<FileBrowserService>();
+builder.Services.AddSingleton<ObservatoryService>();
 builder.Services.AddHostedService<UsbHealthService>();
 builder.Services.AddHostedService<SerialPortWatcher>();
 builder.Services.AddHostedService<UsbCameraWatcher>();
@@ -124,6 +125,12 @@ app.Services.GetRequiredService<MountBluetoothService>();
 // Messages to your phone (ntfy) from the parts of a night that can need you.
 var notifications = app.Services.GetRequiredService<NotificationService>();
 app.Services.GetRequiredService<SequencerService>().Notifications = notifications;
+// The roof and weather station: watched from the start, opened and closed by sequences.
+var observatory = app.Services.GetRequiredService<ObservatoryService>();
+observatory.Notifications = notifications;
+observatory.SequenceRunning = () => app.Services.GetRequiredService<SequencerService>().Running;
+app.Services.GetRequiredService<SequencerService>().Observatory = observatory;
+app.Services.GetRequiredService<PolarAlignmentService>().Observatory = observatory;
 // Live stacking: created now so it hears every frame, and sequences can ask for it.
 app.Services.GetRequiredService<SequencerService>().LiveStack = app.Services.GetRequiredService<LiveStackService>();
 app.Services.GetRequiredService<FlatsService>().Notifications = notifications;

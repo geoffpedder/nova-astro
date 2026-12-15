@@ -209,7 +209,12 @@
       <button class="danger" disabled={!ready} onclick={() => act(api.abortMount)}>Stop</button>
       <div class="spacer"></div>
       {#if mount.state === 'Parked'}
-        <button class="secondary" disabled={!ready} onclick={() => act(api.unpark)}>Unpark</button>
+        <button
+          class="secondary"
+          disabled={!ready || !!nova.status?.roof?.unparkBlocked}
+          title={nova.status?.roof?.unparkBlocked ?? undefined}
+          onclick={() => act(api.unpark)}>Unpark</button
+        >
       {:else}
         <button class="secondary" disabled={!ready || moving} onclick={() => act(api.park)}>Park</button>
       {/if}

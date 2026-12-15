@@ -3,7 +3,7 @@
   import { act, nick, nova } from '../lib/state.svelte'
   import type { DeviceKind } from '../lib/types'
 
-  type PickerKind = 'Camera' | 'Mount' | 'Focuser' | 'FilterWheel' | 'Rotator' | 'FlatPanel'
+  type PickerKind = 'Camera' | 'Mount' | 'Focuser' | 'FilterWheel' | 'Rotator' | 'FlatPanel' | 'Dome' | 'Weather'
   let { kind, disabled = false }: { kind: PickerKind; disabled?: boolean } = $props()
 
   const selectionKey = {
@@ -13,8 +13,11 @@
     FilterWheel: 'filterWheel',
     Rotator: 'rotator',
     FlatPanel: 'flatPanel',
+    Dome: 'roof',
+    Weather: 'weather',
   } as const
-  const label = $derived(kind === 'FilterWheel' ? 'filter wheel' : kind === 'FlatPanel' ? 'flat panel' : kind.toLowerCase())
+  const labels: Partial<Record<PickerKind, string>> = { FilterWheel: 'filter wheel', FlatPanel: 'flat panel', Dome: 'roof', Weather: 'weather station' }
+  const label = $derived(labels[kind] ?? kind.toLowerCase())
 
   const Automatic = ''
   // Leaves the role empty: nothing is connected for it (no simulated rotator just because a simulator driver is running).

@@ -27,6 +27,10 @@ public interface IEquipmentProvider : IAsyncDisposable
     IRotator? GetRotator(string name);
     /// <summary>The named device if it's a flat panel (a light box, a flip-flat with a cover).</summary>
     IFlatPanel? GetFlatPanel(string name) => null;
+    /// <summary>The named device if it's a roof (a roll-off roof, or a dome's shutter).</summary>
+    IRoof? GetRoof(string name) => null;
+    /// <summary>The named device if it's a weather station or safety monitor.</summary>
+    IWeather? GetWeather(string name) => null;
 
     /// <summary>Raw access to every driver setting, or null if the provider has none (the simulator).</summary>
     IDeviceSettings? Settings { get; }
@@ -352,6 +356,35 @@ public interface IFlatPanel : IDevice
     Task SetLightAsync(bool on, double? brightness, CancellationToken ct);
     /// <summary>Closes (parks) or opens the cover, and waits for it.</summary>
     Task SetCoverAsync(bool closed, CancellationToken ct);
+}
+
+public enum RoofState { Unknown, Open, Closed, Opening, Closing, Error }
+
+/// <summary>
+/// An observatory roof: a roll-off roof, or a dome's shutter. Opening and closing wait until it gets there. Whether
+/// it's safe to close (the mount parked) is checked by NOVA before calling <see cref="CloseAsync"/>, not here.
+/// </summary>
+public interface IRoof : IDevice
+{
+    RoofState State { get; }
+    Task OpenAsync(CancellationToken ct);
+    Task CloseAsync(CancellationToken ct);
+    /// <summary>Stops the roof where it is.</summary>
+    Task AbortAsync(CancellationToken ct);
+}
+
+/// <summary>What a weather station says about the sky: Warning is close to a limit, Unsafe is past one.</summary>
+public enum WeatherSafety { Unknown, Safe, Warning, Unsafe }
+
+/// <param name="Name">The driver's name for it (WEATHER_TEMPERATURE).</param>
+/// <param name="Label">What it's called on the page ("Temperature (C)").</param>
+public sealed record WeatherReading(string Name, string Label, double Value, WeatherSafety State);
+
+/// <summary>A weather station or safety monitor: an overall verdict, and the readings it was made from.</summary>
+public interface IWeather : IDevice
+{
+    WeatherSafety Safety { get; }
+    IReadOnlyList<WeatherReading> Readings { get; }
 }
 
 public interface IRotator : IDevice

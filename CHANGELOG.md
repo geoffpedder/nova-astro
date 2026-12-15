@@ -4,6 +4,15 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **Roof and weather:** NOVA works with an observatory's roll-off roof (or a dome's shutter) and weather station
+  through INDI, in a new Observatory box (Roof in the compact layout). The roof only closes with the mount parked,
+  and the mount doesn't unpark under a closed roof. A sequence opens the roof and unparks before the first target,
+  closes it at the end, and closes up as soon as the weather turns unsafe (abandoning the frame running), opening
+  again and re-centring once it has been safe for a while (15 minutes by default). A sequence that fails parks and
+  closes the roof too. The simulator has a roof and a weather station, with buttons to change the weather.
+
 ### Fixed
 
 - **Arch without `hostname`:** the setup, install and doctor scripts, `nova` and the `.local` check used the

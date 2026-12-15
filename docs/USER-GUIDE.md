@@ -98,7 +98,7 @@ same NOVA (the same panels, settings and live state) arranged differently:
   **Targets**, a running sequence, **Setup** while there's something to do, full screen, night mode and ⏻.
   **Targets** is the full target planner in place of the image.
 - **Icons** (down the left on a tablet, along the bottom on a phone): Mount, Camera, Focus, Filter, Flats (the
-  flat panel, when the profile has one) and Guide each open that panel, sliding out from behind the icons (from below on a phone); a dot shows whether it's connected.
+  flat panel, when the profile has one), Roof (the roof and weather station, when there's one) and Guide each open that panel, sliding out from behind the icons (from below on a phone); a dot shows whether it's connected.
   Plan (the sequence), Polar, Webcam, Mini PC (its health and files, and ⏻ on a phone) and Activity cover the image
   until closed with ✕.
 - **The shutter** (down the right on a tablet, a floating pill on a phone): **Mode** (Preview, Live stack, or
@@ -675,7 +675,8 @@ Without imagery the chart draws catalogue stars.
 
 The **Plan** tab runs a night's imaging unattended, for one target or several in turn:
 
-1. **Start:** cool the camera. Then for each target: wait for its *start after* time and until it's above
+1. **Start:** cool the camera. With a roof, open it (once the weather is safe) and unpark the mount, see
+   [Roof and weather](#roof-and-weather). Then for each target: wait for its *start after* time and until it's above
    its *minimum altitude* (or the horizon), slew and centre (plate solving), optionally match the camera's
    rotation, autofocus with its first filter, start guiding.
 2. **Frames:** rows of filter × exposure × count (optionally gain, offset, binning, frame type), taken row by
@@ -692,7 +693,7 @@ The **Plan** tab runs a night's imaging unattended, for one target or several in
    ("flip ≈ 22:31, after this frame (latest 22:41)"), and the log warns about 5 minutes ahead. If the mount
    stays on the same side (some track past the meridian until their own limit), it retries every few minutes
    and stops after three tries.
-5. **End:** stop guiding, optionally take flats, warm the camera gradually, park.
+5. **End:** stop guiding, optionally take flats, warm the camera gradually, park, close the roof.
 
 **Live stack** on a target's *Frames* line stacks its light frames as they come, to watch it build up in the Image
 tab, and saves the stack in its `Stacked` folder when the target ends (see [Live stacking](#live-stacking)).
@@ -731,6 +732,38 @@ turns the camera to a different angle for the next target. Targets at the same a
 for all of them, e.g. `Flats/M 31 + M 33 (35°)`. It also takes flats at the end of the night, after parking.
 Between targets it carries on without flats if nobody puts the panel on within 20 minutes; at the end it
 waits for you.
+
+## Roof and weather
+
+NOVA works with an observatory's **roof** and **weather station** through INDI: a roll-off roof (INDI's RollOff
+Simulator, rolloffino, the Universal RoR and others, which open by unparking and close by parking), or a dome's
+shutter (NOVA doesn't turn a dome to follow the telescope). For the weather, any INDI weather station or safety
+monitor: a rain or cloud sensor, OpenWeatherMap, Weather Watcher, the weather safety proxy. Start their drivers in
+**Drivers…** like any other.
+
+The **Observatory** box in the left column (**Roof** among the icons in the compact layout) shows both:
+
+- **Roof:** open, closed or moving, with **Open**, **Close** and **Stop**. It only closes with the mount
+  parked, so it can't come down on the telescope: Close is greyed out until then, and says why. The mount can't be
+  unparked while the roof is closed either.
+- **Weather:** safe, a warning (close to a limit) or unsafe, from the weather station, with its readings, each with
+  a dot in its colour. Every change goes in the activity log.
+
+**In a sequence** (the Plan's settings, shown when there's a roof or a weather station):
+
+- **Open the roof and unpark** (Start): before the first target, once the weather is safe. Off, a closed roof stops
+  the sequence instead.
+- **Close up for unsafe weather, open after N min safe** (Start): as soon as the weather station says unsafe, the
+  frame running is abandoned (rain doesn't wait for a 5-minute frame to end), guiding stops, the mount parks and
+  the roof closes. Once it has been safe for N minutes (15 by default), the roof opens, the mount unparks and the
+  target is centred again, focused and guided, and the sequence carries on. If the night (or the target's stop time)
+  ends first, it stays closed. A warning alone doesn't close up. Your phone hears about both if
+  [notifications](#notifications) are on (as "needs you").
+- **Close the roof** (At the end): parks the mount (even with *Park the mount* off), then closes the roof.
+- **A sequence that fails** (something it can't carry on from) parks the mount and closes the roof too. **Abort**
+  leaves both as they are: you're there.
+
+Outside a sequence, NOVA logs unsafe weather and tells your phone if the roof is open, but leaves the roof to you.
 
 ## Image history
 

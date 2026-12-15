@@ -291,3 +291,71 @@ public class NewDeviceTests : IDisposable
         Assert.True(equipment.FilterWheel is { IsConnected: true, Name: "Filter Simulator" }, "the new filter wheel should have been connected");
     }
 }
+
+public class RoofAndWeatherTests
+{
+    [Fact]
+    public async Task OpensAndClosesAnIndiRollOffRoof()
+    {
+        // As INDI's RollOff Simulator: a dome (interface 32) that opens by unparking and closes by parking.
+        string[] definitions =
+        [
+            """<defTextVector device="RollOff Simulator" name="DRIVER_INFO" state="Idle" perm="ro"><defText name="DRIVER_INTERFACE">32</defText></defTextVector>""",
+            """<defSwitchVector device="RollOff Simulator" name="CONNECTION" state="Ok" perm="rw" rule="OneOfMany"><defSwitch name="CONNECT">On</defSwitch><defSwitch name="DISCONNECT">Off</defSwitch></defSwitchVector>""",
+            """<defSwitchVector device="RollOff Simulator" name="DOME_PARK" state="Ok" perm="rw" rule="OneOfMany"><defSwitch name="PARK">On</defSwitch><defSwitch name="UNPARK">Off</defSwitch></defSwitchVector>""",
+            """<defSwitchVector device="RollOff Simulator" name="DOME_ABORT_MOTION" state="Idle" perm="rw" rule="AtMostOne"><defSwitch name="ABORT">Off</defSwitch></defSwitchVector>""",
+        ];
+        using var server = new ScriptedServer(definitions, line =>
+        {
+            if (!line.Contains("DOME_PARK")) return [];
+            var (on, off) = line.Contains("\"UNPARK\">On") ? ("UNPARK", "PARK") : ("PARK", "UNPARK");
+            return
+            [
+                $"""<setSwitchVector device="RollOff Simulator" name="DOME_PARK" state="Busy"><oneSwitch name="{on}">On</oneSwitch><oneSwitch name="{off}">Off</oneSwitch></setSwitchVector>""",
+                "sleep:200",
+                $"""<setSwitchVector device="RollOff Simulator" name="DOME_PARK" state="Ok"><oneSwitch name="{on}">On</oneSwitch><oneSwitch name="{off}">Off</oneSwitch></setSwitchVector>""",
+            ];
+        }, skipFirstLine: true);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await using var provider = new IndiEquipmentProvider("127.0.0.1", server.Port);
+        await provider.ConnectAsync(cts.Token);
+
+        var roof = provider.GetRoof("RollOff Simulator")!;
+        Assert.Null(provider.GetWeather("RollOff Simulator"));
+        Assert.Equal(RoofState.Closed, roof.State);
+        await roof.OpenAsync(cts.Token);
+        Assert.Equal(RoofState.Open, roof.State);
+        await roof.CloseAsync(cts.Token);
+        Assert.Equal(RoofState.Closed, roof.State);
+        Assert.Contains(server.Received, l => l.Contains("\"UNPARK\">On"));
+    }
+
+    [Theory]
+    [InlineData(true, WeatherSafety.Safe)]   // SAFETY_STATUS says OK
+    [InlineData(false, WeatherSafety.Unsafe)] // older INDI: WEATHER_STATUS in Alert
+    public async Task ReadsAnIndiWeatherStation(bool withSafetyStatus, WeatherSafety expected)
+    {
+        var definitions = new List<string>
+        {
+            """<defTextVector device="Weather Simulator" name="DRIVER_INFO" state="Idle" perm="ro"><defText name="DRIVER_INTERFACE">128</defText></defTextVector>""",
+            """<defSwitchVector device="Weather Simulator" name="CONNECTION" state="Ok" perm="rw" rule="OneOfMany"><defSwitch name="CONNECT">On</defSwitch><defSwitch name="DISCONNECT">Off</defSwitch></defSwitchVector>""",
+            """<defNumberVector device="Weather Simulator" name="WEATHER_PARAMETERS" state="Ok" perm="ro"><defNumber name="WEATHER_TEMPERATURE" label="Temperature (C)" format="%4.2f" min="-50" max="70" step="0">12.5</defNumber><defNumber name="WEATHER_RAIN_HOUR" label="Precip (mm)" format="%4.2f" min="0" max="100" step="0">3</defNumber></defNumberVector>""",
+            """<defLightVector device="Weather Simulator" name="WEATHER_STATUS" state="Alert"><defLight name="WEATHER_TEMPERATURE" label="Temperature (C)">Ok</defLight><defLight name="WEATHER_RAIN_HOUR" label="Precip (mm)">Alert</defLight></defLightVector>""",
+        };
+        if (withSafetyStatus)
+            definitions.Add("""<defLightVector device="Weather Simulator" name="SAFETY_STATUS" state="Ok"><defLight name="SAFETY" label="Safety">Ok</defLight></defLightVector>""");
+        using var server = new ScriptedServer(definitions, _ => [], skipFirstLine: true);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await using var provider = new IndiEquipmentProvider("127.0.0.1", server.Port);
+        await provider.ConnectAsync(cts.Token);
+        for (var i = 0; i < 100 && provider.GetWeather("Weather Simulator") is not { Readings.Count: 2 }; i++) await Task.Delay(50);
+
+        var weather = provider.GetWeather("Weather Simulator")!;
+        Assert.Equal(expected, weather.Safety);
+        Assert.Equal(2, weather.Readings.Count);
+        Assert.Equal(new WeatherReading("WEATHER_RAIN_HOUR", "Precip (mm)", 3, WeatherSafety.Unsafe), weather.Readings[1]);
+        Assert.Equal(WeatherSafety.Safe, weather.Readings[0].State);
+    }
+}

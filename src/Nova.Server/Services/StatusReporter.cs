@@ -29,6 +29,15 @@ public sealed record RotatorStatus(string Name, bool Connected, double Angle, bo
 public sealed record FlatPanelStatus(
     string Name, bool Connected, bool HasLight, bool LightOn, NumberSetting? Brightness, bool HasCover, bool? CoverClosed, bool CoverMoving);
 
+/// <param name="State">Open, Closed, Opening, Closing, Error or Unknown.</param>
+/// <param name="CloseBlocked">Why it can't close now (the mount isn't parked), or null.</param>
+/// <param name="UnparkBlocked">Why the mount can't unpark now (the roof isn't open), or null.</param>
+public sealed record RoofStatus(string Name, bool Connected, RoofState State, string? CloseBlocked, string? UnparkBlocked);
+
+/// <param name="Safety">Safe, Warning, Unsafe or Unknown.</param>
+/// <param name="Why">What it's unhappy about, when it isn't safe.</param>
+public sealed record WeatherStatus(string Name, bool Connected, WeatherSafety Safety, IReadOnlyList<WeatherReading> Readings, string? Why);
+
 public sealed record AutofocusInfo(bool Running, AutofocusSettings Settings, AutofocusStatus? Last);
 
 public sealed record StatusSnapshot(
@@ -42,7 +51,7 @@ public sealed record StatusSnapshot(
     StorageStatus? Storage = null, HotspotStatus? Hotspot = null, MountBluetoothStatus? MountBluetooth = null,
     EquipmentProfilesStatus? EquipmentProfiles = null, LiveStackStatus? LiveStack = null,
     IReadOnlyList<FilterWheelNames>? FilterNames = null, IReadOnlyList<FocuserOffsets>? FocusOffsets = null,
-    string Clock = "auto");
+    string Clock = "auto", RoofStatus? Roof = null, WeatherStatus? Weather = null);
 
 /// <summary>A focuser's saved filter offsets, for setting them up with it away.</summary>
 public sealed record FocuserOffsets(string Focuser, FocusOffsetsInfo Offsets);
@@ -60,7 +69,7 @@ public sealed class StatusReporter(
     NicknameService nicknames, FlatsService flats, IHubContext<NovaHub> hub, ILogger<StatusReporter> logger,
     FocusOffsetService? offsets = null, StorageService? storage = null, HotspotService? hotspot = null,
     MountBluetoothService? mountBluetooth = null, EquipmentProfileService? profiles = null, LiveStackService? liveStack = null,
-    FilterNameService? filterNames = null, DisplaySettingsService? display = null)
+    FilterNameService? filterNames = null, DisplaySettingsService? display = null, ObservatoryService? observatory = null)
     : BackgroundService
 {
     public StatusSnapshot GetSnapshot()
@@ -129,7 +138,16 @@ public sealed class StatusReporter(
             liveStack?.Status,
             filterNames?.All,
             offsets?.Focusers.Select(f => offsets.For(f) is { } info ? new FocuserOffsets(f, info) : null).OfType<FocuserOffsets>().ToList(),
-            display?.Clock ?? "auto");
+            display?.Clock ?? "auto",
+            equipment.Roof is { } roof
+                ? new RoofStatus(roof.Name, roof.IsConnected, roof.IsConnected ? roof.State : RoofState.Unknown,
+                    roof.IsConnected ? observatory?.CloseBlocked() : null, observatory?.UnparkBlocked())
+                : null,
+            equipment.Weather is { } weather
+                ? new WeatherStatus(weather.Name, weather.IsConnected, weather.IsConnected ? weather.Safety : WeatherSafety.Unknown,
+                    weather.IsConnected ? weather.Readings : [],
+                    weather.IsConnected && weather.Safety is WeatherSafety.Unsafe or WeatherSafety.Warning ? observatory?.WhyUnsafe() : null)
+                : null);
     }
 
     /// <summary>

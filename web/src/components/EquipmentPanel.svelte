@@ -28,13 +28,16 @@
     Rotator: 'rotator',
     Guider: 'guider',
     FlatPanel: 'flatpanel',
+    Dome: 'observatory',
+    Weather: 'observatory',
   }
   const kindOf = (kinds: string[]) => (kinds.map((k) => kindColor[k]).find(Boolean) ?? null) as PanelKind | null
   const colorOf = (kinds: string[]) => {
     const kind = kindOf(kinds)
     return kind ? `var(--kind-${kind})` : 'var(--muted)'
   }
-  const label = (kind: string) => (kind === 'FilterWheel' ? 'Filter wheel' : kind === 'FlatPanel' ? 'Flat panel' : kind)
+  const labels: Record<string, string> = { FilterWheel: 'Filter wheel', FlatPanel: 'Flat panel', Dome: 'Roof', Weather: 'Weather station' }
+  const label = (kind: string) => labels[kind] ?? kind
   const hasSettings = $derived(nova.status?.hasDriverSettings ?? false)
 
   // Renaming: one device at a time, inline.

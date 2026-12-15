@@ -232,6 +232,11 @@ export const api = {
   /** brightness: null keeps the panel's. */
   flatPanelLight: (on: boolean, brightness: number | null) => post('/api/flatpanel/light', { on, brightness }),
   flatPanelCover: (closed: boolean) => post('/api/flatpanel/cover', { closed }),
+  roofOpen: () => post('/api/roof/open'),
+  roofClose: () => post('/api/roof/close'),
+  roofAbort: () => post('/api/roof/abort'),
+  /** Simulator only: what the simulated weather station says. */
+  simulatorWeather: (safety: 'Safe' | 'Warning' | 'Unsafe') => post('/api/simulator/weather', { safety }),
   rotatorHalt: () => post('/api/rotator/halt'),
 
   guiderConnect: () => post('/api/guider/connect'),

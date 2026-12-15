@@ -149,3 +149,80 @@ internal sealed class SimulatedRotator : IRotator
         return Task.CompletedTask;
     }
 }
+
+/// <summary>
+/// The simulated weather station's sky, set by hand (there's no real weather to read): for trying how NOVA closes up
+/// when the weather turns, and opens again when it clears.
+/// </summary>
+public interface ISimulatedWeather
+{
+    WeatherSafety Safety { get; set; }
+}
+
+/// <summary>A roll-off roof that takes a few seconds to roll. It starts open, so the simulator can image straight away.</summary>
+internal sealed class SimulatedRoof : IRoof
+{
+    /// <summary>How long it takes to roll fully open or closed.</summary>
+    public static TimeSpan TravelTime { get; set; } = TimeSpan.FromSeconds(5);
+
+    private CancellationTokenSource? _move;
+
+    public string Name => "Simulated Roof";
+    public bool IsConnected { get; private set; }
+    public RoofState State { get; private set; } = RoofState.Open;
+
+    public Task ConnectAsync(CancellationToken ct) { IsConnected = true; return Task.CompletedTask; }
+    public Task DisconnectAsync(CancellationToken ct) { _move?.Cancel(); IsConnected = false; return Task.CompletedTask; }
+
+    public Task OpenAsync(CancellationToken ct) => MoveAsync(RoofState.Opening, RoofState.Open, ct);
+    public Task CloseAsync(CancellationToken ct) => MoveAsync(RoofState.Closing, RoofState.Closed, ct);
+
+    public Task AbortAsync(CancellationToken ct)
+    {
+        _move?.Cancel();
+        return Task.CompletedTask;
+    }
+
+    private async Task MoveAsync(RoofState during, RoofState after, CancellationToken ct)
+    {
+        if (!IsConnected) throw new InvalidOperationException("Roof is not connected");
+        if (State == after) return;
+        _move?.Cancel();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _move = cts;
+        State = during;
+        try
+        {
+            await Task.Delay(TravelTime, cts.Token);
+            State = after;
+        }
+        catch (OperationCanceledException)
+        {
+            State = RoofState.Unknown; // stopped part-way
+            throw;
+        }
+        finally
+        {
+            if (_move == cts) _move = null;
+        }
+    }
+}
+
+/// <summary>A weather station whose verdict is set by hand (<see cref="ISimulatedWeather"/>), with readings to match.</summary>
+internal sealed class SimulatedWeather : IWeather, ISimulatedWeather
+{
+    public string Name => "Simulated Weather";
+    public bool IsConnected { get; private set; }
+    public WeatherSafety Safety { get; set; } = WeatherSafety.Safe;
+
+    public IReadOnlyList<WeatherReading> Readings =>
+    [
+        new("WEATHER_TEMPERATURE", "Temperature (C)", 8, WeatherSafety.Safe),
+        new("WEATHER_HUMIDITY", "Humidity (%)", Safety == WeatherSafety.Unsafe ? 97 : 72, Safety == WeatherSafety.Unsafe ? WeatherSafety.Warning : WeatherSafety.Safe),
+        new("WEATHER_WIND_SPEED", "Wind (kph)", Safety == WeatherSafety.Warning ? 18 : 6, Safety == WeatherSafety.Warning ? WeatherSafety.Warning : WeatherSafety.Safe),
+        new("WEATHER_RAIN_HOUR", "Precip (mm)", Safety == WeatherSafety.Unsafe ? 2 : 0, Safety == WeatherSafety.Unsafe ? WeatherSafety.Unsafe : WeatherSafety.Safe),
+    ];
+
+    public Task ConnectAsync(CancellationToken ct) { IsConnected = true; return Task.CompletedTask; }
+    public Task DisconnectAsync(CancellationToken ct) { IsConnected = false; return Task.CompletedTask; }
+}

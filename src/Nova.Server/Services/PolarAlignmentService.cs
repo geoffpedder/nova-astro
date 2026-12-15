@@ -90,6 +90,9 @@ public sealed class PolarAlignmentService
     /// </summary>
     private EquatorialCoordinates? _poleStart;
 
+    /// <summary>The roof, which must be open before the mount unparks (set at startup).</summary>
+    public ObservatoryService? Observatory { get; set; }
+
     public PolarAlignmentService(EquipmentService equipment, ImagingService imaging, PlateSolveService solver,
         SiteService sites, ActivityLog log, IOptions<NovaOptions> options)
     {
@@ -251,6 +254,7 @@ public sealed class PolarAlignmentService
             {
                 if (mount.State == MountState.Parked)
                 {
+                    if (Observatory?.UnparkBlocked() is { } blocked) throw new InvalidOperationException(blocked);
                     Report("Unparking", 1);
                     await mount.UnparkAsync(ct);
                 }

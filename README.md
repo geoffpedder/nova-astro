@@ -1,7 +1,7 @@
 # NOVA
 
 **Astrophotography from your browser.** NOVA runs on a small Linux computer at the telescope (a mini PC or a
-Raspberry Pi) and controls your mount, cameras, focuser, filter wheel, rotator and flat panel through
+Raspberry Pi) and controls your mount, cameras, focuser, filter wheel, rotator, flat panel, roof and weather station through
 [INDI](https://www.indilib.org/). You use it from a browser on any computer, tablet or phone on the same
 network, with nothing to install there. It's inspired by [N.I.N.A.](https://nighttime-imaging.eu/), for Linux.
 
@@ -20,7 +20,8 @@ Website: [nova-astro.app](https://nova-astro.app)
   sky chart with survey imagery, framing with rotation and mosaics, and the sky at any other time to plan the
   night before it's dark.
 - **Sequences:** a whole night unattended, for several targets: centring, autofocus with per-filter offsets,
-  guiding, dithering, meridian flips, flats, the camera's rotation matched for each target, and a stop at dawn.
+  guiding, dithering, meridian flips, flats, the camera's rotation matched for each target, and a stop at dawn. In an
+  observatory, the roof opens and closes with the night and closes up for bad weather.
 - **Focusing** (V-curve autofocus), **polar alignment** (three-point, or with the camera on the pole),
   **guiding** with NOVA's own guider (predictive PEC for strain-wave mounts, Dec backlash compensation, a guiding
   assistant and PHD2-style logs) or PHD2 (which runs on the mini PC and shows in a tab), a **flats wizard**, and a

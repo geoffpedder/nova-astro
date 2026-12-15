@@ -26,7 +26,7 @@
     return {
       name: '',
       target: null,
-      start: { coolCamera: true, coolTo: -10, centerTarget: true, autofocus: true, startGuiding: true, matchRotation: true },
+      start: { coolCamera: true, coolTo: -10, centerTarget: true, autofocus: true, startGuiding: true, matchRotation: true, openRoof: true },
       rows: [],
       order: 'ByRow',
       targets: [blankTarget()],
@@ -38,8 +38,9 @@
           : { everyFrames: 3, pixels: 5, raOnly: false, settlePixels: 1.5, settleSeconds: 10, settleTimeout: 60 }
       })(),
       autofocus: { afterFilterChange: false, temperatureChange: 2, hfrIncreasePercent: 15, everyFrames: null },
-      end: { stopGuiding: true, warmCamera: false, park: false, stopAt: 'AstronomicalDawn' },
+      end: { stopGuiding: true, warmCamera: false, park: false, stopAt: 'AstronomicalDawn', closeRoof: true },
       meridianFlip: blankFlip(),
+      weather: { closeWhenUnsafe: true, resumeAfterMinutes: 15 },
     }
   }
 
@@ -78,9 +79,14 @@
       order: 'ByRow',
       targets,
       meridianFlip: loaded.meridianFlip ?? blankFlip(),
+      weather: { ...blank().weather!, ...loaded.weather },
     }
   }
+  // The observatory's settings only show when there's a roof or a weather station.
+  const hasRoof = $derived(nova.status?.roof != null)
+  const hasWeather = $derived(nova.status?.weather != null)
   let plan = $state<Sequence>(loadDraft())
+  const weather = $derived(plan.weather ?? { closeWhenUnsafe: true, resumeAfterMinutes: 15 })
   // The night's end: one of the named moments, or a time typed in ("05:30").
   const stopKind = $derived(
     !plan.end.stopAt ? 'AstronomicalDawn' : /^\d{1,2}:\d{2}$/.test(plan.end.stopAt) ? 'time' : plan.end.stopAt,
@@ -343,6 +349,33 @@
           </label>
           <label class="check"><input type="checkbox" bind:checked={plan.start.autofocus} /> Autofocus at each target</label>
           <label class="check"><input type="checkbox" bind:checked={plan.start.startGuiding} /> Guide</label>
+          {#if hasRoof}
+            <label class="check" title="Before the first target, once the weather is safe: open the roof and unpark the mount. Off, a closed roof stops the sequence.">
+              <input type="checkbox" bind:checked={plan.start.openRoof} /> Open the roof and unpark
+            </label>
+          {/if}
+          {#if hasWeather}
+            <label
+              class="check"
+              title="When the weather station says unsafe: the frame running is abandoned, guiding stops, the mount parks and the roof closes. Once it has been safe this long, NOVA opens up, centres the target again and carries on (if there's time left in the night)."
+            >
+              <input
+                type="checkbox"
+                checked={weather.closeWhenUnsafe}
+                onchange={(e) => (plan.weather = { ...weather, closeWhenUnsafe: e.currentTarget.checked })}
+              /> Close up for unsafe weather, open after
+              <input
+                class="tiny"
+                type="number"
+                min="0"
+                max="240"
+                step="5"
+                value={weather.resumeAfterMinutes}
+                disabled={!weather.closeWhenUnsafe}
+                onchange={(e) => (plan.weather = { ...weather, resumeAfterMinutes: Number(e.currentTarget.value) })}
+              /> min safe
+            </label>
+          {/if}
         </div>
       </section>
     </fieldset>
@@ -490,6 +523,11 @@
             <label class="check"><input type="checkbox" bind:checked={plan.end.stopGuiding} /> Stop guiding</label>
             <label class="check"><input type="checkbox" bind:checked={plan.end.warmCamera} /> Warm the camera</label>
             <label class="check"><input type="checkbox" bind:checked={plan.end.park} /> Park the mount</label>
+            {#if hasRoof}
+              <label class="check" title="Last of all: park the mount (even with Park the mount off), then close the roof.">
+                <input type="checkbox" bind:checked={plan.end.closeRoof} /> Close the roof
+              </label>
+            {/if}
             <label
               class="check"
               title="With your flat panel, put on by hand when NOVA asks: before the camera is turned for a target with a different rotation (skipped if nobody comes within 20 minutes), and at the end, after parking and before warming the camera (NOVA waits for you). Uses the Flats… settings."

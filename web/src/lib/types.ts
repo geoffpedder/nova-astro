@@ -266,7 +266,16 @@ export interface SequenceTargetPlan {
 export interface Sequence {
   name: string
   target: { name: string; ra: string; dec: string } | null
-  start: { coolCamera: boolean; coolTo: number; centerTarget: boolean; autofocus: boolean; startGuiding: boolean; matchRotation: boolean }
+  /** openRoof: with a roof, open it (once the weather is safe) and unpark before the first target. */
+  start: {
+    coolCamera: boolean
+    coolTo: number
+    centerTarget: boolean
+    autofocus: boolean
+    startGuiding: boolean
+    matchRotation: boolean
+    openRoof?: boolean
+  }
   rows: SequenceRow[]
   order: 'ByRow' | 'Cycle'
   dither: { everyFrames: number; pixels: number; raOnly: boolean; settlePixels: number; settleSeconds: number; settleTimeout: number }
@@ -277,7 +286,8 @@ export interface Sequence {
     everyFrames: number | null
   }
   /** stopAt: when the night ends for every target: AstronomicalDawn, NauticalDawn, Sunrise, a local time ("05:30") or Never. */
-  end: { stopGuiding: boolean; warmCamera: boolean; park: boolean; stopAt?: string | null }
+  /** closeRoof: with a roof, park (even with park off), then close it. */
+  end: { stopGuiding: boolean; warmCamera: boolean; park: boolean; stopAt?: string | null; closeRoof?: boolean }
   targets?: SequenceTargetPlan[] | null
   meridianFlip: {
     enabled: boolean
@@ -289,6 +299,8 @@ export interface Sequence {
   }
   /** Flats with a hand-placed panel: before the camera is turned for the next target, and at the end. */
   flats?: { enabled: boolean } | null
+  /** With a weather station: close up when it says unsafe, and open again once it's been safe this long. */
+  weather?: { closeWhenUnsafe: boolean; resumeAfterMinutes: number } | null
 }
 
 /** How flats are taken (the flats wizard's settings, also used by sequences). */
@@ -578,6 +590,9 @@ export interface EquipmentSelection {
   filterWheel: string | null
   rotator: string | null
   flatPanel: string | null
+  /** The roof: a roll-off roof, or a dome's shutter. */
+  roof: string | null
+  weather: string | null
 }
 
 /** A saved equipment setup. drivers, mountConnection and guideCamera are null where they don't apply. */
@@ -653,6 +668,38 @@ export interface FlatPanelStatus {
   /** Null without a cover. */
   coverClosed: boolean | null
   coverMoving: boolean
+}
+
+export type RoofState = 'Unknown' | 'Open' | 'Closed' | 'Opening' | 'Closing' | 'Error'
+
+/** The observatory's roof. */
+export interface RoofStatus {
+  name: string
+  connected: boolean
+  state: RoofState
+  /** Why it can't close now (the mount isn't parked), or null. */
+  closeBlocked: string | null
+  /** Why the mount can't unpark now (the roof isn't open), or null. */
+  unparkBlocked: string | null
+}
+
+export type WeatherSafety = 'Unknown' | 'Safe' | 'Warning' | 'Unsafe'
+
+export interface WeatherReading {
+  name: string
+  label: string
+  value: number
+  state: WeatherSafety
+}
+
+/** A weather station or safety monitor. */
+export interface WeatherStatus {
+  name: string
+  connected: boolean
+  safety: WeatherSafety
+  readings: WeatherReading[]
+  /** What it's unhappy about, when it isn't safe. */
+  why: string | null
 }
 
 export interface RotatorStatus {
@@ -1116,6 +1163,8 @@ export interface StatusSnapshot {
   filterWheel: FilterWheelStatus | null
   rotator: RotatorStatus | null
   flatPanel: FlatPanelStatus | null
+  roof: RoofStatus | null
+  weather: WeatherStatus | null
   guider: GuiderStatus
   optics: CameraOpticsInfo[]
   site: SiteStatus

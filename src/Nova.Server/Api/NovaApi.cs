@@ -132,6 +132,9 @@ public sealed record SlewRateRequest(string Name);
 /// <summary>Simulator only: turn the virtual polar alignment knobs by this many arcminutes.</summary>
 public sealed record KnobRequest(double Altitude, double Azimuth);
 
+/// <summary>The simulated weather station's verdict: Safe, Warning or Unsafe.</summary>
+public sealed record SimulatedWeatherRequest(WeatherSafety Safety);
+
 public sealed record ExposeRequest(double Duration, bool Save = true);
 
 /// <summary>J2000 RA in hours and Dec in degrees, as decimal ("5.588") or sexagesimal ("05:35:17", "-05 23 28").</summary>
@@ -882,8 +885,10 @@ public static class NovaApi
                 await guider.StopBeforeAsync("parking", ct);
                 await m.ParkAsync(ct);
             }, out var error), error));
-        api.MapPost("/mount/unpark", (EquipmentService equipment) =>
-            OperationResult(equipment.StartMountOperation("Unparking", (m, ct) => m.UnparkAsync(ct), out var error), error));
+        api.MapPost("/mount/unpark", (EquipmentService equipment, ObservatoryService observatory) =>
+            observatory.UnparkBlocked() is { } blocked
+                ? Results.Problem(blocked, statusCode: StatusCodes.Status409Conflict)
+                : OperationResult(equipment.StartMountOperation("Unparking", (m, ct) => m.UnparkAsync(ct), out var error), error));
         api.MapPost("/mount/abort", async (EquipmentService equipment, PlateSolveService solver, CancellationToken ct) =>
         {
             solver.CancelCentering();
@@ -1170,6 +1175,25 @@ public static class NovaApi
         api.MapPost("/flatpanel/cover", (FlatPanelCoverRequest request, EquipmentService equipment) =>
             OperationResult(equipment.StartFlatPanelOperation(request.Closed ? "Closing the flat panel cover" : "Opening the flat panel cover",
                 (panel, ct) => panel.SetCoverAsync(request.Closed, ct), out var error), error));
+        // The roof: opened and closed by hand here (a sequence does it itself). It never closes on an unparked mount.
+        api.MapPost("/roof/open", (EquipmentService equipment, ObservatoryService observatory) =>
+            OperationResult(equipment.StartRoofOperation("Opening the roof", (_, ct) => observatory.OpenRoofAsync(ct), out var error), error));
+        api.MapPost("/roof/close", (EquipmentService equipment, ObservatoryService observatory) =>
+            observatory.Roof is not null && observatory.CloseBlocked() is { } blocked
+                ? Results.Problem(blocked, statusCode: StatusCodes.Status409Conflict)
+                : OperationResult(equipment.StartRoofOperation("Closing the roof", (_, ct) => observatory.CloseRoofAsync(ct), out var error), error));
+        api.MapPost("/roof/abort", async (EquipmentService equipment, CancellationToken ct) =>
+        {
+            await equipment.AbortRoofAsync(ct);
+            return Results.NoContent();
+        });
+        api.MapPost("/simulator/weather", (SimulatedWeatherRequest request, EquipmentService equipment) =>
+        {
+            if (equipment.Weather is not Nova.Core.Simulation.ISimulatedWeather weather)
+                return Results.Problem("The simulated weather station isn't in use", statusCode: StatusCodes.Status409Conflict);
+            weather.Safety = request.Safety;
+            return Results.NoContent();
+        });
         api.MapPost("/rotator/move", (RotatorMoveRequest request, EquipmentService equipment) =>
             OperationResult(equipment.StartRotatorOperation($"Rotator to {request.Angle:0.##}°",
                 (rotator, ct) => rotator.MoveToAsync(request.Angle, ct), out var error), error));

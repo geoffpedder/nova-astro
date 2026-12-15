@@ -25,9 +25,18 @@ public sealed record SequenceRow(
 /// <param name="CenterTarget">Slew to the target and plate solve until centred.</param>
 /// <param name="MatchRotation">After centring on a target with a planned rotation, ask for the camera to be turned to
 /// it (and wait a while for that).</param>
+/// <param name="OpenRoof">With a roof: open it (once the weather is safe) and unpark the mount before the first target.
+/// Off, a closed roof stops the sequence instead.</param>
 public sealed record SequenceStart(
     bool CoolCamera = true, double CoolTo = -10, bool CenterTarget = true, bool Autofocus = true, bool StartGuiding = true,
-    bool MatchRotation = true);
+    bool MatchRotation = true, bool OpenRoof = true);
+
+/// <summary>
+/// With a weather station: when it says unsafe, the frame running is abandoned, guiding stops, the mount parks and
+/// the roof closes. Once it has been safe for <see cref="ResumeAfterMinutes"/>, the roof opens, the mount unparks and
+/// the target is centred again, if there's time left in the night.
+/// </summary>
+public sealed record SequenceWeather(bool CloseWhenUnsafe = true, double ResumeAfterMinutes = 15);
 
 /// <param name="EveryFrames">Dither after this many frames; 0 = never.</param>
 public sealed record SequenceDither(int EveryFrames = 3, double Pixels = 5, bool RaOnly = false,
@@ -60,7 +69,9 @@ public sealed record SequenceFlats(bool Enabled = false);
 /// <param name="StopAt">When the night ends for every target: "AstronomicalDawn" (the default), "NauticalDawn",
 /// "Sunrise", a local time ("05:30") or "Never". No frame is started that would run past it; targets still to come
 /// are skipped, then the end steps run.</param>
-public sealed record SequenceEnd(bool StopGuiding = true, bool WarmCamera = false, bool Park = false, string? StopAt = SequenceEnd.AstronomicalDawn)
+/// <param name="CloseRoof">With a roof: park the mount (even when <see cref="Park"/> is off), then close the roof.</param>
+public sealed record SequenceEnd(bool StopGuiding = true, bool WarmCamera = false, bool Park = false, string? StopAt = SequenceEnd.AstronomicalDawn,
+    bool CloseRoof = true)
 {
     public const string AstronomicalDawn = "AstronomicalDawn";
     public const string NauticalDawn = "NauticalDawn";
@@ -155,7 +166,7 @@ public sealed record Sequence(
     string Name, SequenceTarget? Target, SequenceStart Start, List<SequenceRow> Rows,
     SequenceOrder Order = SequenceOrder.ByRow, SequenceDither? Dither = null, SequenceAutofocus? Autofocus = null,
     SequenceEnd? End = null, SequenceMeridianFlip? MeridianFlip = null, List<SequenceTargetPlan>? Targets = null,
-    SequenceFlats? Flats = null, bool LiveStack = false)
+    SequenceFlats? Flats = null, bool LiveStack = false, SequenceWeather? Weather = null)
 {
     /// <summary>The targets, in order (a single-target plan is one).</summary>
     public IReadOnlyList<SequenceTargetPlan> Plans =>
@@ -179,6 +190,7 @@ public sealed record Sequence(
     public SequenceEnd EndSettings => End ?? new SequenceEnd();
     public SequenceMeridianFlip MeridianFlipSettings => MeridianFlip ?? new SequenceMeridianFlip();
     public SequenceFlats FlatsSettings => Flats ?? new SequenceFlats();
+    public SequenceWeather WeatherSettings => Weather ?? new SequenceWeather();
 
     /// <summary>What's wrong with this plan, or null.</summary>
     public string? Validate()
@@ -220,6 +232,7 @@ public sealed record Sequence(
         if (!SequenceEnd.IsValidStop(EndSettings.StopAt)) return "The night's stop must be a dawn, sunrise, a time like 05:30, or never";
         if (Start.CoolCamera && Start.CoolTo is < -50 or > 30) return "Cooling target must be between -50 and 30 °C";
         if (DitherSettings.EveryFrames < 0 || DitherSettings.Pixels is <= 0 or > 100) return "Dither settings are out of range";
+        if (WeatherSettings.ResumeAfterMinutes is < 0 or > 240) return "The weather's wait before opening again must be 0 to 240 minutes";
         var flip = MeridianFlipSettings;
         if (flip.MinutesAfterMeridian is < 0 or > 120 || flip.MaxMinutesAfterMeridian is < 0 or > 240)
             return "Meridian flip minutes are out of range";

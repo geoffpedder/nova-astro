@@ -49,6 +49,16 @@ public sealed class SequencerService
     /// <summary>Where frames go: warned at the start if they won't fit on a USB drive (set at startup).</summary>
     public StorageService? Storage { get; set; }
 
+    /// <summary>The roof and weather station (set at startup): opened, closed and watched by the sequence.</summary>
+    public ObservatoryService? Observatory { get; set; }
+
+    /// <summary>How often the sequence looks at the weather while waiting for it to clear.</summary>
+    public static TimeSpan WeatherPoll { get; set; } = TimeSpan.FromSeconds(5);
+
+    // The running sequence's weather settings, and the frame the weather can stop.
+    private SequenceWeather _weather = new();
+    private CancellationTokenSource? _frameStop;
+
     private const int MaxConsecutiveFailures = 3;
     private const int MaxFlipAttempts = 3;
     private static readonly TimeSpan FlipRetryDelay = TimeSpan.FromMinutes(3);
@@ -335,6 +345,21 @@ public sealed class SequencerService
             _log.Warn("Not stopping at dawn: set your site (latitude and longitude) in the Mount panel");
         Status = Status with { NightEndUtc = _nightEnd?.Utc, NightEnd = _nightEnd?.Label };
         (_liveAutofocus, _liveEnd) = (sequence.AutofocusSettings, sequence.EndSettings);
+        _weather = sequence.WeatherSettings;
+        // Rain doesn't wait for the frame to end: stop it as soon as the weather station says unsafe.
+        void OnUnsafe(object? sender, EventArgs e)
+        {
+            if (!_weather.CloseWhenUnsafe) return;
+            try
+            {
+                Volatile.Read(ref _frameStop)?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // the frame had just ended
+            }
+        }
+        if (Observatory is { } watching) watching.TurnedUnsafe += OnUnsafe;
         _log.Info($"Sequence '{sequence.Name}' started: {total} frames" +
                   (plans.Count > 1 ? $" of {plans.Count} targets ({string.Join(", ", plans.Select((_, k) => Name(k)))})"
                       : plans[0].Target is { } only ? $" of {only.Name}" : ""));
@@ -451,6 +476,11 @@ public sealed class SequencerService
                             continue;
                         }
                     }
+                    if (WeatherUnsafe)
+                    {
+                        await WeatherHoldAsync(part, state, Name(current), window, Report, ct);
+                        continue;
+                    }
                     if (StopReason(plans[current], part.Rows[rowIndex], state, window) is { } why)
                     {
                         targetState[current] = "Stopped";
@@ -459,7 +489,23 @@ public sealed class SequencerService
                         break;
                     }
                     state.Current = rowIndex;
-                    await FrameAsync(part, rowIndex, state, Report, ct);
+                    using (var frameStop = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                    {
+                        Volatile.Write(ref _frameStop, frameStop);
+                        if (WeatherUnsafe) frameStop.Cancel(); // turned between the check above and now
+                        try
+                        {
+                            await FrameAsync(part, rowIndex, state, Report, frameStop.Token);
+                        }
+                        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                        {
+                            _log.Warn("Frame abandoned: the weather turned unsafe");
+                        }
+                        finally
+                        {
+                            Volatile.Write(ref _frameStop, null);
+                        }
+                    }
                 }
                 if (targetState[current] == "Running") targetState[current] = "Done";
                 state.Current = null;
@@ -491,10 +537,12 @@ public sealed class SequencerService
             Status = Status! with { State = "Failed", Message = ex.Message, FinishedUtc = DateTime.UtcNow, PauseRequested = false };
             _log.Error($"Sequence '{sequence.Name}' stopped", ex);
             Notifications?.Notify(NotificationKind.SequenceFailed, $"Sequence '{sequence.Name}' stopped: {ex.Message}", NightSummary());
+            await CloseUpAfterFailureAsync();
         }
         finally
         {
             _resume = null;
+            if (Observatory is { } watched) watched.TurnedUnsafe -= OnUnsafe;
         }
     }
 
@@ -502,6 +550,7 @@ public sealed class SequencerService
     private async Task TargetStartAsync(Sequence part, RunState state, string name, Action<string, string> report, CancellationToken ct)
     {
         var start = part.Start;
+        await OpenUpAsync(part, report, ct);
         // A flip-flat closed over the telescope (after flats, or from last night): open it, or every frame is dark.
         if (_equipment.FlatPanel is { IsConnected: true, HasCover: true, CoverClosed: true } panel)
         {
@@ -600,6 +649,7 @@ public sealed class SequencerService
                 _log.Info($"Skipped {name}");
                 return null;
             }
+            if (WeatherUnsafe) await CloseUpAsync("Weather", report, ct);
             report("Waiting", $"Waiting for {why} for {name} ({waitUntil.ToLocalTime():HH:mm}, in {Describe(left)})");
             await Task.Delay(left < TimeSpan.FromSeconds(5) ? left : TimeSpan.FromSeconds(5), ct);
         }
@@ -1008,6 +1058,9 @@ public sealed class SequencerService
             report("Ending", $"Closing {panel.Name}'s cover");
             await panel.SetCoverAsync(true, ct);
         }
+        // The roof last, once the mount is parked (parked here if it isn't already).
+        if (end.CloseRoof && Observatory?.Roof is { State: not RoofState.Closed })
+            await CloseUpAsync("Ending", report, ct);
         if (end.WarmCamera && _equipment.Camera is { IsConnected: true } camera && camera.Controls.Cooler is { CanCool: true, On: true })
         {
             // Gradually (2 °C every 30 s), which is kinder to the sensor than switching off at -10 °C.
@@ -1021,6 +1074,120 @@ public sealed class SequencerService
             }
             await camera.ApplyAsync(new CameraSettingsUpdate(CoolerOn: false), ct);
             _log.Info("Camera warmed and cooler off");
+        }
+    }
+
+    /// <summary>The weather station says unsafe, and the plan closes up for it.</summary>
+    private bool WeatherUnsafe => _weather.CloseWhenUnsafe && Observatory?.Unsafe == true;
+
+    /// <summary>
+    /// Before a target: once the weather is safe, open the roof and unpark the mount. Nothing without a roof or a
+    /// weather station.
+    /// </summary>
+    private async Task OpenUpAsync(Sequence part, Action<string, string> report, CancellationToken ct)
+    {
+        if (Observatory is not { } observatory || (observatory.Roof is null && observatory.Weather is null)) return;
+        if (WeatherUnsafe)
+        {
+            await CloseUpAsync("Weather", report, ct);
+            if (!await WaitForSafeAsync(_nightEnd?.Utc ?? DateTime.MaxValue, report, ct))
+                throw new InvalidOperationException(_skipTargetRequested ? "Skipped by you" : $"The weather didn't clear ({observatory.WhyUnsafe()})");
+        }
+        if (observatory.Roof is { } roof && roof.State != RoofState.Open)
+        {
+            if (!part.Start.OpenRoof)
+                throw new InvalidOperationException($"{roof.Name} is {ObservatoryService.Describe(roof.State)} (opening it is off in the plan)");
+            report("Roof", $"Opening {roof.Name}");
+            await observatory.OpenRoofAsync(ct);
+        }
+        if (_equipment.Mount is { IsConnected: true, State: MountState.Parked } mount)
+        {
+            report("Roof", $"Unparking {mount.Name}");
+            await mount.UnparkAsync(ct);
+        }
+    }
+
+    /// <summary>Stops guiding, parks the mount, then closes the roof: for the weather, the night's end, a failure.</summary>
+    private async Task CloseUpAsync(string step, Action<string, string> report, CancellationToken ct)
+    {
+        if (_guider.IsConnected && _guider.IsGuiding)
+        {
+            report(step, "Stopping guiding");
+            await _guider.StopAsync(ct);
+        }
+        if (_equipment.Mount is { IsConnected: true } mount && mount.State != MountState.Parked)
+        {
+            if (_guider.IsConnected) await _guider.StopBeforeAsync("parking", ct);
+            report(step, $"Parking {mount.Name}");
+            await mount.ParkAsync(ct);
+        }
+        if (Observatory is { Roof: { State: not RoofState.Closed } roof } observatory)
+        {
+            report(step, $"Closing {roof.Name}");
+            await observatory.CloseRoofAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// The weather turned unsafe during a target: close up, wait until it has been safe for a while, then open up
+    /// and centre the target again. If the target's time runs out meanwhile, it stays closed and the target ends.
+    /// </summary>
+    private async Task WeatherHoldAsync(Sequence part, RunState state, string name, DateTime stop, Action<string, string> report, CancellationToken ct)
+    {
+        var observatory = Observatory!;
+        var why = observatory.WhyUnsafe();
+        _log.Warn($"Closing up for the weather ({why})");
+        Notifications?.Notify(NotificationKind.NeedsYou, "Weather unsafe: closing up",
+            $"{why}. NOVA parks the mount{(observatory.Roof is { } r ? $" and closes {r.Name}" : "")}, and opens up again once " +
+            $"it has been safe for {Minutes(_weather.ResumeAfterMinutes)}.");
+        await CloseUpAsync("Weather", report, ct);
+        if (!await WaitForSafeAsync(stop, report, ct)) return;
+        _log.Info($"The weather has been safe for {Minutes(_weather.ResumeAfterMinutes)}: opening up again for {name}");
+        Notifications?.Notify(NotificationKind.NeedsYou, "Weather safe: opening up", $"Carrying on with {name}.");
+        await TargetStartAsync(part, state, name, report, ct);
+    }
+
+    /// <summary>Waits until the weather has been safe for the plan's wait. False if <paramref name="stop"/> comes first.</summary>
+    private async Task<bool> WaitForSafeAsync(DateTime stop, Action<string, string> report, CancellationToken ct)
+    {
+        var observatory = Observatory!;
+        var needed = TimeSpan.FromMinutes(_weather.ResumeAfterMinutes);
+        DateTime? safeSince = null;
+        while (true)
+        {
+            await PausePointAsync(report, ct);
+            if (_skipTargetRequested) return false;
+            if (DateTime.UtcNow >= stop)
+            {
+                _log.Info("The weather didn't clear in time: staying closed");
+                return false;
+            }
+            if (observatory.Unsafe) safeSince = null;
+            else safeSince ??= DateTime.UtcNow;
+            if (safeSince is { } since && DateTime.UtcNow - since >= needed) return true;
+            report("Weather", safeSince is { } s
+                ? $"Safe for {Describe(DateTime.UtcNow - s)}: opening again after {Minutes(_weather.ResumeAfterMinutes)}"
+                : $"Closed for the weather: {observatory.WhyUnsafe()}");
+            await Task.Delay(WeatherPoll, ct);
+        }
+    }
+
+    private static string Minutes(double minutes) => minutes == 1 ? "a minute" : $"{minutes:0.#} minutes";
+
+    /// <summary>A sequence that failed leaves no roof open: park and close (not after Abort, which is yours).</summary>
+    private async Task CloseUpAfterFailureAsync()
+    {
+        if (Observatory?.Roof is not { State: not RoofState.Closed } roof) return;
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        try
+        {
+            _log.Warn($"The sequence stopped: parking and closing {roof.Name}");
+            await CloseUpAsync("Failed", (_, _) => { }, limit.Token);
+        }
+        catch (Exception ex)
+        {
+            _log.Error($"Could not close {roof.Name}", ex);
+            Notifications?.Notify(NotificationKind.NeedsYou, $"{roof.Name} may still be open", ex.Message);
         }
     }
 

@@ -11,6 +11,7 @@
   import EquipmentPanel from '../EquipmentPanel.svelte'
   import FilterWheelPanel from '../FilterWheelPanel.svelte'
   import FlatPanelPanel from '../FlatPanelPanel.svelte'
+  import ObservatoryPanel from '../ObservatoryPanel.svelte'
   import FocuserPanel from '../FocuserPanel.svelte'
   import GuiderPanel from '../GuiderPanel.svelte'
   import GuidingView from '../GuidingView.svelte'
@@ -37,7 +38,7 @@
   // panels, the views); this file only arranges them.
 
   // ---------- Panels: the equipment panels, one at a time in a panel sliding out from behind the icons ----------
-  type SheetId = 'equipment' | 'mount' | 'camera' | 'focuser' | 'filterwheel' | 'flatpanel' | 'guider' | 'setup'
+  type SheetId = 'equipment' | 'mount' | 'camera' | 'focuser' | 'filterwheel' | 'flatpanel' | 'observatory' | 'guider' | 'setup'
   const sheetTitles: Record<SheetId, string> = {
     equipment: 'Equipment',
     mount: 'Mount',
@@ -45,6 +46,7 @@
     focuser: 'Focuser',
     filterwheel: 'Filter wheel',
     flatpanel: 'Flat panel',
+    observatory: 'Observatory',
     guider: 'Guider',
     setup: 'Getting started',
   }
@@ -54,6 +56,7 @@
     focuser: 'focuser',
     filterwheel: 'filterwheel',
     flatpanel: 'flatpanel',
+    observatory: 'observatory',
     guider: 'guider',
   }
   // Which panel each Panel id lives in (the rotator shares the equipment one).
@@ -153,6 +156,16 @@
       items.push({ id: 'filterwheel', label: 'Filter', icon: 'filterwheel', kind: 'filterwheel', dot: dotOf(status?.filterWheel?.connected), open: () => openSheet('filterwheel'), on: sheet === 'filterwheel' })
     if (session.hasFlatPanel)
       items.push({ id: 'flatpanel', label: 'Flats', icon: 'flatpanel', kind: 'flatpanel', dot: dotOf(status?.flatPanel?.connected), open: () => openSheet('flatpanel'), on: sheet === 'flatpanel' })
+    if (session.hasObservatory)
+      items.push({
+        id: 'observatory',
+        label: 'Roof',
+        icon: 'observatory',
+        kind: 'observatory',
+        dot: dotOf(status?.roof?.connected ?? status?.weather?.connected, status?.weather?.safety === 'Unsafe' || status?.roof?.state === 'Error'),
+        open: () => openSheet('observatory'),
+        on: sheet === 'observatory',
+      })
     if (session.showGuider)
       items.push({
         id: 'guider',
@@ -303,6 +316,7 @@
         {#if session.hasFocuser}<div class:hidden={side !== 'focuser'}><FocuserPanel /></div>{/if}
         {#if session.hasFilterWheel}<div class:hidden={side !== 'filterwheel'}><FilterWheelPanel /></div>{/if}
         {#if session.hasFlatPanel}<div class:hidden={side !== 'flatpanel'}><FlatPanelPanel /></div>{/if}
+        {#if session.hasObservatory}<div class:hidden={side !== 'observatory'}><ObservatoryPanel /></div>{/if}
         {#if session.showGuider}<div class:hidden={side !== 'guider'}><GuiderPanel /></div>{/if}
       </div>
     </div>

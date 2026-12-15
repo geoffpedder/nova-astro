@@ -17,6 +17,8 @@ public sealed class SimulatorProvider : IEquipmentProvider
     private readonly SimulatedFilterWheel _wheel = new();
     private readonly SimulatedRotator _rotator = new();
     private readonly SimulatedFlatPanel _panel = new();
+    private readonly SimulatedRoof _roof = new();
+    private readonly SimulatedWeather _weather = new();
     private readonly SimulatedCamera[] _cameras;
 
     public SimulatorProvider()
@@ -65,6 +67,8 @@ public sealed class SimulatorProvider : IEquipmentProvider
         new(_wheel.Name, [DeviceKind.FilterWheel], _wheel.IsConnected),
         new(_rotator.Name, [DeviceKind.Rotator], _rotator.IsConnected),
         new(_panel.Name, [DeviceKind.FlatPanel], _panel.IsConnected),
+        new(_roof.Name, [DeviceKind.Dome], _roof.IsConnected),
+        new(_weather.Name, [DeviceKind.Weather], _weather.IsConnected),
     ];
 
     public ICamera? GetCamera(string name) => _cameras.FirstOrDefault(c => c.Name == name);
@@ -73,6 +77,8 @@ public sealed class SimulatorProvider : IEquipmentProvider
     public IFilterWheel? GetFilterWheel(string name) => _wheel.Name == name ? _wheel : null;
     public IRotator? GetRotator(string name) => _rotator.Name == name ? _rotator : null;
     public IFlatPanel? GetFlatPanel(string name) => _panel.Name == name ? _panel : null;
+    public IRoof? GetRoof(string name) => _roof.Name == name ? _roof : null;
+    public IWeather? GetWeather(string name) => _weather.Name == name ? _weather : null;
 
     // The built-in simulator has no raw driver properties; run the INDI simulators to try that panel.
     public IDeviceSettings? Settings => null;
@@ -97,6 +103,8 @@ public sealed class SimulatorProvider : IEquipmentProvider
         await _panel.DisconnectAsync(ct);
         await _wheel.DisconnectAsync(ct);
         await _rotator.DisconnectAsync(ct);
+        await _roof.DisconnectAsync(ct);
+        await _weather.DisconnectAsync(ct);
         IsConnected = false;
         Changed?.Invoke(this, EventArgs.Empty);
     }

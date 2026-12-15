@@ -238,6 +238,8 @@ sign in first with `POST /api/auth/login` and send the `nova.session` cookie it 
 | POST | `/api/autofocus/settings` | `{ "stepSize": 100, "stepsPerSide": 4, "exposureSeconds": 3, "backlash": 0 }` (saved in `autofocus.json`) |
 | POST | `/api/filterwheel/move` | `{ "slot": 5 }` (1-based) |
 | POST | `/api/rotator/move` · `/halt` | `{ "angle": 135 }` |
+| POST | `/api/roof/open` · `/close` · `/abort` | The roof (a roll-off roof, or a dome's shutter). Close is refused (409) unless the mount is parked; `/api/mount/unpark` is refused while the roof isn't open. State in the status under `roof` |
+| POST | `/api/simulator/weather` | Simulator only: what the simulated weather station says, `{ "safety": "Unsafe" }` (`Safe`, `Warning`, `Unsafe`); the weather is in the status under `weather` |
 | POST | `/api/guider/connect` · `/disconnect` · `/stop` | PHD2 at `Nova:Phd2Host`:`Nova:Phd2Port` (default localhost:4400) |
 | POST | `/api/guider/guide` | `{ "recalibrate": false, "settlePixels": 1.5, "settleSeconds": 10, "settleTimeout": 60 }` |
 | POST | `/api/guider/profile` · `/equipment` | `{ "id": 2 }` · `{ "connected": true }` |

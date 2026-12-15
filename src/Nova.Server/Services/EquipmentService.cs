@@ -12,7 +12,7 @@ namespace Nova.Server.Services;
 /// </summary>
 public sealed record EquipmentSelection(
     string? Camera = null, string? Mount = null, string? Focuser = null, string? FilterWheel = null, string? Rotator = null,
-    string? FlatPanel = null)
+    string? FlatPanel = null, string? Roof = null, string? Weather = null)
 {
     public const string None = "(none)";
 }
@@ -24,7 +24,8 @@ public sealed record EquipmentSelection(
 public sealed class EquipmentService : IAsyncDisposable
 {
     private static readonly DeviceKind[] SelectableKinds =
-        [DeviceKind.Camera, DeviceKind.Mount, DeviceKind.Focuser, DeviceKind.FilterWheel, DeviceKind.Rotator, DeviceKind.FlatPanel];
+        [DeviceKind.Camera, DeviceKind.Mount, DeviceKind.Focuser, DeviceKind.FilterWheel, DeviceKind.Rotator, DeviceKind.FlatPanel,
+         DeviceKind.Dome, DeviceKind.Weather];
     // Camera and mount are expected; the rest are optional and only warned about if explicitly chosen.
     private static readonly DeviceKind[] RequiredKinds = [DeviceKind.Camera, DeviceKind.Mount];
 
@@ -89,6 +90,9 @@ public sealed class EquipmentService : IAsyncDisposable
     public IFilterWheel? FilterWheel => Resolve(DeviceKind.FilterWheel, Selection.FilterWheel, Provider.GetFilterWheel);
     public IRotator? Rotator => Resolve(DeviceKind.Rotator, Selection.Rotator, Provider.GetRotator);
     public IFlatPanel? FlatPanel => Resolve(DeviceKind.FlatPanel, Selection.FlatPanel, Provider.GetFlatPanel);
+    /// <summary>The observatory's roof (a roll-off roof, or a dome's shutter).</summary>
+    public IRoof? Roof => Resolve(DeviceKind.Dome, Selection.Roof, Provider.GetRoof);
+    public IWeather? Weather => Resolve(DeviceKind.Weather, Selection.Weather, Provider.GetWeather);
 
     /// <summary>
     /// True once the user has pressed Connect: the chosen devices should be connected.
@@ -190,6 +194,8 @@ public sealed class EquipmentService : IAsyncDisposable
             DeviceKind.Focuser => Selection with { Focuser = name },
             DeviceKind.FilterWheel => Selection with { FilterWheel = name },
             DeviceKind.FlatPanel => Selection with { FlatPanel = name },
+            DeviceKind.Dome => Selection with { Roof = name },
+            DeviceKind.Weather => Selection with { Weather = name },
             _ => Selection with { Rotator = name },
         };
         SaveSelection();
@@ -206,7 +212,8 @@ public sealed class EquipmentService : IAsyncDisposable
     public EquipmentSelection InUse => new(
         Camera?.Name ?? Selection.Camera ?? EquipmentSelection.None, Mount?.Name ?? Selection.Mount ?? EquipmentSelection.None,
         Focuser?.Name ?? Selection.Focuser ?? EquipmentSelection.None, FilterWheel?.Name ?? Selection.FilterWheel ?? EquipmentSelection.None,
-        Rotator?.Name ?? Selection.Rotator ?? EquipmentSelection.None, FlatPanel?.Name ?? Selection.FlatPanel ?? EquipmentSelection.None);
+        Rotator?.Name ?? Selection.Rotator ?? EquipmentSelection.None, FlatPanel?.Name ?? Selection.FlatPanel ?? EquipmentSelection.None,
+        Roof?.Name ?? Selection.Roof ?? EquipmentSelection.None, Weather?.Name ?? Selection.Weather ?? EquipmentSelection.None);
 
     /// <summary>
     /// Puts back a saved choice (an equipment profile). Unlike <see cref="SelectAsync"/> the devices needn't be there
@@ -232,6 +239,20 @@ public sealed class EquipmentService : IAsyncDisposable
 
     public bool StartFlatPanelOperation(string description, Func<IFlatPanel, CancellationToken, Task> operation, out string? error) =>
         StartOperation(DeviceKind.FlatPanel, FlatPanel, description, operation, out error);
+
+    public bool StartRoofOperation(string description, Func<IRoof, CancellationToken, Task> operation, out string? error) =>
+        StartOperation(DeviceKind.Dome, Roof, description, operation, out error);
+
+    /// <summary>Stops the roof where it is, cancelling whatever was moving it.</summary>
+    public async Task AbortRoofAsync(CancellationToken ct)
+    {
+        CancelOperation(DeviceKind.Dome);
+        if (Roof is { IsConnected: true } roof)
+        {
+            await roof.AbortAsync(ct);
+            _log.Warn("Roof stopped");
+        }
+    }
 
     public bool StartRotatorOperation(string description, Func<IRotator, CancellationToken, Task> operation, out string? error) =>
         StartOperation(DeviceKind.Rotator, Rotator, description, operation, out error);
@@ -345,6 +366,8 @@ public sealed class EquipmentService : IAsyncDisposable
         DeviceKind.FilterWheel => FilterWheel,
         DeviceKind.Rotator => Rotator,
         DeviceKind.FlatPanel => FlatPanel,
+        DeviceKind.Dome => Roof,
+        DeviceKind.Weather => Weather,
         _ => null,
     };
 
@@ -356,6 +379,8 @@ public sealed class EquipmentService : IAsyncDisposable
         DeviceKind.FilterWheel => Selection.FilterWheel,
         DeviceKind.Rotator => Selection.Rotator,
         DeviceKind.FlatPanel => Selection.FlatPanel,
+        DeviceKind.Dome => Selection.Roof,
+        DeviceKind.Weather => Selection.Weather,
         _ => null,
     };
 
@@ -363,12 +388,16 @@ public sealed class EquipmentService : IAsyncDisposable
     {
         DeviceKind.FilterWheel => "filter wheel",
         DeviceKind.FlatPanel => "flat panel",
+        DeviceKind.Dome => "roof",
+        DeviceKind.Weather => "weather station",
         _ => kind.ToString().ToLowerInvariant(),
     };
     private static string Capitalized(DeviceKind kind) => kind switch
     {
         DeviceKind.FilterWheel => "Filter wheel",
         DeviceKind.FlatPanel => "Flat panel",
+        DeviceKind.Dome => "Roof",
+        DeviceKind.Weather => "Weather station",
         _ => kind.ToString(),
     };
 

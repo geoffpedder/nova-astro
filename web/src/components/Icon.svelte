@@ -13,6 +13,7 @@
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4.5 4 3.5 3-2.5 6 5"/>',
     rotator: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/><path d="M12 8v4l2.5 2.5"/>',
     flatpanel: '<rect x="4" y="6" width="16" height="12" rx="1.5"/><path d="M8 10h8M8 14h8" opacity="0.6"/>',
+    observatory: '<path d="M3 20h18"/><path d="M5 20v-8h14v8"/><path d="M4 12l3-5h10l3 5"/><path d="M10 20v-4h4v4" opacity="0.6"/>',
         log: '<path d="M8 6h12M8 12h12M8 18h8"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.4"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',

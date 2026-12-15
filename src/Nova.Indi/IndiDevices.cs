@@ -1229,3 +1229,102 @@ public sealed class IndiRotator(IndiClient client, string name) : IndiDevice(cli
             ? Client.SetSwitchesAsync(Name, "ROTATOR_ABORT_MOTION", ct, ("ABORT", true))
             : Task.CompletedTask;
 }
+
+/// <summary>
+/// An INDI dome used as a roof. Roll-off roof drivers (the RollOff Simulator, rolloffino, the Universal RoR) open and
+/// close with DOME_PARK: parked is closed, unparked is open. A dome without parking opens its shutter instead
+/// (DOME_SHUTTER). NOVA doesn't turn a dome to follow the telescope.
+/// </summary>
+public sealed class IndiRoof(IndiClient client, string name) : IndiDevice(client, name), IRoof
+{
+    private const string Park = "DOME_PARK";
+    private const string Shutter = "DOME_SHUTTER";
+    private static readonly TimeSpan MoveTimeout = TimeSpan.FromMinutes(5);
+
+    private bool UsesPark => HasProperty(Park) || !HasProperty(Shutter);
+    private string Property => UsesPark ? Park : Shutter;
+    private string ClosedElement => UsesPark ? "PARK" : "SHUTTER_CLOSE";
+    private string OpenElement => UsesPark ? "UNPARK" : "SHUTTER_OPEN";
+
+    public RoofState State
+    {
+        get
+        {
+            if (Client.GetProperty(Name, Property) is not { } p) return RoofState.Unknown;
+            var closed = p[ClosedElement]?.IsOn == true;
+            var open = p[OpenElement]?.IsOn == true;
+            return p.State switch
+            {
+                IndiState.Alert => RoofState.Error,
+                IndiState.Busy => closed ? RoofState.Closing : open ? RoofState.Opening : RoofState.Unknown,
+                IndiState.Ok => closed ? RoofState.Closed : open ? RoofState.Open : RoofState.Unknown,
+                _ => RoofState.Unknown,
+            };
+        }
+    }
+
+    public Task OpenAsync(CancellationToken ct) => MoveAsync(OpenElement, RoofState.Open, ct);
+    public Task CloseAsync(CancellationToken ct) => MoveAsync(ClosedElement, RoofState.Closed, ct);
+
+    private Task MoveAsync(string element, RoofState target, CancellationToken ct)
+    {
+        EnsureConnected();
+        if (!HasProperty(Property)) throw new InvalidOperationException($"{Name} has no way to open or close (no {Park} or {Shutter})");
+        if (State == target) return Task.CompletedTask;
+        var property = Property;
+        return SendAndWaitAsync(property, () => Client.SetSwitchesAsync(Name, property, ct, (element, true)),
+            () => AbortAsync(CancellationToken.None), MoveTimeout, ct);
+    }
+
+    public Task AbortAsync(CancellationToken ct) =>
+        HasProperty("DOME_ABORT_MOTION")
+            ? Client.SetSwitchesAsync(Name, "DOME_ABORT_MOTION", ct, ("ABORT", true))
+            : Task.CompletedTask;
+}
+
+/// <summary>
+/// An INDI weather station or safety monitor. The verdict is SAFETY_STATUS (newer INDI), else the state of
+/// WEATHER_STATUS (the lights of the readings the driver treats as critical): OK is safe, Busy a warning, Alert unsafe.
+/// The readings are WEATHER_PARAMETERS, each with its own light where it has one.
+/// </summary>
+public sealed class IndiWeather(IndiClient client, string name) : IndiDevice(client, name), IWeather
+{
+    public WeatherSafety Safety
+    {
+        get
+        {
+            if (Client.GetProperty(Name, "SAFETY_STATUS")?["SAFETY"] is { } light) return FromLight(light.Text);
+            return Client.GetProperty(Name, "WEATHER_STATUS") is { } status ? FromState(status.State) : WeatherSafety.Unknown;
+        }
+    }
+
+    public IReadOnlyList<WeatherReading> Readings
+    {
+        get
+        {
+            if (Client.GetProperty(Name, "WEATHER_PARAMETERS") is not { } parameters) return [];
+            var lights = Client.GetProperty(Name, "WEATHER_STATUS");
+            return parameters.Elements.Values
+                .Where(e => e.TryNumber is not null)
+                .Select(e => new WeatherReading(e.Name, e.Label, e.TryNumber!.Value,
+                    lights?[e.Name] is { } light ? FromLight(light.Text) : WeatherSafety.Unknown))
+                .ToList();
+        }
+    }
+
+    private static WeatherSafety FromLight(string text) => text.Trim().ToLowerInvariant() switch
+    {
+        "ok" => WeatherSafety.Safe,
+        "busy" => WeatherSafety.Warning,
+        "alert" => WeatherSafety.Unsafe,
+        _ => WeatherSafety.Unknown,
+    };
+
+    private static WeatherSafety FromState(IndiState state) => state switch
+    {
+        IndiState.Ok => WeatherSafety.Safe,
+        IndiState.Busy => WeatherSafety.Warning,
+        IndiState.Alert => WeatherSafety.Unsafe,
+        _ => WeatherSafety.Unknown,
+    };
+}

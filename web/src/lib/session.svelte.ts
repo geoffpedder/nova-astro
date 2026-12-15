@@ -96,6 +96,8 @@ class Session {
   readonly hasFocuser = $derived(has('Focuser'))
   readonly hasRotator = $derived(has('Rotator'))
   readonly hasFlatPanel = $derived(has('FlatPanel'))
+  /** A roof or a weather station: the Observatory panel. */
+  readonly hasObservatory = $derived(has('Dome') || has('Weather'))
   /** PHD2 isn't a device: its panel shows when it's reachable, or when the user disconnected it (to reconnect). */
   readonly showGuider = $derived(nova.status?.guider ? nova.status.guider.connected || !nova.status.guider.autoConnect : false)
 }

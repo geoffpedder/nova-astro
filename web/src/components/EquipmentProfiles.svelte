@@ -112,11 +112,11 @@
           <li><span class="muted">Drivers</span><span class="mono drivers">{existing.drivers.length ? existing.drivers.join(' ') : 'none'}</span></li>
         {/if}
       </ul>
-      {#if existing.name !== status?.active || connected}
-        <button class="secondary small" disabled={busy || connected} onclick={load}
-          title={connected ? 'Disconnect equipment first' : 'Put these devices, drivers and mount connection back'}>Load</button>
-        {#if connected}<span class="muted note">Disconnect equipment to load it.</span>{/if}
-      {/if}
+      <!-- Always offered, the current profile too: drivers started or devices changed since it was loaded are put back. -->
+      <button class="secondary small" disabled={busy || connected} onclick={load}
+        title={connected ? 'Disconnect equipment first' : 'Put these devices, drivers and mount connection back (drivers it doesn\'t list are stopped)'}
+        >{existing.name === status?.active ? 'Load again' : 'Load'}</button>
+      {#if connected}<span class="muted note">Disconnect equipment to load it.</span>{/if}
     {/if}
 
     <div class="row actions">

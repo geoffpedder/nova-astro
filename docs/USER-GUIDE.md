@@ -170,7 +170,8 @@ loading it connects nothing there), the INDI drivers, how the mount connects (US
 Bluetooth, and which mount), and the guider (NOVA's or PHD2) with its guide camera. Each device picker also has
 **None**, to leave a role empty instead of taking the first device found. Type a name and press **Save**; **Save current**
 updates the profile shown with what's in use now. Picking a profile while equipment is disconnected loads it: the
-drivers it needs start, the rest are stopped, and the devices are chosen, ready for **Connect equipment**.
+drivers it needs start, the rest are stopped, and the devices are chosen, ready for **Connect equipment**. To go back
+to the profile already in use (after starting other drivers, say), open it and press **Load again**.
 
 A mount or other serial device that isn't on the port its driver expects (it was plugged in after INDI started,
 say, or came up as `/dev/ttyACM0` rather than `/dev/ttyUSB0`) still connects: when connecting fails, NOVA rescans

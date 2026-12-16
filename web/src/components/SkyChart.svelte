@@ -340,7 +340,7 @@
   let frameRequest = 0
   $effect(() => {
     // Everything drawn is read here, so any change redraws (once per animation frame).
-    void [projection, bright, famous, deepStars, deepObjects, bodies, frames, solved, mount, mountFrame, selected, surveyShown, at, tilesLoaded, useTiles, constellations, sunZone, themeTick, atmosphere, ground, skylinePoints, horizonLabels, width, height]
+    void [projection, bright, famous, deepStars, deepObjects, bodies, frames, solved, mount, mountFrame, selected, surveyShown, at, tilesLoaded, useTiles, constellations, sunZone, themeTick, atmosphere, ground, skylineTable, horizonLabels, width, height]
     cancelAnimationFrame(frameRequest)
     // A new size (the window resized, or the tab shown again after one) is drawn straight away, before the browser
     // paints: waiting a frame would show the old picture stretched to the new shape.
@@ -350,6 +350,25 @@
   })
 
   const skylinePoints = $derived(horizon && horizon.length ? horizon : null)
+  // The skyline worked out once per horizon, every quarter degree (curves need a search for each azimuth: far too slow
+  // for every cell of every frame), and its highest point, so most of the sky skips the lookup altogether.
+  const SKYLINE_STEP = 0.25
+  const skylineTable = $derived.by(() => {
+    if (!skylinePoints) return null
+    const n = Math.round(360 / SKYLINE_STEP)
+    const table = new Float32Array(n + 1)
+    let highest = 0
+    for (let i = 0; i <= n; i++) {
+      table[i] = Math.max(0, horizonAltitude(skylinePoints, i * SKYLINE_STEP))
+      highest = Math.max(highest, table[i])
+    }
+    return { table, highest }
+  })
+  function skylineAt(table: Float32Array, az: number): number {
+    const f = (((az % 360) + 360) % 360) / SKYLINE_STEP
+    const i = Math.floor(f)
+    return table[i] + (table[i + 1] - table[i]) * (f - i)
+  }
   // Off-screen canvases for the ground and the day sky, one cell per few screen pixels.
   const CELL = 5
   let groundCanvas: HTMLCanvasElement | null = null
@@ -382,8 +401,12 @@
         const up = hor[2]
         const altitude = (Math.asin(Math.max(-1, Math.min(1, up))) * 180) / Math.PI
         const i = (y * w + x) * 4
-        // The skyline here: the site's own horizon in this direction, or level.
-        const skyline = skylinePoints ? Math.max(0, horizonAltitude(skylinePoints, vecToAltAz(hor).az)) : 0
+        // The skyline here: the site's own horizon in this direction, or level. Only looked up where it can matter:
+        // well below 0° it's ground whatever the skyline, and above its highest point it's sky.
+        const skyline =
+          skylineTable && altitude > -0.8 && altitude < skylineTable.highest + 0.4
+            ? skylineAt(skylineTable.table, (Math.atan2(-hor[1], hor[0]) * 180) / Math.PI)
+            : 0
         if (altitude < skyline + 0.4) {
           // Mostly opaque a little below the horizon (stars faintly through); a soft edge.
           ground.data[i] = gr
@@ -870,10 +893,10 @@
       for (let az = 0; az <= 360; az += sample) pts.push(p.frame(p.toFrame(horToEq(altAzVec(0, az), lst, latitude))))
       polyline(pts)
       // The site's own skyline (trees, houses) above it.
-      if (skylinePoints) {
+      if (skylineTable) {
         const sky = []
         for (let az = 0; az <= 360; az += Math.min(sample, 1))
-          sky.push(p.frame(p.toFrame(horToEq(altAzVec(Math.max(0, horizonAltitude(skylinePoints, az)), az), lst, latitude))))
+          sky.push(p.frame(p.toFrame(horToEq(altAzVec(skylineAt(skylineTable.table, az), az), lst, latitude))))
         g.lineWidth = 1.5
         polyline(sky)
         g.lineWidth = 2

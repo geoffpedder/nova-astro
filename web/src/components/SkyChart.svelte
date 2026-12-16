@@ -87,6 +87,7 @@
   let deepStars = $state<Star[]>([])
   let deepObjects = $state<TargetInfo[]>([])
   interface Planet {
+    illumination: number
     name: string
     ra: number
     dec: number
@@ -94,6 +95,40 @@
     diameter: number // arcseconds
   }
   let bodies = $state<{ sun: Sky; moon: Sky; illumination: number; planets: Planet[] } | null>(null)
+
+  /**
+   * A disc lit on one side: the Sun's side of it bright, the rest dim, the terminator an ellipse between them. `k` is
+   * the fraction lit (0 new, 1 full), `toSun` the angle on screen towards the Sun.
+   */
+  function phaseDisc(g: CanvasRenderingContext2D, x: number, y: number, r: number, k: number, toSun: number, colour: string) {
+    g.fillStyle = colour
+    const alpha = g.globalAlpha
+    g.globalAlpha = alpha * 0.22
+    g.beginPath()
+    g.arc(x, y, r, 0, Math.PI * 2)
+    g.fill()
+    g.globalAlpha = alpha
+    g.save()
+    g.translate(x, y)
+    g.rotate(toSun)
+    g.beginPath()
+    g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2) // the limb facing the Sun
+    // The terminator back: on the Sun's side for a crescent, beyond the middle when more than half lit.
+    g.ellipse(0, 0, Math.max(0.01, r * Math.abs(1 - 2 * k)), r, 0, Math.PI / 2, -Math.PI / 2, k < 0.5)
+    g.fill()
+    g.restore()
+  }
+
+  /** The angle on screen from a body towards the Sun (null when that can't be told). */
+  function towardsSun(p: Projection, body: Sky, from: { x: number; y: number }): number | null {
+    if (!bodies) return null
+    const b = eqVec(body.ra, body.dec)
+    const sun = eqVec(bodies.sun.ra, bodies.sun.dec)
+    const step = vecToEq(norm([b[0] + sun[0] * 0.01, b[1] + sun[1] * 0.01, b[2] + sun[2] * 0.01]))
+    const pt = p.sky(step.ra, step.dec)
+    if (!pt || Math.hypot(pt.x - from.x, pt.y - from.y) < 1e-6) return null
+    return Math.atan2(pt.y - from.y, pt.x - from.x)
+  }
 
   const toStar = (s: { raHours: number; decDegrees: number; magnitude: number; label: string | null }): Star => ({
     ra: s.raHours,
@@ -133,12 +168,13 @@
             sun: { ra: b.sun.raHours, dec: b.sun.decDegrees },
             moon: { ra: b.moon.raHours, dec: b.moon.decDegrees },
             illumination: b.moon.illumination,
-            planets: (b.planets ?? []).map((pl: { name: string; raHours: number; decDegrees: number; magnitude: number; diameterArcsec: number }) => ({
+            planets: (b.planets ?? []).map((pl: { name: string; raHours: number; decDegrees: number; magnitude: number; diameterArcsec: number; illumination?: number }) => ({
               name: pl.name,
               ra: pl.raHours,
               dec: pl.decDegrees,
               magnitude: pl.magnitude,
               diameter: pl.diameterArcsec,
+              illumination: pl.illumination ?? 1,
             })),
           }
         })
@@ -767,10 +803,16 @@
         const disc = p.pixels(pl.diameter / 3600) / 2
         const r = Math.max(disc, Math.max(1.8, Math.min(6, 3.5 - pl.magnitude * 0.45)))
         g.globalAlpha = altitudeOf(pl.ra, pl.dec) < 0 ? c.below : 1
-        g.fillStyle = night ? '#d02020' : (PLANET_COLOURS[pl.name] ?? '#ddd')
-        g.beginPath()
-        g.arc(pt.x, pt.y, r, 0, Math.PI * 2)
-        g.fill()
+        const colour = night ? '#d02020' : (PLANET_COLOURS[pl.name] ?? '#ddd')
+        g.fillStyle = colour
+        // Its phase once it shows as a disc (Mercury and Venus mostly; Mars a little gibbous).
+        const toSun = disc >= 3 && pl.illumination < 0.99 ? towardsSun(p, pl, pt) : null
+        if (toSun != null) phaseDisc(g, pt.x, pt.y, r, pl.illumination, toSun, colour)
+        else {
+          g.beginPath()
+          g.arc(pt.x, pt.y, r, 0, Math.PI * 2)
+          g.fill()
+        }
         if (pl.name === 'Saturn' && disc > 4) {
           // A hint of the rings once Saturn shows as a disc.
           g.strokeStyle = g.fillStyle
@@ -796,9 +838,13 @@
         const r = Math.max(7, p.pixels(0.5) / 2)
         g.globalAlpha = altitudeOf(body.ra, body.dec) < 0 ? 0.45 : 1
         g.fillStyle = night ? '#a01010' : colour
-        g.beginPath()
-        g.arc(pt.x, pt.y, r, 0, Math.PI * 2)
-        g.fill()
+        const toSun = body === bodies.moon && bodies.illumination < 0.995 ? towardsSun(p, body, pt) : null
+        if (toSun != null) phaseDisc(g, pt.x, pt.y, r, bodies.illumination, toSun, g.fillStyle as string)
+        else {
+          g.beginPath()
+          g.arc(pt.x, pt.y, r, 0, Math.PI * 2)
+          g.fill()
+        }
         g.fillStyle = c.text
         g.fillText(name, pt.x + r + 4, pt.y + 4)
       }

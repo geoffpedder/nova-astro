@@ -253,6 +253,7 @@ public class PlanetTests
         Assert.True(Precession.Separation(ofDate, expected) < 0.1, $"{ofDate} vs {expected}");
         Assert.InRange(venus.Magnitude, -4.7, -3.8);
         Assert.InRange(venus.DiameterArcsec, 15, 30);
+        Assert.InRange(venus.Illumination, 0.62, 0.67); // Meeus, example 41.a: 0.647
     }
 
     [Fact]
@@ -262,6 +263,7 @@ public class PlanetTests
         var venus = Planets.Find("Venus", new DateTime(2026, 10, 5, 20, 0, 0, DateTimeKind.Utc))!;
         Assert.InRange(venus.Magnitude, -4.9, -4.0); // near its greatest brilliancy (−4.8), not −5.7
         Assert.InRange(venus.DiameterArcsec, 45, 60);
+        Assert.InRange(venus.Illumination, 0.03, 0.2); // a thin crescent
     }
 
     [Fact]

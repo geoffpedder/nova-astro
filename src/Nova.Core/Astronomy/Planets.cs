@@ -4,7 +4,9 @@ namespace Nova.Core.Astronomy;
 /// <param name="Position">J2000, geocentric.</param>
 /// <param name="DistanceAu">From the Earth.</param>
 /// <param name="DiameterArcsec">Apparent equatorial diameter.</param>
-public sealed record PlanetPosition(string Name, EquatorialCoordinates Position, double Magnitude, double DistanceAu, double DiameterArcsec);
+/// <param name="Illumination">The fraction of the disc lit, as seen from the Earth (0 new, 1 full).</param>
+public sealed record PlanetPosition(string Name, EquatorialCoordinates Position, double Magnitude, double DistanceAu, double DiameterArcsec,
+    double Illumination = 1);
 
 /// <summary>
 /// The planets (and Pluto) from JPL's Keplerian elements for approximate positions (E. M. Standish, valid
@@ -78,8 +80,9 @@ public static class Planets
         var phase = Math.Acos(Math.Clamp(cosPhase, -1, 1)) / Rad;
         var magnitude = 5 * Math.Log10(sunDistance * distance) + PhaseMagnitude(p, phase);
         var diameter = 2 * p.RadiusKm / (distance * KmPerAu) / Rad * 3600;
+        var illumination = (1 + Math.Cos(phase * Rad)) / 2;
         return new PlanetPosition(p.Name, new EquatorialCoordinates(ra < 0 ? ra + 24 : ra, dec),
-            Math.Round(magnitude, 2), Math.Round(distance, 4), Math.Round(diameter, 2));
+            Math.Round(magnitude, 2), Math.Round(distance, 4), Math.Round(diameter, 2), Math.Round(illumination, 3));
     }
 
     /// <summary>

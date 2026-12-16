@@ -6,6 +6,8 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Added
 
+- **Phases on the sky chart:** the Moon is drawn as it looks (a crescent, half or gibbous, lit on the Sun's side), and
+  Venus and Mercury show their phases once zoomed in far enough to see their discs.
 - **Webcam Night boost:** the Webcam tab can average the last 2, 5 or 10 seconds of frames and brighten them, to see
   the rig on a dark night without an infrared light. It's done in the browser, so the mini PC does no more work;
   Snapshot saves the boosted picture.

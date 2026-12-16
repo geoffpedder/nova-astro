@@ -206,7 +206,7 @@ public static class TargetsApi
                 Utc = now,
                 Planets = Planets.At(now).Select(pl => new
                 {
-                    pl.Name, pl.Position.RaHours, pl.Position.DecDegrees, pl.Magnitude, pl.DiameterArcsec, pl.DistanceAu,
+                    pl.Name, pl.Position.RaHours, pl.Position.DecDegrees, pl.Magnitude, pl.DiameterArcsec, pl.DistanceAu, pl.Illumination,
                 }),
                 Sun = new { sun.RaHours, sun.DecDegrees },
                 Moon = new { moon.RaHours, moon.DecDegrees, Illumination = Math.Round(SolarSystem.MoonIllumination(now), 3), Waxing = SolarSystem.MoonWaxing(now) },

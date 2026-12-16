@@ -649,7 +649,8 @@ The **Targets** tab finds and frames what to image:
   or transit.
 - **Sky chart**, Stellarium-style: drag to look anywhere, scroll to zoom from the whole sky to arcminutes.
   Horizon view (level horizon, compass points) or equatorial (north up); stars, constellation figures,
-  deep-sky outlines, the Sun, Moon and planets, and survey imagery when zoomed in. Click any object, or any
+  deep-sky outlines, the Sun, Moon and planets, and survey imagery when zoomed in. The Moon shows its phase, lit on
+  the Sun's side; Venus and Mercury show theirs too once zoomed in far enough to see their discs. Click any object, or any
   point of sky, to target it. The mount's position is shown live with its camera frame, and *Follow*
   keeps it centred while it slews. **Layers** turns the target, mount and solve boxes on and off, and can shade
   the best patch of sky for calibrating guiding.

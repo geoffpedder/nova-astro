@@ -49,6 +49,13 @@ case "$solver_choice" in ""|astap|asterion) ;; *) echo "--solver takes astap or 
 case "$catalog_choice" in ""|tycho2|gaia-500) ;; *) echo "--catalog takes tycho2 or gaia-500" >&2; exit 1 ;; esac
 [ -n "$catalog_choice" ] && [ -z "$solver_choice" ] && solver_choice=asterion
 [ -n "$database_choice" ] && [ "$solver_choice" = asterion ] && { echo "--database is for ASTAP, not Asterion (that's --catalog)" >&2; exit 1; }
+# Only the plate solver asked about (--solver, --catalog or --database) where NOVA is installed: just that, leaving
+# the packages, drivers, PHD2 and NOVA itself alone.
+solver_only=no
+if [ -x /opt/nova/Nova.Server ] && [ -n "$solver_choice$catalog_choice$database_choice" ] && [ "$build" = no ] \
+  && [ -z "$release_file" ] && [ -z "$brands_choice" ]; then
+  solver_only=yes
+fi
 
 if [ "$(id -u)" -eq 0 ]; then
   echo "Run this as yourself, not with sudo: NOVA runs as the user who sets it up, and it asks for sudo when needed." >&2
@@ -134,7 +141,7 @@ fi
 
 # --- Questions, all up front, so the rest runs by itself ---
 say "Setting up NOVA on ${PRETTY_NAME:-this computer} ($rid)"
-if [ "$assume_yes" = no ] && [ -r /dev/tty ]; then
+if [ "$assume_yes" = no ] && [ -r /dev/tty ] && [ "$solver_only" = no ]; then
   echo "Questions first; then it installs without stopping (apart from sudo's password)."
 fi
 
@@ -153,7 +160,7 @@ sx|libindi-sx|Starlight Xpress cameras and filter wheels
 eqmod|libindi-eqmod|Sky-Watcher and Orion EQ mounts (EQMod)
 celestron|libindi-celestronaux|Celestron mounts on the AUX port"
 brands=""
-if [ "$family" = arch ]; then
+if [ "$family" = arch ] && [ "$solver_only" = no ]; then
   if [ -n "$brands_choice" ]; then
     for key in ${brands_choice//,/ }; do
       grep -q "^$key|" <<<"$brand_table" || { echo "--brands: unknown maker \"$key\" (choose from: $(cut -d'|' -f1 <<<"$brand_table" | paste -sd' '))" >&2; exit 1; }
@@ -236,9 +243,11 @@ else
   case "${choice:-2}" in 1|d05) database=d05 ;; 3|d50) database=d50 ;; *) database=d20 ;; esac
 fi
 
-echo
+[ "$solver_only" = no ] && echo
 phd2=no
-if [ "$indi_built" = yes ]; then
+if [ "$solver_only" = yes ]; then
+  :
+elif [ "$indi_built" = yes ]; then
   echo "INDI here was built by hand ($(command -v indiserver)), so setup leaves it as it is, and leaves out PHD2: its"
   echo "packages need INDI's, which would overwrite yours. NOVA's own guider needs nothing more."
 elif has phd2; then
@@ -248,13 +257,13 @@ elif [ "$phd2_choice" != no ]; then
 fi
 
 gsc=no
-if [ "$family" != arch ] && ! { has gsc && [ -d /usr/share/GSC ]; }; then
+if [ "$family" != arch ] && [ "$solver_only" = no ] && ! { has gsc && [ -d /usr/share/GSC ]; }; then
   ask "Install the GSC star catalog? Only INDI's CCD Simulator uses it, to draw stars (a 200 MB download)." n && gsc=yes
 fi
 
 # While the repository is private, releases can only be downloaded by a signed-in GitHub CLI.
 public=yes
-[ "$build" = no ] && [ -z "$release_file" ] && ! curl -fsS -o /dev/null "https://api.github.com/repos/$REPO" 2>/dev/null && public=no
+[ "$solver_only" = no ] && [ "$build" = no ] && [ -z "$release_file" ] && ! curl -fsS -o /dev/null "https://api.github.com/repos/$REPO" 2>/dev/null && public=no
 
 # NOVA built here from its source (install.sh leaves no VERSION file then) is newer than the latest release, or at
 # least different: left as it is unless --build rebuilds it or --release-file replaces it. nova update still
@@ -270,34 +279,51 @@ if [ "$build" = yes ] && [ ! -f "$HERE/publish.sh" ]; then
   exit 1
 fi
 
-echo
-echo "About to install:"
-if [ "$family" = arch ]; then
-  echo "  INDI, with drivers for:"
-  for key in $brands; do echo "    $(grep "^$key|" <<<"$brand_table" | cut -d'|' -f3)"; done
-  echo "  Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
-elif [ "$indi_built" = yes ]; then
-  echo "  INDI: your own build, left as it is"
-  echo "  Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+# What installing the plate solver chosen adds (nothing when it's all there already).
+solver_summary() {
+  if [ "$solver" = asterion ]; then
+    [ -x "$asterion_dir/asterion" ] || echo "  Asterion (plate solving), from its GitHub release"
+    [ -n "$catalog" ] && echo "  Asterion's $catalog star catalog"
+  else
+    [ -z "$astap_found" ] && echo "  ASTAP (plate solving)"
+    [ -n "$database" ] && echo "  ASTAP's $database star database"
+  fi
+  return 0
+}
+
+if [ "$solver_only" = yes ]; then
+  todo="$(solver_summary)"
+  if [ -n "$todo" ]; then
+    echo
+    echo "About to install, for plate solving with $([ "$solver" = asterion ] && echo Asterion || echo ASTAP):"
+    echo "$todo"
+    echo "Nothing else changes: the packages, drivers, PHD2 and NOVA stay as they are."
+    ask "Go ahead?" y || { echo "Nothing installed."; exit 0; }
+  fi
 else
-  echo "  INDI with all its drivers, Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+  echo
+  echo "About to install:"
+  if [ "$family" = arch ]; then
+    echo "  INDI, with drivers for:"
+    for key in $brands; do echo "    $(grep "^$key|" <<<"$brand_table" | cut -d'|' -f3)"; done
+    echo "  Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+  elif [ "$indi_built" = yes ]; then
+    echo "  INDI: your own build, left as it is"
+    echo "  Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+  else
+    echo "  INDI with all its drivers, Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+  fi
+  solver_summary
+  [ "$phd2" = yes ] && echo "  PHD2 with a virtual screen (Xvfb, IceWM, x11vnc, noVNC)"
+  [ "$gsc" = yes ] && echo "  the GSC star catalog"
+  [ "$public" = no ] && echo "  the GitHub CLI, to download NOVA from its private repository"
+  if [ "$build" = yes ]; then echo "  build tools, then NOVA built from $(dirname "$HERE")"
+  elif [ -n "$release_file" ]; then echo "  NOVA from $(basename "$release_file")"
+  elif [ "$keep_build" = yes ]; then echo "  NOVA: your own build, left as it is"
+  else echo "  the latest NOVA release"; fi
+  [ "$family" = arch ] && echo "Arch first updates the whole system (pacman -Syu), as it should before installing anything."
+  ask "Go ahead?" y || { echo "Nothing installed."; exit 0; }
 fi
-if [ "$solver" = asterion ]; then
-  [ -x "$asterion_dir/asterion" ] || echo "  Asterion (plate solving), from its GitHub release"
-  [ -n "$catalog" ] && echo "  Asterion's $catalog star catalog"
-else
-  [ -z "$astap_found" ] && echo "  ASTAP (plate solving)"
-  [ -n "$database" ] && echo "  ASTAP's $database star database"
-fi
-[ "$phd2" = yes ] && echo "  PHD2 with a virtual screen (Xvfb, IceWM, x11vnc, noVNC)"
-[ "$gsc" = yes ] && echo "  the GSC star catalog"
-[ "$public" = no ] && echo "  the GitHub CLI, to download NOVA from its private repository"
-if [ "$build" = yes ]; then echo "  build tools, then NOVA built from $(dirname "$HERE")"
-elif [ -n "$release_file" ]; then echo "  NOVA from $(basename "$release_file")"
-elif [ "$keep_build" = yes ]; then echo "  NOVA: your own build, left as it is"
-else echo "  the latest NOVA release"; fi
-[ "$family" = arch ] && echo "Arch first updates the whole system (pacman -Syu), as it should before installing anything."
-ask "Go ahead?" y || { echo "Nothing installed."; exit 0; }
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -305,12 +331,19 @@ trap 'rm -rf "$work"' EXIT
 # Downloads a SourceForge file of ASTAP's to $work.
 astap_download() { curl -fL# --retry 3 -o "$work/$2" "https://sourceforge.net/projects/astap-program/files/$1/download"; }
 
+# unzip, for the solvers' downloads: the package steps install it, but nova setup --solver skips those.
+need_unzip() {
+  has unzip && return 0
+  if [ "$family" = arch ]; then sudo pacman -S --needed --noconfirm unzip; else sudo apt-get install -y unzip; fi
+}
+
 # The command-line ASTAP: all NOVA uses, and it needs no desktop libraries.
 install_astap_cli() {
   local zip=amd64
   [ "$rid" = linux-arm64 ] && zip=aarch64
   say "ASTAP"
   astap_download "linux_installer/astap_command-line_version_Linux_$zip.zip" astap_cli.zip
+  need_unzip
   (cd "$work" && unzip -o -q astap_cli.zip astap_cli)
   sudo install -d /opt/astap
   sudo install -m 755 "$work/astap_cli" /opt/astap/astap_cli
@@ -333,6 +366,7 @@ install_asterion() {
     curl -fsSL --retry 3 -o "$work/asterion-sums.txt" "$base/checksums_sha256.txt"
     (cd "$work" && grep " \*\?$zip\$" asterion-sums.txt | sha256sum -c --quiet -) \
       || { echo "Asterion's download doesn't match its checksum: not installing it." >&2; exit 1; }
+    need_unzip
     (cd "$work" && unzip -o -q "$zip")
     sudo install -d "$asterion_dir"
     sudo install -m 755 "$work/asterion-$version-linux-$arch/asterion" "$asterion_dir/asterion"
@@ -349,6 +383,43 @@ install_asterion() {
 install_solver() {
   if [ "$solver" = asterion ]; then install_asterion
   elif [ -z "$astap_found" ]; then install_astap_cli; fi
+}
+
+# ASTAP's star database chosen: a .deb from its SourceForge page, or on Arch the AUR package (setup_arch adds it to
+# its other AUR packages instead).
+install_astap_database() {
+  say "ASTAP's $database star database"
+  if [ "$family" = arch ]; then
+    local aur=""
+    for helper in yay paru; do has "$helper" && { aur=$helper; break; }; done
+    [ -n "$aur" ] || { echo "ASTAP's star databases come from the AUR: install yay, or run nova setup on its own, which does." >&2; exit 1; }
+    "$aur" -S --needed "$database-star-db-astap"
+  else
+    astap_download "star_databases/${database}_star_database.deb" "$database.deb"
+    sudo apt-get install -y "$work/$database.deb"
+  fi
+}
+
+# Points NOVA at the solver chosen. nova.env is NOVA's settings file: install.sh only creates it, so it's changed
+# here, by key, leaving the rest as it is.
+point_nova_at_solver() {
+  [ -f /etc/nova/nova.env ] || return 0
+  set_setting() {
+    if grep -q "^$1=" /etc/nova/nova.env; then sudo sed -i "s|^$1=.*|$1=$2|" /etc/nova/nova.env
+    else echo "$1=$2" | sudo tee -a /etc/nova/nova.env >/dev/null; fi
+  }
+  if [ "$solver" = asterion ]; then
+    if ! grep -qs "^Nova__AstapPath=$asterion_dir/astap\$" /etc/nova/nova.env; then
+      say "Plate solving with Asterion"
+      set_setting Nova__AstapPath "$asterion_dir/astap"
+      set_setting ASTERION_CATALOGS "$asterion_dir/catalogs"
+      sudo systemctl try-restart nova
+    fi
+  elif grep -qs "^Nova__AstapPath=$asterion_dir/" /etc/nova/nova.env; then
+    say "Plate solving with ASTAP"
+    sudo sed -i -e "\|^Nova__AstapPath=$asterion_dir/|d" -e '/^ASTERION_CATALOGS=/d' /etc/nova/nova.env
+    sudo systemctl try-restart nova
+  fi
 }
 
 # --- Arch ---
@@ -461,13 +532,21 @@ setup_apt() {
   install_ttyd
 
   install_solver
-  if [ -n "$database" ]; then
-    say "ASTAP's $database star database"
-    astap_download "star_databases/${database}_star_database.deb" "$database.deb"
-    sudo apt-get install -y "$work/$database.deb"
-  fi
+  [ -n "$database" ] && install_astap_database
   return 0
 }
+
+if [ "$solver_only" = yes ]; then
+  install_solver
+  [ -n "$database" ] && install_astap_database
+  point_nova_at_solver
+  if [ -f "$HERE/doctor.sh" ]; then
+    say "Checking everything"
+    bash "$HERE/doctor.sh" || true
+  fi
+  say "Done: NOVA plate solves with $([ "$solver" = asterion ] && echo Asterion || echo ASTAP)."
+  exit 0
+fi
 
 if [ "$family" = arch ]; then setup_arch; else setup_apt; fi
 
@@ -519,26 +598,7 @@ else
   bash "$updater" ${release_file:+--file "$release_file"}
 fi
 
-# Point NOVA at the solver chosen. nova.env is NOVA's settings file: install.sh only creates it, so it's changed
-# here, by key, leaving the rest as it is.
-if [ -f /etc/nova/nova.env ]; then
-  set_setting() {
-    if grep -q "^$1=" /etc/nova/nova.env; then sudo sed -i "s|^$1=.*|$1=$2|" /etc/nova/nova.env
-    else echo "$1=$2" | sudo tee -a /etc/nova/nova.env >/dev/null; fi
-  }
-  if [ "$solver" = asterion ]; then
-    if ! grep -qs "^Nova__AstapPath=$asterion_dir/astap\$" /etc/nova/nova.env; then
-      say "Plate solving with Asterion"
-      set_setting Nova__AstapPath "$asterion_dir/astap"
-      set_setting ASTERION_CATALOGS "$asterion_dir/catalogs"
-      sudo systemctl try-restart nova
-    fi
-  elif grep -qs "^Nova__AstapPath=$asterion_dir/" /etc/nova/nova.env; then
-    say "Plate solving with ASTAP"
-    sudo sed -i -e "\|^Nova__AstapPath=$asterion_dir/|d" -e '/^ASTERION_CATALOGS=/d' /etc/nova/nova.env
-    sudo systemctl try-restart nova
-  fi
-fi
+point_nova_at_solver
 
 if [ -f "$HERE/doctor.sh" ]; then
   say "Checking everything"

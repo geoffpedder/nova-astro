@@ -162,6 +162,10 @@ doesn't ask again about PHD2 or the GSC catalogue once they're installed. A NOVA
 is left as it is rather than replaced by the latest release (`--build` rebuilds it; `nova update` switches to
 the release). It finishes by running `nova doctor`, which checks everything.
 
+Given only plate solver options (`--solver`, `--catalog`, `--database`) on a computer with NOVA installed, it
+changes only that: it installs the solver or catalogue if needed, points NOVA at it, and leaves the packages,
+drivers, PHD2 and NOVA itself alone.
+
 Ubuntu Server starts on UTC. Set your own time zone so NOVA's times read as local time (find yours with
 `timedatectl list-timezones`): `sudo timedatectl set-timezone Europe/London`, then `sudo systemctl restart nova`.
 

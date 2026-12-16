@@ -241,18 +241,29 @@ phd2=no
 if [ "$indi_built" = yes ]; then
   echo "INDI here was built by hand ($(command -v indiserver)), so setup leaves it as it is, and leaves out PHD2: its"
   echo "packages need INDI's, which would overwrite yours. NOVA's own guider needs nothing more."
+elif has phd2; then
+  echo "PHD2 is already installed."
 elif [ "$phd2_choice" != no ]; then
   ask "Set up PHD2 for guiding? It runs without a screen, and you see it in NOVA's Guiding tab." y && phd2=yes
 fi
 
 gsc=no
-if [ "$family" != arch ]; then
+if [ "$family" != arch ] && ! { has gsc && [ -d /usr/share/GSC ]; }; then
   ask "Install the GSC star catalog? Only INDI's CCD Simulator uses it, to draw stars (a 200 MB download)." n && gsc=yes
 fi
 
 # While the repository is private, releases can only be downloaded by a signed-in GitHub CLI.
 public=yes
 [ "$build" = no ] && [ -z "$release_file" ] && ! curl -fsS -o /dev/null "https://api.github.com/repos/$REPO" 2>/dev/null && public=no
+
+# NOVA built here from its source (install.sh leaves no VERSION file then) is newer than the latest release, or at
+# least different: left as it is unless --build rebuilds it or --release-file replaces it. nova update still
+# switches to the latest release when that's what's wanted.
+keep_build=no
+if [ "$build" = no ] && [ -z "$release_file" ] && [ -x /opt/nova/Nova.Server ] && [ ! -f /opt/nova/VERSION ]; then
+  keep_build=yes
+  public=yes # nothing to download from GitHub, so no GitHub CLI needed either
+fi
 
 if [ "$build" = yes ] && [ ! -f "$HERE/publish.sh" ]; then
   echo "--build needs a copy of NOVA's source: git clone https://github.com/$REPO, then run its deploy/setup.sh." >&2
@@ -283,6 +294,7 @@ fi
 [ "$public" = no ] && echo "  the GitHub CLI, to download NOVA from its private repository"
 if [ "$build" = yes ]; then echo "  build tools, then NOVA built from $(dirname "$HERE")"
 elif [ -n "$release_file" ]; then echo "  NOVA from $(basename "$release_file")"
+elif [ "$keep_build" = yes ]; then echo "  NOVA: your own build, left as it is"
 else echo "  the latest NOVA release"; fi
 [ "$family" = arch ] && echo "Arch first updates the whole system (pacman -Syu), as it should before installing anything."
 ask "Go ahead?" y || { echo "Nothing installed."; exit 0; }
@@ -489,6 +501,10 @@ if [ "$build" = yes ]; then
   say "Building NOVA"
   "$HERE/publish.sh" "$rid"
   sudo "$HERE/install.sh" "$(dirname "$HERE")/out/$rid"
+elif [ "$keep_build" = yes ]; then
+  say "NOVA"
+  echo "NOVA here was built from its source, so setup leaves it as it is. To rebuild it from a copy of the source:"
+  echo "deploy/setup.sh --build (or deploy/publish.sh, then deploy/install.sh). To switch to the latest release: nova update"
 else
   if [ "$public" = no ] && ! gh auth status >/dev/null 2>&1; then
     say "Sign in to GitHub (NOVA's repository is private for now)"

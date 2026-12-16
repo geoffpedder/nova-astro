@@ -23,6 +23,9 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Fixed
 
+- **Running setup again:** `nova setup` no longer asks about PHD2 or the GSC catalogue when they're already
+  installed, and leaves a NOVA built from its source as it is, instead of replacing it with the latest release
+  (which could be older).
 - **Arch without `hostname`:** the setup, install and doctor scripts, `nova` and the `.local` check used the
   `hostname` command, which Arch doesn't install by default. They use `uname -n` now.
 - **StellarMate OS:** `setup.sh` stops with an explanation on systems built on Arch that don't use Arch's own

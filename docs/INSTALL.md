@@ -157,8 +157,10 @@ deploy/setup.sh                  # as yourself, not with sudo
 | `--release-file nova-….tar.gz` | install that downloaded release instead of fetching the latest |
 | `--build` | build NOVA from the source instead of downloading a release (needs the .NET 10 SDK and Node) |
 
-It's safe to run again: it only adds what's missing (for example PHD2, or another maker's drivers). It
-finishes by running `nova doctor`, which checks everything.
+It's safe to run again: it only adds what's missing (for example PHD2, or another maker's drivers), and
+doesn't ask again about PHD2 or the GSC catalogue once they're installed. A NOVA built here from its source
+is left as it is rather than replaced by the latest release (`--build` rebuilds it; `nova update` switches to
+the release). It finishes by running `nova doctor`, which checks everything.
 
 Ubuntu Server starts on UTC. Set your own time zone so NOVA's times read as local time (find yours with
 `timedatectl list-timezones`): `sudo timedatectl set-timezone Europe/London`, then `sudo systemctl restart nova`.

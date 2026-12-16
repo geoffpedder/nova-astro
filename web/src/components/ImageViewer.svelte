@@ -431,7 +431,7 @@
     <button
       class="secondary small"
       disabled={!image || showingStack || !solver?.available || solver?.solving}
-      title={solver?.available ? `Plate solve this image with ${solver.name}` : (solver?.problem ?? 'No plate solver')}
+      title={solver?.available ? 'Plate solve this image' : (solver?.problem ?? 'No plate solver')}
       onclick={() => act(() => api.solve(image?.id))}
     >
       {solver?.solving ? 'Solving…' : 'Solve'}

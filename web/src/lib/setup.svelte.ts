@@ -105,7 +105,7 @@ export function setupSteps(): SetupStep[] {
           ? 'Solving…'
           : solve.last && !solve.last.solved
             ? `The last solve failed: ${solve.last.error ?? 'no match'}. It needs stars, so try at night with the scope pointed at the sky.`
-            : "A short frame of the night sky, solved: proves the camera, optics and ASTAP work together.",
+            : "A short frame of the night sky, solved: proves the camera, optics and plate solver work together.",
     },
     guider.backend === 'nova'
       ? {

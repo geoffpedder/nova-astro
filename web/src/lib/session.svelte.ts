@@ -183,7 +183,7 @@ export function startSession(): () => void {
     })
   })
 
-  // The setup guide's check of the mini PC (drivers, ASTAP, PHD2): often while it's showing, now and then otherwise.
+  // The setup guide's check of the mini PC (drivers, plate solver, PHD2): often while it's showing, now and then otherwise.
   let ticks = 0
   const timer = setInterval(() => {
     if (auth.signedIn && (session.showGuide || ++ticks % 6 === 0)) refreshSetup()

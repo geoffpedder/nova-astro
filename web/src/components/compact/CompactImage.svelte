@@ -82,19 +82,22 @@
   <div class="hud tools">
     <button class:on={zoomed} disabled={!src} onclick={() => (zoomed = !zoomed)} title={zoomed ? 'Fit the whole image' : 'One image pixel per screen pixel'} aria-label="Zoom">
       <Icon name={zoomed ? 'shrink' : 'expand'} size={20} />
+      <span class="label">{zoomed ? 'Fit' : 'Zoom'}</span>
     </button>
     {#if stack && stack.frames > 0}
       <button class:on={showingStack} onclick={() => setStackView(!showingStack)} title={showingStack ? 'Show the latest frame' : `Show the live stack: ${stack.label}`} aria-label="Frame or stack">
         <Icon name="stack" size={20} />
+        <span class="label">{showingStack ? 'Frame' : 'Stack'}</span>
       </button>
     {/if}
     <button
       disabled={!image || showingStack || !solver?.available || solver?.solving}
       onclick={() => act(() => api.solve(image?.id))}
-      title={solver?.available ? `Plate solve this frame with ${solver.name}` : (solver?.problem ?? 'No plate solver')}
+      title={solver?.available ? 'Plate solve this frame' : (solver?.problem ?? 'No plate solver')}
       aria-label="Plate solve"
     >
       {#if solver?.solving}<span class="spin"></span>{:else}<Icon name="solve" size={20} />{/if}
+      <span class="label">{solver?.solving ? 'Solving' : 'Solve'}</span>
     </button>
   </div>
 
@@ -213,13 +216,19 @@
   }
   .tools button {
     all: unset;
-    width: 40px;
-    height: 40px;
-    display: grid;
-    place-items: center;
+    width: 48px;
+    padding: 6px 0 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
     border-radius: 6px;
     color: var(--muted);
+    font-size: 10px;
     cursor: pointer;
+  }
+  .tools .label {
+    line-height: 1;
   }
   .tools button.on {
     color: var(--text);
@@ -232,6 +241,7 @@
   .spin {
     width: 16px;
     height: 16px;
+    margin: 2px;
     border-radius: 50%;
     border: 2px solid var(--muted);
     border-top-color: var(--accent);

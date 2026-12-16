@@ -1,4 +1,4 @@
-import type { ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings, HorizonPoint } from './types'
+import type { ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings, HorizonPoint, HorizonLabel } from './types'
 
 import { signedOut } from './auth.svelte'
 
@@ -121,7 +121,8 @@ export const api = {
     post('/api/site', { name, latitude, longitude, elevation, originalName }),
   selectSite: (name: string) => post('/api/site/select', { name }),
   /** A site's own horizon (no points for a level one) and the degrees kept clear above it. */
-  setHorizon: (name: string, points: HorizonPoint[], margin: number) => post('/api/site/horizon', { name, points, margin }),
+  setHorizon: (name: string, points: HorizonPoint[], margin: number, labels: HorizonLabel[] = []) =>
+    post('/api/site/horizon', { name, points, margin, labels }),
   /** Where the telescope points now, as a horizon point. */
   horizonFromScope: () => get<HorizonPoint>('/api/site/horizon/scope'),
   /** A horizon file (azimuth and altitude on each line) read into points, not saved. */

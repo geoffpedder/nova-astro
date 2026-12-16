@@ -6,6 +6,11 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Added
 
+- **Curved horizons:** in a site's Horizon editor, a point's handles can be dragged out to bend the skyline smoothly
+  through it (Bézier curves; straight by default), and clicking the chart adds a point there. Tonight's list, the sky
+  chart and sequences follow the curve.
+- **Horizon labels:** names such as "House" or "Big oak" placed anywhere round a site's sky, in the Horizon editor,
+  and shown on the Targets sky chart to help find your way.
 - **Phases on the sky chart:** the Moon is drawn as it looks (a crescent, half or gibbous, lit on the Sun's side), and
   Venus and Mercury show their phases once zoomed in far enough to see their discs.
 - **Webcam Night boost:** the Webcam tab can average the last 2, 5 or 10 seconds of frames and brighten them, to see

@@ -5,7 +5,7 @@
   import figures from '../lib/constellations.json'
   import { formatDec, formatRa, frameCorners, type Sky } from '../lib/sky'
   import { Projection, type ChartView, altAzVec, eqToHor, eqVec, horToEq, lstDegrees, norm, vecToAltAz, vecToEq, type Mode, type Vec } from '../lib/skyview'
-  import type { HorizonPoint, TargetInfo } from '../lib/types'
+  import type { HorizonLabel, HorizonPoint, TargetInfo } from '../lib/types'
   import { horizonAltitude } from '../lib/horizon'
 
   // A Stellarium-like sky chart: the whole sky, dragged and zoomed freely. Stars, deep-sky objects, the Sun and
@@ -16,6 +16,7 @@
     view = $bindable(),
     site,
     horizon = null,
+    horizonLabels = null,
     survey,
     frames,
     frameCentre,
@@ -41,6 +42,8 @@
     site: { latitude: number; longitude: number } | null
     /** The site's own horizon (trees, houses): the ground comes up to it. */
     horizon?: HorizonPoint[] | null
+    /** Names round the site's sky ("House", "Big oak"), drawn where they're placed. */
+    horizonLabels?: HorizonLabel[] | null
     /** 'tiles' (the stored survey, fast), a hips2fits survey id (rendered to order: slow, sharpest), or 'none'. */
     survey: string
     frames: { centre: Sky; corners: Sky[]; label: string }[]
@@ -337,7 +340,7 @@
   let frameRequest = 0
   $effect(() => {
     // Everything drawn is read here, so any change redraws (once per animation frame).
-    void [projection, bright, famous, deepStars, deepObjects, bodies, frames, solved, mount, mountFrame, selected, surveyShown, at, tilesLoaded, useTiles, constellations, sunZone, themeTick, atmosphere, ground, skylinePoints, width, height]
+    void [projection, bright, famous, deepStars, deepObjects, bodies, frames, solved, mount, mountFrame, selected, surveyShown, at, tilesLoaded, useTiles, constellations, sunZone, themeTick, atmosphere, ground, skylinePoints, horizonLabels, width, height]
     cancelAnimationFrame(frameRequest)
     // A new size (the window resized, or the tab shown again after one) is drawn straight away, before the browser
     // paints: waiting a frame would show the old picture stretched to the new shape.
@@ -890,6 +893,25 @@
       ] as [number, string][]) {
         const pt = p.frame(p.toFrame(horToEq(altAzVec(0, az), lst, latitude)))
         if (visible(pt)) g.fillText(name, pt.x, pt.y + 18)
+      }
+      // The site's own labels ("House", "Big oak"): a small mark where each is placed, the name just above it.
+      if (horizonLabels?.length) {
+        g.font = '600 13px system-ui, sans-serif'
+        g.textAlign = 'center'
+        for (const l of horizonLabels) {
+          const pt = p.frame(p.toFrame(horToEq(altAzVec(l.altitude, l.azimuth), lst, latitude)))
+          if (!visible(pt, 60)) continue
+          g.fillStyle = c.horizon
+          g.beginPath()
+          g.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2)
+          g.fill()
+          // A dark edge so the name reads over the sky survey and the ground alike.
+          g.lineWidth = 3
+          g.strokeStyle = c.bg
+          g.strokeText(l.text, pt.x, pt.y - 7)
+          g.fillStyle = night ? c.text : '#d9e4c4'
+          g.fillText(l.text, pt.x, pt.y - 7)
+        }
       }
     }
 

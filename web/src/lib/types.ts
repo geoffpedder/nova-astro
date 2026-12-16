@@ -1127,6 +1127,16 @@ export interface SetupCheck {
 export interface HorizonPoint {
   azimuth: number
   altitude: number
+  /** Its curve handle towards the next point (azimuth ≥ 0, and the rise); mirrored towards the point before. 0, 0: straight. */
+  handleAz?: number
+  handleAlt?: number
+}
+
+/** A name put on the sky round a site ("House", "Big oak"), to help find your way; anywhere, not tied to a point. */
+export interface HorizonLabel {
+  text: string
+  azimuth: number
+  altitude: number
 }
 
 export interface Site {
@@ -1138,6 +1148,8 @@ export interface Site {
   horizon?: HorizonPoint[] | null
   /** Degrees kept clear above the horizon. */
   horizonMargin?: number
+  /** Names round the site's sky, by azimuth; null for none. */
+  horizonLabels?: HorizonLabel[] | null
 }
 
 export interface SiteStatus {

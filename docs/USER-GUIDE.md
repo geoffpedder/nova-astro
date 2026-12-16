@@ -233,13 +233,23 @@ count as up. The Tonight list rates targets by the time they're clear of it, the
 horizon"), the sky chart's ground comes up to it, and a sequence waits for a target to come out from behind it: at
 the start, and when one goes behind a tree for a while during the night (guiding stops meanwhile; a target that
 won't come out again before its stop time ends there). Slews and moving by hand aren't limited by it. Make it from
-points all the way round, joined by straight lines:
+points all the way round, joined by straight lines (or curves, below):
 
 - **Add where the scope points:** move the telescope to the top of a tree or roof (the red mark on the chart shows
   where it points) and add the point. It needs the mount connected and aligned (plate solved), so the direction is
   right. This is the most accurate way, because it's measured from where the telescope stands.
 - **Import…** a horizon file from N.I.N.A. or Stellarium: an azimuth and an altitude (degrees) on each line.
-- **Type points** in the list, or **drag** them on the chart.
+- **Click the chart** to add a point there, or **type points** in the list; **drag** them on the chart to move
+  them, and press Delete to remove the chosen one.
+- **Curves:** a treeline is rarely a row of straight lines. Choose a point and two handles appear either side of it;
+  drag one out and the line bends smoothly through the point (the other handle mirrors it, so there's no kink). Longer
+  handles round it off more; tilt them to bend it up or down. Points start straight, a curved point shows
+  **Straighten** in the list, and double-clicking it does the same. Tonight's list and sequences follow the curve
+  too, exactly as drawn.
+- **Labels:** names on the sky to find your way, such as *House*, *Big oak* or *Street light*. Press **Add label**,
+  click the chart where it goes (anywhere: on the skyline, above it, or a landmark further off) and type the name;
+  drag it to move it, and edit or delete it in the list. They show on the Targets sky chart where they're placed, and
+  don't change the horizon.
 
 **Keep … ° clear** adds a margin above it all round, for setting up a few feet from last time: a tree 20 m away
 moves a degree or two when the tripod moves a metre, a fence 5 m away much more. Save keeps the horizon with the

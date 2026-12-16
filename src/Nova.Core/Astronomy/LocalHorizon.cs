@@ -4,16 +4,49 @@ using Nova.Core.Equipment;
 namespace Nova.Core.Astronomy;
 
 /// <summary>A point on the skyline round a site: the top of a tree or roof, in degrees (azimuth from north through east).</summary>
-public sealed record HorizonPoint(double Azimuth, double Altitude);
+/// <param name="HandleAz">
+/// The point's curve handle, towards the next point (degrees of azimuth, 0 or more); the handle towards the point before
+/// is the same turned round. Both 0 (the usual): straight lines either side.
+/// </param>
+/// <param name="HandleAlt">The handle's rise in altitude (degrees) towards the next point.</param>
+public sealed record HorizonPoint(double Azimuth, double Altitude, double HandleAz = 0, double HandleAlt = 0)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Curved => HandleAz != 0 || HandleAlt != 0;
+}
 
 /// <summary>
-/// A site's own horizon (trees, houses): points all the way round, joined by straight lines in azimuth and altitude,
-/// so between two points the skyline runs evenly from one to the other (and from the last back round to the first).
+/// A name put on the sky round a site ("House", "Big oak", "Street light") to help find your way: shown on the charts
+/// where it's placed, wherever that is. It doesn't change the horizon.
+/// </summary>
+public sealed record HorizonLabel(string Text, double Azimuth, double Altitude);
+
+/// <summary>
+/// A site's own horizon (trees, houses): points all the way round, joined in azimuth and altitude (from the last back
+/// round to the first). Between two points the skyline runs straight, or as a cubic Bézier curve where a point has a
+/// handle; the handles are shortened where they'd overlap, so the curve never doubles back in azimuth and there's
+/// always one altitude for each direction. The web page's horizonAltitude does the same.
 /// </summary>
 public static class LocalHorizon
 {
     public const int MaxPoints = 720;
     public const double MaxMargin = 20;
+    public const int MaxLabels = 100;
+    public const int MaxLabelLength = 40;
+
+    /// <summary>Labels made tidy for keeping: text trimmed (empty ones dropped), azimuths 0–360, altitudes −5° to 90°, by azimuth.</summary>
+    public static List<HorizonLabel> NormalizeLabels(IEnumerable<HorizonLabel>? labels)
+    {
+        var tidy = (labels ?? [])
+            .Where(l => !string.IsNullOrWhiteSpace(l.Text) && double.IsFinite(l.Azimuth) && double.IsFinite(l.Altitude))
+            .Select(l => new HorizonLabel(l.Text.Trim(), Math.Round(Wrap(l.Azimuth), 1) % 360, Math.Round(Math.Clamp(l.Altitude, -5, 90), 1)))
+            .OrderBy(l => l.Azimuth)
+            .ToList();
+        if (tidy.Count > MaxLabels) throw new ArgumentException($"A horizon can have up to {MaxLabels} labels");
+        if (tidy.FirstOrDefault(l => l.Text.Length > MaxLabelLength) is { } longOne)
+            throw new ArgumentException($"Labels can be up to {MaxLabelLength} characters (\"{longOne.Text[..20]}…\" is longer)");
+        return tidy;
+    }
 
     /// <summary>The skyline's altitude in a direction; 0 with no points.</summary>
     public static double AltitudeAt(IReadOnlyList<HorizonPoint> points, double azimuth)
@@ -29,8 +62,35 @@ public static class LocalHorizon
             : (points[after - 1], points[after]);
         var span = Wrap(b.Azimuth - a.Azimuth);
         if (span < 1e-9) return Math.Max(a.Altitude, b.Altitude);
-        var t = Wrap(azimuth - a.Azimuth) / span;
-        return a.Altitude + (b.Altitude - a.Altitude) * t;
+        var along = Wrap(azimuth - a.Azimuth);
+        if (!a.Curved && !b.Curved) return a.Altitude + (b.Altitude - a.Altitude) * along / span;
+        return Curve(a, b, span, along);
+    }
+
+    /// <summary>
+    /// The altitude <paramref name="along"/> degrees past <paramref name="a"/> on the Bézier from a to b: control points
+    /// a, a + a's handle, b − b's handle, b, the handles scaled down together if their azimuths add up to more than the
+    /// span. Azimuth then only ever increases along the curve, so it's found by halving.
+    /// </summary>
+    private static double Curve(HorizonPoint a, HorizonPoint b, double span, double along)
+    {
+        var (outAz, outAlt, inAz, inAlt) = (Math.Max(0, a.HandleAz), a.HandleAlt, Math.Max(0, b.HandleAz), b.HandleAlt);
+        var scale = outAz + inAz > span ? span / (outAz + inAz) : 1;
+        double x1 = outAz * scale, x2 = span - inAz * scale;
+        double y0 = a.Altitude, y1 = a.Altitude + outAlt * scale, y2 = b.Altitude - inAlt * scale, y3 = b.Altitude;
+        static double Bezier(double p0, double p1, double p2, double p3, double t)
+        {
+            var u = 1 - t;
+            return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+        }
+        double lo = 0, hi = 1;
+        for (var i = 0; i < 40; i++)
+        {
+            var mid = (lo + hi) / 2;
+            if (Bezier(0, x1, x2, span, mid) < along) lo = mid;
+            else hi = mid;
+        }
+        return Bezier(y0, y1, y2, y3, (lo + hi) / 2);
     }
 
     /// <summary>
@@ -41,16 +101,20 @@ public static class LocalHorizon
     {
         var tidy = new List<HorizonPoint>();
         foreach (var p in points.Where(p => double.IsFinite(p.Azimuth) && double.IsFinite(p.Altitude))
-                     .Select(p => new HorizonPoint(Math.Round(Wrap(p.Azimuth), 2) % 360, Math.Round(Math.Clamp(p.Altitude, -5, 90), 2)))
+                     .Select(p => new HorizonPoint(Math.Round(Wrap(p.Azimuth), 2) % 360, Math.Round(Math.Clamp(p.Altitude, -5, 90), 2),
+                         double.IsFinite(p.HandleAz) ? Math.Round(Math.Clamp(p.HandleAz, 0, 180), 2) : 0,
+                         double.IsFinite(p.HandleAlt) ? Math.Round(Math.Clamp(p.HandleAlt, -90, 90), 2) : 0))
                      .OrderBy(p => p.Azimuth))
         {
             if (tidy.Count > 0 && Math.Abs(tidy[^1].Azimuth - p.Azimuth) < 0.05)
-                tidy[^1] = tidy[^1] with { Altitude = Math.Max(tidy[^1].Altitude, p.Altitude) };
+            {
+                if (p.Altitude > tidy[^1].Altitude) tidy[^1] = p with { Azimuth = tidy[^1].Azimuth };
+            }
             else tidy.Add(p);
         }
         if (tidy.Count > 1 && 360 - tidy[^1].Azimuth + tidy[0].Azimuth < 0.05)
         {
-            tidy[0] = tidy[0] with { Altitude = Math.Max(tidy[0].Altitude, tidy[^1].Altitude) };
+            if (tidy[^1].Altitude > tidy[0].Altitude) tidy[0] = tidy[^1] with { Azimuth = tidy[0].Azimuth };
             tidy.RemoveAt(tidy.Count - 1);
         }
         if (tidy.Count > MaxPoints) throw new ArgumentException($"A horizon can have up to {MaxPoints} points");

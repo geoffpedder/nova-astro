@@ -229,6 +229,10 @@
     const st = nova.status?.site
     return st?.sites.find((x) => x.name === st.active)?.horizon ?? null
   })
+  const horizonLabels = $derived.by(() => {
+    const st = nova.status?.site
+    return st?.sites.find((x) => x.name === st.active)?.horizonLabels ?? null
+  })
   const horizonKey = $derived(JSON.stringify([horizon, nova.status?.site?.sites.find((x) => x.name === nova.status?.site?.active)?.horizonMargin ?? 0]))
   const mountInfo = $derived.by(() => {
     const m = nova.status?.mount
@@ -613,6 +617,7 @@
         : null}
       {site}
       {horizon}
+      {horizonLabels}
       survey={s.survey}
       frames={s.layers.target ? frames : []}
       frameCentre={centre}

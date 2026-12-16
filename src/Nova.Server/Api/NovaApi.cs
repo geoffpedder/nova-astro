@@ -60,7 +60,7 @@ public sealed record MountBluetoothRequest(bool Enabled, string? Mount = null, s
 public sealed record SiteRequest(string Name, double Latitude, double Longitude, double Elevation, string? OriginalName = null);
 
 public sealed record SiteNameRequest(string Name);
-public sealed record HorizonRequest(string Name, List<HorizonPoint> Points, double Margin);
+public sealed record HorizonRequest(string Name, List<HorizonPoint> Points, double Margin, List<HorizonLabel>? Labels = null);
 public sealed record HorizonFileRequest(string Text);
 
 public sealed record FocuserMoveRequest(int Position);
@@ -287,7 +287,7 @@ public static class NovaApi
             BadRequestOnArgument(() => sites.SetSettleSecondsAsync(request.Seconds, ct)));
         // A site's own horizon: its points (none for a level one) and the margin kept clear above it.
         api.MapPost("/site/horizon", (HorizonRequest r, SiteService sites, CancellationToken ct) =>
-            BadRequestOnArgument(() => sites.SetHorizonAsync(r.Name, r.Points ?? [], r.Margin, ct)));
+            BadRequestOnArgument(() => sites.SetHorizonAsync(r.Name, r.Points ?? [], r.Margin, ct, r.Labels)));
         // Where the telescope points now (azimuth, altitude), for adding a horizon point at the top of a tree.
         api.MapGet("/site/horizon/scope", (SiteService sites) =>
             sites.ScopeDirection() is { Point: { } point } ? Results.Ok(point)

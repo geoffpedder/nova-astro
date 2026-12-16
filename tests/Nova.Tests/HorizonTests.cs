@@ -28,6 +28,62 @@ public class LocalHorizonTests
     }
 
     [Fact]
+    public void CurvesThroughItsPointsWhereTheyHaveHandles()
+    {
+        // A tree from 100° to 140°, rounded at its top (120°, 30°) by a level handle 8° long each way.
+        List<HorizonPoint> tree = [new(100, 10), new(120, 30, 8, 0), new(140, 10)];
+        Assert.Equal(30, LocalHorizon.AltitudeAt(tree, 120), 6); // still through the point
+        Assert.Equal(10, LocalHorizon.AltitudeAt(tree, 140), 6);
+        // Fuller than the straight line on both sides, and level across the top.
+        Assert.True(LocalHorizon.AltitudeAt(tree, 110) > 20.5, $"{LocalHorizon.AltitudeAt(tree, 110)}");
+        Assert.True(LocalHorizon.AltitudeAt(tree, 130) > 20.5);
+        Assert.Equal(LocalHorizon.AltitudeAt(tree, 119), LocalHorizon.AltitudeAt(tree, 121), 6);
+        Assert.True(LocalHorizon.AltitudeAt(tree, 119.5) < 30);
+        // The other sides, without handles, stay straight.
+        Assert.Equal(10, LocalHorizon.AltitudeAt(tree, 300), 6);
+    }
+
+    [Theory]
+    // The web page's horizonAltitude for the same horizon gives these: the two must draw and judge the same skyline.
+    [InlineData(100, 15.340889)]
+    [InlineData(112, 19.226392)]
+    [InlineData(120, 20.792196)]
+    [InlineData(135.1, 21.9)]
+    [InlineData(150, 20.627022)]
+    [InlineData(165, 16.432139)]
+    [InlineData(175, 11.514891)]
+    [InlineData(200, 7.204677)]
+    [InlineData(300, 5.123989)]
+    public void CurvesTheSameAsTheWebPage(double azimuth, double expected)
+    {
+        List<HorizonPoint> points = [new(90.2, 10.2), new(135.1, 21.9, 29, 0), new(179.9, 8.1), new(269.7, 4.1)];
+        Assert.Equal(expected, LocalHorizon.AltitudeAt(points, azimuth), 5);
+    }
+
+    [Fact]
+    public void HandlesTooLongForTheGapAreShortenedNotFolded()
+    {
+        // Handles reaching past each other: the curve still has one altitude for each direction, rising throughout.
+        List<HorizonPoint> points = [new(0, 0, 40, 30), new(20, 20, 40, 30), new(180, 0)];
+        var last = double.MinValue;
+        for (var az = 0.0; az <= 20; az += 0.25)
+        {
+            var alt = LocalHorizon.AltitudeAt(points, az);
+            Assert.True(double.IsFinite(alt));
+            Assert.True(alt >= last - 1e-9, $"{az}°: {alt} after {last}");
+            last = alt;
+        }
+        Assert.Equal(20, LocalHorizon.AltitudeAt(points, 20), 6);
+    }
+
+    [Fact]
+    public void KeepsHandlesWhenTidying()
+    {
+        var tidy = LocalHorizon.Normalize([new(90, 10, 5.123, -2), new(90.01, 20, 3, 1), new(200, 5, -4, 200)]);
+        Assert.Equal([new(90, 20, 3, 1), new(200, 5, 0, 90)], tidy);
+    }
+
+    [Fact]
     public void TidiesPointsUp()
     {
         var tidy = LocalHorizon.Normalize([new(360, 5), new(0, 8), new(-90, 10), new(45, 120), new(45.01, 30)]);
@@ -163,6 +219,27 @@ public class HorizonSequenceTests : IDisposable
         Assert.Null(sites.ActiveSite!.Horizon);
         Assert.Null(sites.ActiveSite.HorizonLimit());
         await Assert.ThrowsAsync<ArgumentException>(() => sites.SetHorizonAsync("Back garden", [], 25, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task KeepsLabelsWithTheSiteWhereverTheyArePlaced()
+    {
+        var (_, sites) = await SetUpAsync(connect: false);
+        // Labels anywhere: not on a point, above the skyline, past 360°; blank ones dropped, text trimmed.
+        await sites.SetHorizonAsync("Garden", [new(90, 20)], 0, CancellationToken.None,
+            [new("  Big oak ", 200.04, 35), new("House", 370, 8), new(" ", 10, 10)]);
+        Assert.Equal([new("House", 10, 8), new("Big oak", 200, 35)], sites.ActiveSite!.HorizonLabels);
+
+        // Kept when the site's details are edited, and when the points are saved without saying anything about labels.
+        await sites.SaveAsync(new Site("Back garden", Latitude, Longitude, 12), "Garden", CancellationToken.None);
+        await sites.SetHorizonAsync("Back garden", [new(90, 25)], 0, CancellationToken.None);
+        Assert.Equal(2, sites.ActiveSite!.HorizonLabels!.Count);
+
+        // Saved empty: gone.
+        await sites.SetHorizonAsync("Back garden", [], 0, CancellationToken.None, []);
+        Assert.Null(sites.ActiveSite!.HorizonLabels);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            sites.SetHorizonAsync("Back garden", [], 0, CancellationToken.None, [new(new string('x', 41), 0, 0)]));
     }
 
     [Fact]

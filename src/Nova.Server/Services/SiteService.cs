@@ -8,8 +8,9 @@ namespace Nova.Server.Services;
 /// <summary>A named observing location, e.g. "Home" or "Dark site". Longitude is +E, -180..180.</summary>
 /// <param name="Horizon">The site's own horizon (trees, houses), or null for a level one.</param>
 /// <param name="HorizonMargin">Degrees kept clear above <paramref name="Horizon"/>, for setting up a little differently.</param>
+/// <param name="HorizonLabels">Names put round the sky ("House", "Big oak"), to help find your way; null for none.</param>
 public sealed record Site(string Name, double Latitude, double Longitude, double Elevation,
-    IReadOnlyList<HorizonPoint>? Horizon = null, double HorizonMargin = 0)
+    IReadOnlyList<HorizonPoint>? Horizon = null, double HorizonMargin = 0, IReadOnlyList<HorizonLabel>? HorizonLabels = null)
 {
     public GeoLocation Location => new(Latitude, Longitude, Elevation);
 
@@ -439,8 +440,13 @@ public sealed class SiteService
                             && !s.Name.Equals(replacing, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException($"There's already a site called '{name}'");
             var index = sites.FindIndex(s => s.Name.Equals(replacing, StringComparison.OrdinalIgnoreCase));
-            // Editing the name or coordinates keeps the site's horizon (set on its own, in Horizon…).
-            if (index >= 0) sites[index] = site with { Horizon = site.Horizon ?? sites[index].Horizon, HorizonMargin = site.Horizon is null ? sites[index].HorizonMargin : site.HorizonMargin };
+            // Editing the name or coordinates keeps the site's horizon and labels (set on their own, in Horizon…).
+            if (index >= 0) sites[index] = site with
+            {
+                Horizon = site.Horizon ?? sites[index].Horizon,
+                HorizonMargin = site.Horizon is null ? sites[index].HorizonMargin : site.HorizonMargin,
+                HorizonLabels = site.HorizonLabels ?? sites[index].HorizonLabels,
+            };
             else sites.Add(site);
             _settings = _settings with { Active = name, Sites = sites };
         }
@@ -449,24 +455,36 @@ public sealed class SiteService
         await ApplyNowAsync(ct);
     }
 
-    /// <summary>Sets a site's own horizon (no points for a level one) and the margin kept clear above it.</summary>
-    public Task SetHorizonAsync(string name, IEnumerable<HorizonPoint> points, double margin, CancellationToken ct)
+    /// <summary>
+    /// Sets a site's own horizon (no points for a level one), the margin kept clear above it, and the labels round its
+    /// sky (null leaves them as they are).
+    /// </summary>
+    public Task SetHorizonAsync(string name, IEnumerable<HorizonPoint> points, double margin, CancellationToken ct,
+        IEnumerable<HorizonLabel>? labels = null)
     {
         if (margin is < 0 or > LocalHorizon.MaxMargin || double.IsNaN(margin))
             throw new ArgumentException($"The margin must be between 0 and {LocalHorizon.MaxMargin:0} degrees");
         var tidy = LocalHorizon.Normalize(points);
+        var tidyLabels = labels is null ? null : LocalHorizon.NormalizeLabels(labels);
         lock (_sync)
         {
             var sites = _settings.Sites?.ToList() ?? [];
             var index = sites.FindIndex(s => s.Name == name);
             if (index < 0) throw new ArgumentException($"No site called '{name}'");
-            sites[index] = sites[index] with { Horizon = tidy.Count > 0 ? tidy : null, HorizonMargin = Math.Round(margin, 1) };
+            sites[index] = sites[index] with
+            {
+                Horizon = tidy.Count > 0 ? tidy : null,
+                HorizonMargin = Math.Round(margin, 1),
+                HorizonLabels = tidyLabels is null ? sites[index].HorizonLabels : tidyLabels.Count > 0 ? tidyLabels : null,
+            };
             _settings = _settings with { Sites = sites };
         }
         Save();
         _log.Info(tidy.Count > 0
             ? $"Site '{name}' has its own horizon: {tidy.Count} point{(tidy.Count == 1 ? "" : "s")}{(margin > 0 ? $", kept {margin:0.#}° clear" : "")}"
             : $"Site '{name}' has a level horizon");
+        if (tidyLabels is { Count: > 0 })
+            _log.Info($"Site '{name}' has {tidyLabels.Count} horizon label{(tidyLabels.Count == 1 ? "" : "s")}: {string.Join(", ", tidyLabels.Select(l => l.Text))}");
         return Task.CompletedTask;
     }
 

@@ -9,6 +9,9 @@ namespace Nova.Core.PlateSolving;
 /// star database such as <c>d20-star-db-astap</c>; both install to /opt/astap. Option and result formats are
 /// from ASTAP's source (astap_main.pas): -ra hours, -spd = dec + 90, -fov = image height in degrees,
 /// -r = search radius; the answer is written to an .ini next to the image.
+/// Asterion (https://github.com/asterion-solver/asterion) answers the same command line when it's started under
+/// the name astap: nova setup --solver asterion links /opt/asterion/astap to it. Its catalogs are in
+/// $ASTERION_CATALOGS (setup: /opt/asterion/catalogs) or ~/.asterion/catalogs, not next to the program.
 /// </summary>
 public sealed class AstapSolver : IPlateSolver
 {
@@ -23,6 +26,8 @@ public sealed class AstapSolver : IPlateSolver
     private readonly string? _executable;
     private readonly string? _databaseFolder;
     private readonly string? _database;
+    private readonly bool _asterion;
+    private readonly string? _catalogs;
 
     /// <param name="executable">ASTAP to run; null or empty to look in the usual places.</param>
     /// <param name="databaseFolder">Where the star databases are; null for ASTAP's own folder (e.g. /opt/astap).</param>
@@ -30,6 +35,15 @@ public sealed class AstapSolver : IPlateSolver
     public AstapSolver(string? executable = null, string? databaseFolder = null, string? database = null)
     {
         _executable = string.IsNullOrWhiteSpace(executable) ? Candidates.FirstOrDefault(File.Exists) : executable;
+        _asterion = _executable is not null && IsAsterion(_executable);
+        if (_asterion)
+        {
+            // Asterion ignores ASTAP's database options and uses its own catalogs.
+            var catalogs = Environment.GetEnvironmentVariable("ASTERION_CATALOGS");
+            _catalogs = !string.IsNullOrWhiteSpace(catalogs) ? catalogs
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".asterion", "catalogs");
+            return;
+        }
         _database = string.IsNullOrWhiteSpace(database) ? null : database;
         _databaseFolder = !string.IsNullOrWhiteSpace(databaseFolder)
             ? databaseFolder
@@ -37,12 +51,23 @@ public sealed class AstapSolver : IPlateSolver
             : _executable is null ? null : Path.GetDirectoryName(ResolveLink(_executable));
     }
 
-    public string Name => "ASTAP";
+    public string Name => _asterion ? "Asterion" : "ASTAP";
+
+    /// <summary>The program is Asterion (by its own name, or the one an astap link points to).</summary>
+    public static bool IsAsterion(string executable) =>
+        Path.GetFileName(ResolveLink(executable)).StartsWith("asterion", StringComparison.OrdinalIgnoreCase);
 
     public string? Problem
     {
         get
         {
+            if (_asterion)
+            {
+                if (!File.Exists(_executable)) return $"Asterion isn't at {_executable}. Running nova setup --solver asterion installs it";
+                if (_catalogs is null || !Directory.Exists(_catalogs) || !Directory.EnumerateFiles(_catalogs, "*.astx").Any())
+                    return $"No Asterion catalog in {_catalogs}. Running nova setup --solver asterion installs one";
+                return null;
+            }
             if (_executable is null || !File.Exists(_executable))
                 return "ASTAP isn't installed. Running nova setup installs it (on Arch: yay -S astap d20-star-db-astap)";
             if (_databaseFolder is null || !Directory.Exists(_databaseFolder) || !HasDatabase(_databaseFolder))
@@ -67,7 +92,7 @@ public sealed class AstapSolver : IPlateSolver
             if (retry.Solved || retryStars > stars) (result, stars) = (retry, retryStars);
         }
         if (!result.Solved && stars is { } found && IsNotEnoughStars(result.Error))
-            result = result with { Error = $"Not enough stars: ASTAP found {found} it could use (it needs about 10)." };
+            result = result with { Error = $"Not enough stars: {Name} found {found} it could use (it needs about 10)." };
         return result with { Duration = clock.Elapsed };
     }
 
@@ -92,7 +117,7 @@ public sealed class AstapSolver : IPlateSolver
         // Qt builds of ASTAP want a display even on the command line; run them without one.
         start.Environment["QT_QPA_PLATFORM"] = "offscreen";
 
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Couldn't start ASTAP");
+        using var process = Process.Start(start) ?? throw new InvalidOperationException($"Couldn't start {Name}");
         _ = process.StandardOutput.ReadToEndAsync(ct);
         _ = process.StandardError.ReadToEndAsync(ct);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -105,19 +130,20 @@ public sealed class AstapSolver : IPlateSolver
         {
             try { process.Kill(entireProcessTree: true); } catch { /* already gone */ }
             if (ct.IsCancellationRequested) throw;
-            return (new PlateSolveResult(false, null, $"ASTAP took longer than {Timeout.TotalMinutes:0} minutes", TimeSpan.Zero), null);
+            return (new PlateSolveResult(false, null, $"{Name} took longer than {Timeout.TotalMinutes:0} minutes", TimeSpan.Zero), null);
         }
 
         var text = File.Exists(ini) ? await File.ReadAllTextAsync(ini, ct) : "";
         var stars = File.Exists(log) ? StarsFound(await File.ReadAllTextAsync(log, ct)) : null;
         try { File.Delete(log); } catch (IOException) { /* best effort */ }
-        return (ParseResult(text, process.ExitCode), stars);
+        return (ParseResult(text, process.ExitCode, Name), stars);
     }
 
-    /// <summary>Stars ASTAP found, from its log: "Only 3 stars found in image" or "29 stars, 248 quads selected".</summary>
+    /// <summary>Stars ASTAP found, from its log: "Only 3 stars found in image" or "29 stars, 248 quads selected"
+    /// (Asterion: "48 stars detected in the image").</summary>
     public static int? StarsFound(string log)
     {
-        var matches = System.Text.RegularExpressions.Regex.Matches(log, @"(?:Only )?(\d+) stars(?: found|,)");
+        var matches = System.Text.RegularExpressions.Regex.Matches(log, @"(?:Only )?(\d+) stars(?: found|,| detected)");
         return matches.Count == 0 ? null : int.Parse(matches[^1].Groups[1].Value, CultureInfo.InvariantCulture);
     }
 
@@ -137,7 +163,7 @@ public sealed class AstapSolver : IPlateSolver
     }
 
     /// <summary>Reads ASTAP's .ini answer (keys as written by write_ini in astap_main.pas).</summary>
-    public static PlateSolveResult ParseResult(string ini, int exitCode)
+    public static PlateSolveResult ParseResult(string ini, int exitCode, string solver = "ASTAP")
     {
         var values = ini.Split('\n')
             .Select(line => line.Trim())
@@ -152,10 +178,10 @@ public sealed class AstapSolver : IPlateSolver
             {
                 1 => "No solution found. Check the focal length and that the image has stars.",
                 2 => "Not enough stars.",
-                16 => "ASTAP couldn't read the image.",
+                16 => $"{solver} couldn't read the image.",
                 32 => "No star database found.",
                 33 => "Error reading the star database.",
-                _ => ini.Length == 0 ? $"ASTAP gave no answer (exit code {exitCode})." : "No solution found.",
+                _ => ini.Length == 0 ? $"{solver} gave no answer (exit code {exitCode})." : "No solution found.",
             };
             return new PlateSolveResult(false, null, error, TimeSpan.Zero);
         }

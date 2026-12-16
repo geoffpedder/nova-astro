@@ -385,6 +385,12 @@ that suits the field of view (d05 for wide fields, d50 for long focal lengths).
 Settings in `/etc/nova/nova.env`: `Nova__SolveExposureSeconds`, `Nova__CenterToleranceArcmin`,
 `Nova__CenterMaxAttempts`, `Nova__SolveSearchRadius`, `Nova__AstapPath`, `Nova__AstapDatabase` (e.g. `d20`).
 
+**Asterion instead of ASTAP:** [Asterion](https://github.com/asterion-solver/asterion) is a newer plate solver
+that answers ASTAP's command line, and is much faster when it has to search the whole sky (a fraction of a second
+rather than 10–20 s). `nova setup --solver asterion` installs it in /opt/asterion with a star catalog and points
+NOVA at it; `nova setup --solver astap` goes back. NOVA's log then says "with Asterion", and `nova doctor` checks
+it and its catalog. It's new, so ASTAP stays the suggested choice.
+
 ## Focusing
 
 ![The Focuser panel after an autofocus run, with its V-curve (in the simulator)](images/desktop-autofocus.webp)

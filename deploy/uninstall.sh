@@ -144,6 +144,7 @@ main() {
     [ -x /usr/local/bin/ttyd ] && echo "  ttyd: /usr/local/bin/ttyd"
   fi
   [ -d /opt/astap ] && echo "  ASTAP and its star database: /opt/astap"
+  [ -d /opt/asterion ] && echo "  Asterion and its star catalogs: /opt/asterion"
   echo "  Avahi (.local names) and Bluetooth, which setup turned on"
   echo "  $user's membership of the serial, video, bluetooth and log-reading groups"
   return 0

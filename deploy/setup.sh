@@ -4,6 +4,8 @@
 #   deploy/setup.sh             asks a few questions first (once NOVA is installed: nova setup)
 #   --yes                       takes the suggested answers (d20 star database, headless PHD2, no GSC)
 #   --database d05|d20|d50      the ASTAP star database, without asking; --no-phd2 leaves out guiding
+#   --solver astap|asterion     the plate solver, without asking (Asterion: newer, much faster when blind)
+#   --catalog tycho2|gaia-500   Asterion's star catalog, without asking
 #   --brands zwo,qhy,...        on Arch, the equipment makers whose drivers to install (others get them all)
 #   --build                     builds NOVA from a copy of the source instead of downloading a release
 #   --release-file nova-….tar.gz  installs that downloaded release instead (no internet needed for NOVA itself)
@@ -19,6 +21,8 @@ assume_yes=no
 build=no
 release_file=""
 database_choice=""
+solver_choice=""
+catalog_choice=""
 phd2_choice=""
 brands_choice=""
 while [ $# -gt 0 ]; do
@@ -28,9 +32,11 @@ while [ $# -gt 0 ]; do
     --build) build=yes ;;
     --release-file) release_file="${1:-}"; shift || true ;;
     --database) database_choice="${1:-}"; shift || true ;;
+    --solver) solver_choice="${1:-}"; shift || true ;;
+    --catalog) catalog_choice="${1:-}"; shift || true ;;
     --no-phd2) phd2_choice=no ;;
     --brands) brands_choice="${1:-}"; shift || true ;;
-    -h|--help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
 done
@@ -39,6 +45,10 @@ if [ -n "$release_file" ]; then
   release_file="$(cd "$(dirname "$release_file")" && pwd)/$(basename "$release_file")"
 fi
 case "$database_choice" in ""|d05|d20|d50) ;; *) echo "--database takes d05, d20 or d50" >&2; exit 1 ;; esac
+case "$solver_choice" in ""|astap|asterion) ;; *) echo "--solver takes astap or asterion" >&2; exit 1 ;; esac
+case "$catalog_choice" in ""|tycho2|gaia-500) ;; *) echo "--catalog takes tycho2 or gaia-500" >&2; exit 1 ;; esac
+[ -n "$catalog_choice" ] && [ -z "$solver_choice" ] && solver_choice=asterion
+[ -n "$database_choice" ] && [ "$solver_choice" = asterion ] && { echo "--database is for ASTAP, not Asterion (that's --catalog)" >&2; exit 1; }
 
 if [ "$(id -u)" -eq 0 ]; then
   echo "Run this as yourself, not with sudo: NOVA runs as the user who sets it up, and it asks for sudo when needed." >&2
@@ -172,8 +182,44 @@ astap_found=""
 for candidate in /opt/astap/astap /opt/astap/astap_cli /usr/bin/astap /usr/local/bin/astap /usr/bin/astap_cli; do
   [ -x "$candidate" ] && { astap_found=$candidate; break; }
 done
+# The plate solver: ASTAP, or Asterion (https://github.com/asterion-solver/asterion), which answers ASTAP's
+# command line when started as astap. Asterion lives in /opt/asterion with its catalogs; nova.env points NOVA at it.
+asterion_dir=/opt/asterion
+solver=$solver_choice
+if [ -z "$solver" ]; then
+  if grep -qs "^Nova__AstapPath=$asterion_dir/" /etc/nova/nova.env; then solver=asterion
+  elif [ -n "$astap_found" ] || [ -n "$database_choice" ]; then solver=astap
+  else
+    solver=astap
+    if [ "$assume_yes" = no ] && [ -r /dev/tty ]; then
+      echo
+      echo "Which plate solver?"
+      echo "  1) ASTAP      the long-standing choice (suggested)"
+      echo "  2) Asterion   newer and much faster, above all when the mount doesn't know where it's pointing"
+      read -r -p "Which one? [1] " choice </dev/tty || choice=1
+      case "${choice:-1}" in 2|asterion|Asterion) solver=asterion ;; esac
+    fi
+  fi
+fi
+
 database=""
-if [ -n "$database_choice" ]; then
+catalog=""
+if [ "$solver" = asterion ]; then
+  if [ -n "$catalog_choice" ]; then
+    if [ -f "$asterion_dir/catalogs/$catalog_choice.astx" ]; then echo "Asterion's $catalog_choice catalog is already installed."
+    else catalog=$catalog_choice; fi
+  elif compgen -G "$asterion_dir/catalogs/*.astx" >/dev/null; then
+    echo "Asterion's star catalog is already installed (nova setup --catalog gaia-500 adds another)."
+  else
+    echo
+    echo "Asterion needs a star catalog (a large download):"
+    echo "  1) tycho2     300 MB   fields of view 0.7° and wider: most telescopes (suggested)"
+    echo "  2) gaia-500   1.5 GB   long focal lengths, fields down to 0.15°"
+    choice=1
+    if [ "$assume_yes" = no ] && [ -r /dev/tty ]; then read -r -p "Which one? [1] " choice </dev/tty || choice=1; fi
+    case "${choice:-1}" in 2|gaia-500) catalog=gaia-500 ;; *) catalog=tycho2 ;; esac
+  fi
+elif [ -n "$database_choice" ]; then
   # Asked for by name: installed alongside any other (e.g. d50 after d20), unless it's already there.
   if compgen -G "/opt/astap/${database_choice}_*" >/dev/null; then echo "ASTAP's $database_choice star database is already installed."
   else database=$database_choice; fi
@@ -225,8 +271,13 @@ elif [ "$indi_built" = yes ]; then
 else
   echo "  INDI with all its drivers, Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
 fi
-[ -z "$astap_found" ] && echo "  ASTAP (plate solving)"
-[ -n "$database" ] && echo "  ASTAP's $database star database"
+if [ "$solver" = asterion ]; then
+  [ -x "$asterion_dir/asterion" ] || echo "  Asterion (plate solving), from its GitHub release"
+  [ -n "$catalog" ] && echo "  Asterion's $catalog star catalog"
+else
+  [ -z "$astap_found" ] && echo "  ASTAP (plate solving)"
+  [ -n "$database" ] && echo "  ASTAP's $database star database"
+fi
 [ "$phd2" = yes ] && echo "  PHD2 with a virtual screen (Xvfb, IceWM, x11vnc, noVNC)"
 [ "$gsc" = yes ] && echo "  the GSC star catalog"
 [ "$public" = no ] && echo "  the GitHub CLI, to download NOVA from its private repository"
@@ -253,6 +304,41 @@ install_astap_cli() {
   sudo install -m 755 "$work/astap_cli" /opt/astap/astap_cli
 }
 
+# Asterion from its latest GitHub release (checked against the release's checksums), linked as astap so NOVA can
+# call it the way it calls ASTAP, then the catalog chosen. The catalogs folder is the user's, so the download
+# itself runs without sudo.
+install_asterion() {
+  local arch=x86_64 tag version zip base
+  [ "$rid" = linux-arm64 ] && arch=aarch_64
+  if [ ! -x "$asterion_dir/asterion" ]; then
+    say "Asterion"
+    tag="$(curl -fsSL https://api.github.com/repos/asterion-solver/asterion/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)"
+    [ -n "$tag" ] || { echo "Couldn't find Asterion's latest release on GitHub." >&2; exit 1; }
+    version="${tag#v}"
+    zip="asterion-$version-linux-$arch.zip"
+    base="https://github.com/asterion-solver/asterion/releases/download/$tag"
+    curl -fL# --retry 3 -o "$work/$zip" "$base/$zip"
+    curl -fsSL --retry 3 -o "$work/asterion-sums.txt" "$base/checksums_sha256.txt"
+    (cd "$work" && grep " \*\?$zip\$" asterion-sums.txt | sha256sum -c --quiet -) \
+      || { echo "Asterion's download doesn't match its checksum: not installing it." >&2; exit 1; }
+    (cd "$work" && unzip -o -q "$zip")
+    sudo install -d "$asterion_dir"
+    sudo install -m 755 "$work/asterion-$version-linux-$arch/asterion" "$asterion_dir/asterion"
+    sudo ln -sfn asterion "$asterion_dir/astap"
+  fi
+  sudo install -d -o "$(id -un)" "$asterion_dir/catalogs"
+  if [ -n "$catalog" ]; then
+    say "Asterion's $catalog star catalog"
+    ASTERION_CATALOGS="$asterion_dir/catalogs" "$asterion_dir/asterion" --plain --download-catalog "$catalog"
+  fi
+}
+
+# The plate solver chosen (ASTAP's star database is installed separately).
+install_solver() {
+  if [ "$solver" = asterion ]; then install_asterion
+  elif [ -z "$astap_found" ]; then install_astap_cli; fi
+}
+
 # --- Arch ---
 setup_arch() {
   local aur=""
@@ -276,7 +362,7 @@ setup_arch() {
 
   # The command-line ASTAP from its SourceForge page, as on Debian: the AUR's astap builds the desktop program
   # from a source download that isn't always there (it was gone in October 2026), and NOVA needs only the CLI.
-  [ -z "$astap_found" ] && install_astap_cli
+  install_solver
 
   local aur_packages=""
   local key
@@ -362,7 +448,7 @@ setup_apt() {
   sudo apt-get install -y $packages
   install_ttyd
 
-  [ -z "$astap_found" ] && install_astap_cli
+  install_solver
   if [ -n "$database" ]; then
     say "ASTAP's $database star database"
     astap_download "star_databases/${database}_star_database.deb" "$database.deb"
@@ -415,6 +501,27 @@ else
   fi
   say "NOVA"
   bash "$updater" ${release_file:+--file "$release_file"}
+fi
+
+# Point NOVA at the solver chosen. nova.env is NOVA's settings file: install.sh only creates it, so it's changed
+# here, by key, leaving the rest as it is.
+if [ -f /etc/nova/nova.env ]; then
+  set_setting() {
+    if grep -q "^$1=" /etc/nova/nova.env; then sudo sed -i "s|^$1=.*|$1=$2|" /etc/nova/nova.env
+    else echo "$1=$2" | sudo tee -a /etc/nova/nova.env >/dev/null; fi
+  }
+  if [ "$solver" = asterion ]; then
+    if ! grep -qs "^Nova__AstapPath=$asterion_dir/astap\$" /etc/nova/nova.env; then
+      say "Plate solving with Asterion"
+      set_setting Nova__AstapPath "$asterion_dir/astap"
+      set_setting ASTERION_CATALOGS "$asterion_dir/catalogs"
+      sudo systemctl try-restart nova
+    fi
+  elif grep -qs "^Nova__AstapPath=$asterion_dir/" /etc/nova/nova.env; then
+    say "Plate solving with ASTAP"
+    sudo sed -i -e "\|^Nova__AstapPath=$asterion_dir/|d" -e '/^ASTERION_CATALOGS=/d' /etc/nova/nova.env
+    sudo systemctl try-restart nova
+  fi
 fi
 
 if [ -f "$HERE/doctor.sh" ]; then

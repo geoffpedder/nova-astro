@@ -135,8 +135,12 @@ deploy/setup.sh                  # as yourself, not with sudo
   Starlight Xpress, EQMod mounts, Celestron AUX mounts. On Arch each maker's drivers are a separate AUR
   package, built from source. Drivers for ZWO AM, iOptron, Pegasus and LX200-type mounts come with INDI
   itself. On Debian, Raspberry Pi OS and Ubuntu every driver comes in one package, so there's no question.
-- **Which star database** for plate solving: d05 (100 MB, wide fields), d20 (400 MB, suits most
-  telescopes) or d50 (900 MB, long focal lengths).
+- **Which plate solver:** ASTAP (suggested), or [Asterion](https://github.com/asterion-solver/asterion),
+  which is newer and much faster, above all when solving blind (the mount doesn't know where it's pointing).
+  Asterion answers ASTAP's command line, so NOVA works the same with either.
+- **Which star database** for ASTAP: d05 (100 MB, wide fields), d20 (400 MB, suits most telescopes) or d50
+  (900 MB, long focal lengths). For Asterion, which catalog: tycho2 (300 MB, fields of view 0.7° and wider) or
+  gaia-500 (1.5 GB, fields down to 0.15°).
 - **Whether to set up PHD2** for guiding. It runs without a screen; you see it in NOVA's PHD2 tab.
 - **Whether to install the GSC star catalogue** (Debian and Ubuntu): only INDI's CCD Simulator uses it.
 
@@ -147,6 +151,8 @@ deploy/setup.sh                  # as yourself, not with sudo
 | `--yes` | take the suggested answers: ZWO drivers, the d20 database, PHD2, no GSC |
 | `--brands zwo,qhy,…` | on Arch, the makers whose drivers to install |
 | `--database d05\|d20\|d50` | the star database; later, `nova setup --database d50` adds another alongside the first |
+| `--solver astap\|asterion` | the plate solver; later, `nova setup --solver asterion` (or `astap`) switches between them |
+| `--catalog tycho2\|gaia-500` | Asterion's star catalog; later, `nova setup --catalog gaia-500` adds another |
 | `--no-phd2` | leave guiding out |
 | `--release-file nova-….tar.gz` | install that downloaded release instead of fetching the latest |
 | `--build` | build NOVA from the source instead of downloading a release (needs the .NET 10 SDK and Node) |
@@ -471,7 +477,7 @@ firewall openings its install added, and the time-server fallback setup added on
 installing again picks up where it left off: `nova uninstall --purge` removes them too (`/etc/nova`, the driver
 choice and settings, and `~/.config/nova`: sites, optics, sequences, the password, the sky survey cache).
 
-Never removed: your pictures (`~/Pictures/Nova`), and the programs setup installed alongside (INDI, ASTAP, PHD2 and
+Never removed: your pictures (`~/Pictures/Nova`), and the programs setup installed alongside (INDI, ASTAP or Asterion, PHD2 and
 the rest), which other programs may use. It lists them when it finishes; remove them with the system's package
 manager if you like.
 

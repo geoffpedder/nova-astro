@@ -6,6 +6,9 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Added
 
+- **Asterion plate solving:** setup offers [Asterion](https://github.com/asterion-solver/asterion) as well as ASTAP
+  (`nova setup --solver asterion`, and `--solver astap` to go back). It answers ASTAP's command line, so NOVA
+  solves with it the same way, much faster when solving blind. NOVA's log and `nova doctor` name it.
 - **Your own horizon:** each site can have its trees and houses (Site → Horizon…), made by pointing the telescope
   at the tops of them, importing a N.I.N.A. or Stellarium horizon file, or typing and dragging points, with a margin
   for setting up in a slightly different spot. The Tonight list only counts time clear of it, the altitude and sky

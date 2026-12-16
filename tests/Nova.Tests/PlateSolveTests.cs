@@ -105,6 +105,38 @@ public class AstapTests
         Assert.Equal(3, AstapSolver.StarsFound("22:32:32  Image height: 0.50 degrees\n22:32:32  Only 3 stars found in image. Abort\n"));
         Assert.Equal(29, AstapSolver.StarsFound("22:33:43  29 stars, 248 quads selected in the image. 88 database stars\n"));
         Assert.Null(AstapSolver.StarsFound("Using star database D80\n"));
+        Assert.Equal(48, AstapSolver.StarsFound("09:46:59  Image dimensions: 1280x960\n09:46:59  48 stars detected in the image.\n"));
+    }
+
+    [Fact]
+    public void KnowsAsterionByItsNameAndUsesItsOwnCatalogs()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nova-asterion-" + Guid.NewGuid().ToString("N"));
+        var catalogs = Path.Combine(folder, "catalogs");
+        Directory.CreateDirectory(catalogs);
+        var program = Path.Combine(folder, "asterion");
+        File.WriteAllText(program, "");
+        var before = Environment.GetEnvironmentVariable("ASTERION_CATALOGS");
+        try
+        {
+            Environment.SetEnvironmentVariable("ASTERION_CATALOGS", catalogs);
+            var solver = new AstapSolver(program, "/opt/astap", "d20");
+            Assert.Equal("Asterion", solver.Name);
+            Assert.Contains("No Asterion catalog", solver.Problem);
+
+            File.WriteAllText(Path.Combine(catalogs, "tycho2.astx"), "");
+            Assert.True(new AstapSolver(program).Available);
+            // ASTAP's database options aren't passed: Asterion has its own catalogs.
+            var args = solver.Arguments(new PlateSolveRequest("/tmp/x.fits", new EquatorialCoordinates(5.5, -5.25), 30, 0.62));
+            Assert.DoesNotContain("-d", args);
+            Assert.DoesNotContain("-D", args);
+            Assert.Equal("ASTAP", new AstapSolver("/opt/astap/astap").Name);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ASTERION_CATALOGS", before);
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

@@ -113,16 +113,30 @@ else
       and build with:  make CC=\"gcc -std=gnu89 -fpermissive -I.\"   then:  makepkg -Cfsi"
 fi
 
-section "Plate solving (ASTAP)"
-astap=""
-for candidate in /opt/astap/astap /usr/bin/astap /usr/local/bin/astap /opt/astap/astap_cli /usr/bin/astap_cli; do
-  [ -x "$candidate" ] && { astap=$candidate; break; }
-done
-if [ -n "$astap" ]; then pass "ASTAP: $astap"; else fail "ASTAP missing" "$setup   (installs the command-line ASTAP in /opt/astap)"; fi
-databases=$(ls /opt/astap/*.1476 /opt/astap/*.290 2>/dev/null | wc -l)
-if [ "$databases" -gt 0 ]; then
-  pass "star database: $(ls /opt/astap/*.1476 /opt/astap/*.290 2>/dev/null | head -1 | xargs -r basename | cut -c1-3) ($databases files)"
-else fail "no ASTAP star database in /opt/astap" "yay -S d20-star-db-astap   (or d05 / d50 for other fields of view)"; fi
+# NOVA runs ASTAP, or Asterion when nova.env points it at an astap link to Asterion (nova setup --solver asterion).
+solver_path="$(sed -n 's/^Nova__AstapPath=//p' /etc/nova/nova.env 2>/dev/null | tail -1)"
+if [ -n "$solver_path" ] && [[ "$(basename "$(readlink -f "$solver_path" 2>/dev/null || echo "$solver_path")")" == asterion* ]]; then
+  section "Plate solving (Asterion)"
+  # Its version from the program itself: under the name astap it would answer as ASTAP.
+  if [ -x "$solver_path" ]; then pass "Asterion: $solver_path ($("$(readlink -f "$solver_path")" --version 2>/dev/null | head -1 || true))"
+  else fail "Asterion missing at $solver_path" "$setup --solver asterion"; fi
+  catalogs="$(sed -n 's/^ASTERION_CATALOGS=//p' /etc/nova/nova.env 2>/dev/null | tail -1)"
+  [ -n "$catalogs" ] || catalogs="$(getent passwd "$(systemctl show -p User --value nova 2>/dev/null || id -un)" | cut -d: -f6)/.asterion/catalogs"
+  if compgen -G "$catalogs/*.astx" >/dev/null; then
+    pass "star catalog: $(ls "$catalogs"/*.astx | xargs -n1 basename | sed 's/\.astx$//' | paste -sd' ')"
+  else fail "no Asterion star catalog in $catalogs" "$setup --catalog tycho2   (or gaia-500 for long focal lengths)"; fi
+else
+  section "Plate solving (ASTAP)"
+  astap=""
+  for candidate in /opt/astap/astap /usr/bin/astap /usr/local/bin/astap /opt/astap/astap_cli /usr/bin/astap_cli; do
+    [ -x "$candidate" ] && { astap=$candidate; break; }
+  done
+  if [ -n "$astap" ]; then pass "ASTAP: $astap"; else fail "ASTAP missing" "$setup   (installs the command-line ASTAP in /opt/astap)"; fi
+  databases=$(ls /opt/astap/*.1476 /opt/astap/*.290 2>/dev/null | wc -l)
+  if [ "$databases" -gt 0 ]; then
+    pass "star database: $(ls /opt/astap/*.1476 /opt/astap/*.290 2>/dev/null | head -1 | xargs -r basename | cut -c1-3) ($databases files)"
+  else fail "no ASTAP star database in /opt/astap" "yay -S d20-star-db-astap   (or d05 / d50 for other fields of view)"; fi
+fi
 
 section "Headless PHD2 (guiding, its screen at :6080)"
 # Optional: without PHD2 itself there's nothing to check, and its services and ports are left out below.

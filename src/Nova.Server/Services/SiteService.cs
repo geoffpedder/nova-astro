@@ -6,9 +6,19 @@ using Nova.Core.Equipment;
 namespace Nova.Server.Services;
 
 /// <summary>A named observing location, e.g. "Home" or "Dark site". Longitude is +E, -180..180.</summary>
-public sealed record Site(string Name, double Latitude, double Longitude, double Elevation)
+/// <param name="Horizon">The site's own horizon (trees, houses), or null for a level one.</param>
+/// <param name="HorizonMargin">Degrees kept clear above <paramref name="Horizon"/>, for setting up a little differently.</param>
+public sealed record Site(string Name, double Latitude, double Longitude, double Elevation,
+    IReadOnlyList<HorizonPoint>? Horizon = null, double HorizonMargin = 0)
 {
     public GeoLocation Location => new(Latitude, Longitude, Elevation);
+
+    /// <summary>
+    /// The lowest altitude a target can be imaged at in a direction (its horizon plus the margin), or null with no
+    /// horizon of its own.
+    /// </summary>
+    public Func<double, double>? HorizonLimit() =>
+        Horizon is { Count: > 0 } points ? azimuth => LocalHorizon.AltitudeAt(points, azimuth) + HorizonMargin : null;
 }
 
 /// <param name="MountLocation">Where the connected mount says it is.</param>
@@ -429,13 +439,47 @@ public sealed class SiteService
                             && !s.Name.Equals(replacing, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException($"There's already a site called '{name}'");
             var index = sites.FindIndex(s => s.Name.Equals(replacing, StringComparison.OrdinalIgnoreCase));
-            if (index >= 0) sites[index] = site;
+            // Editing the name or coordinates keeps the site's horizon (set on its own, in Horizon…).
+            if (index >= 0) sites[index] = site with { Horizon = site.Horizon ?? sites[index].Horizon, HorizonMargin = site.Horizon is null ? sites[index].HorizonMargin : site.HorizonMargin };
             else sites.Add(site);
             _settings = _settings with { Active = name, Sites = sites };
         }
         Save();
         _log.Info($"Site '{name}' saved");
         await ApplyNowAsync(ct);
+    }
+
+    /// <summary>Sets a site's own horizon (no points for a level one) and the margin kept clear above it.</summary>
+    public Task SetHorizonAsync(string name, IEnumerable<HorizonPoint> points, double margin, CancellationToken ct)
+    {
+        if (margin is < 0 or > LocalHorizon.MaxMargin || double.IsNaN(margin))
+            throw new ArgumentException($"The margin must be between 0 and {LocalHorizon.MaxMargin:0} degrees");
+        var tidy = LocalHorizon.Normalize(points);
+        lock (_sync)
+        {
+            var sites = _settings.Sites?.ToList() ?? [];
+            var index = sites.FindIndex(s => s.Name == name);
+            if (index < 0) throw new ArgumentException($"No site called '{name}'");
+            sites[index] = sites[index] with { Horizon = tidy.Count > 0 ? tidy : null, HorizonMargin = Math.Round(margin, 1) };
+            _settings = _settings with { Sites = sites };
+        }
+        Save();
+        _log.Info(tidy.Count > 0
+            ? $"Site '{name}' has its own horizon: {tidy.Count} point{(tidy.Count == 1 ? "" : "s")}{(margin > 0 ? $", kept {margin:0.#}° clear" : "")}"
+            : $"Site '{name}' has a level horizon");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Where the telescope points now, as an azimuth and altitude at the active site (for a horizon point), or why it
+    /// can't say.
+    /// </summary>
+    public (HorizonPoint? Point, string? Problem) ScopeDirection()
+    {
+        if (_equipment.Mount is not { IsConnected: true } mount) return (null, "Connect the mount first");
+        if ((mount.Location ?? ActiveSite?.Location) is not { } site) return (null, "Set the site first");
+        var (altitude, azimuth) = Horizon.AltAz(Horizon.ToVector(mount.Coordinates, DateTime.UtcNow, site));
+        return (new HorizonPoint(Math.Round(azimuth, 1), Math.Round(altitude, 1)), null);
     }
 
     public async Task SelectAsync(string name, CancellationToken ct)

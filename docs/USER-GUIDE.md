@@ -228,6 +228,23 @@ world map. The active site, and the mini PC's clock, are sent to the mount whene
 only (in the Site line, the setup guide and the activity log), so a screenshot doesn't give your location away; the
 coordinates show only while the Site section is open.
 
+**Horizon…** (beside a site's Delete button): the trees and houses round the site, so a target behind them doesn't
+count as up. The Tonight list rates targets by the time they're clear of it, the altitude chart shades it ("Your
+horizon"), the sky chart's ground comes up to it, and a sequence waits for a target to come out from behind it: at
+the start, and when one goes behind a tree for a while during the night (guiding stops meanwhile; a target that
+won't come out again before its stop time ends there). Slews and moving by hand aren't limited by it. Make it from
+points all the way round, joined by straight lines:
+
+- **Add where the scope points:** move the telescope to the top of a tree or roof (the red mark on the chart shows
+  where it points) and add the point. It needs the mount connected and aligned (plate solved), so the direction is
+  right. This is the most accurate way, because it's measured from where the telescope stands.
+- **Import…** a horizon file from N.I.N.A. or Stellarium: an azimuth and an altitude (degrees) on each line.
+- **Type points** in the list, or **drag** them on the chart.
+
+**Keep … ° clear** adds a margin above it all round, for setting up a few feet from last time: a tree 20 m away
+moves a degree or two when the tripod moves a metre, a fence 5 m away much more. Save keeps the horizon with the
+site; Clear (then Save) goes back to a level horizon.
+
 **Away from home, another time zone included:** choose (or add) the site you're at, and that's all the sky needs.
 Targets' altitudes, twilight and what's up tonight come from the site and the mini PC's clock in UTC, never from a
 time zone, and times on the page show in the time zone of the phone, tablet or computer you're looking at. The mini
@@ -646,8 +663,9 @@ The **Targets** tab finds and frames what to image:
   the camera to match the plan.
 - **Slew**, **Centre** (slew, solve and correct) or **Add to sequence** (one target per mosaic panel, with
   the framing's rotation). The altitude chart shows the night and twilight (shaded), with a key along its top:
-  the target's altitude (solid), the minimum altitude from the list's **Above** filter (dashed yellow), the Moon
-  (dashed grey) and now.
+  the target's altitude (solid), the minimum altitude from the list's **Above** filter (dashed yellow), the site's
+  own horizon in the target's direction if it has one (shaded grey: below it, the target is behind the trees), the
+  Moon (dashed grey) and now.
 - **Match framing** (Image tab): frames exactly what the image on screen shows, for example a FITS file from
   an earlier night. NOVA plate solves it first if needed, then switches to Targets with the frame set to the
   image's centre and rotation. If the image came from a different camera or telescope, NOVA says so.
@@ -678,7 +696,7 @@ The **Plan** tab runs a night's imaging unattended, for one target or several in
 
 1. **Start:** cool the camera. With a roof, open it (once the weather is safe) and unpark the mount, see
    [Roof and weather](#roof-and-weather). Then for each target: wait for its *start after* time and until it's above
-   its *minimum altitude* (or the horizon), slew and centre (plate solving), optionally match the camera's
+   its *minimum altitude* (or the horizon) and clear of the site's own [horizon](#mount-and-site), slew and centre (plate solving), optionally match the camera's
    rotation, autofocus with its first filter, start guiding.
 2. **Frames:** rows of filter × exposure × count (optionally gain, offset, binning, frame type), taken row by
    row or cycled (L, R, G, B, L…, so clouds later still leave a full set). Saved to `<night>/<target>/` in the
@@ -707,7 +725,8 @@ where the Sun never gets 18° down (short summer nights far north) it uses nauti
 
 **Pause** (after the current frame), **Resume**, **Skip row** and **Abort** work while it runs. A target ends
 when its frames are done, at its *stop at* time (no frame is started that would run past it), or when it
-sinks below its minimum altitude. One whose window has passed, or that won't rise in time, is skipped.
+sinks below its minimum altitude or goes behind the site's horizon for good (behind a tree for a while, it waits).
+One whose window has passed, or that won't rise in time, is skipped.
 Frame counts, *Refocus when* and *At the end* (including when the night ends) can be changed while it runs; the
 rest is fixed once it starts. While it runs, the progress box shows the current exposure (or, between frames,
 what's happening: autofocus, a slew, a dither), the whole sequence's progress, and when it should finish. Sequences are saved by name in `~/.config/nova/sequences/`.

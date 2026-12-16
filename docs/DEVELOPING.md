@@ -208,6 +208,9 @@ sign in first with `POST /api/auth/login` and send the `nova.session` cookie it 
 | POST | `/api/solve` · `/api/solve/sync` | Plate solve the latest frame · sync the mount to the last solve |
 | POST | `/api/site` | `{ "name": "Home", "latitude": 51.48, "longitude": -0.0015, "elevation": 46, "originalName": null }` — add/update/rename a site and make it active |
 | POST | `/api/site/select` · `/delete` | `{ "name": "Home" }` — the active site and the mini PC's time are sent to the mount on every connect |
+| POST | `/api/site/horizon` | `{ "name": "Home", "points": [{ "azimuth": 180, "altitude": 25 }], "margin": 2 }` — a site's own horizon (no points for a level one) and the degrees kept clear above it |
+| GET | `/api/site/horizon/scope` | Where the telescope points now, as `{ "azimuth", "altitude" }` (409 without a mount or site) |
+| POST | `/api/site/horizon/parse` | `{ "text": "…" }` — a horizon file (azimuth and altitude on each line) read into points, not saved |
 | POST | `/api/focuser/move` | `{ "position": 25000 }` |
 | POST | `/api/focuser/step` | `{ "steps": -100 }` (negative = in) |
 | POST | `/api/focuser/halt` | |

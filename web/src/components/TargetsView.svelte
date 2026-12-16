@@ -224,6 +224,12 @@
     const where = active ?? st?.mountLocation ?? null
     return where ? { latitude: where.latitude, longitude: where.longitude } : null
   })
+  // The active site's own horizon (trees, houses), drawn as the ground; a change re-rates Tonight and the curve.
+  const horizon = $derived.by(() => {
+    const st = nova.status?.site
+    return st?.sites.find((x) => x.name === st.active)?.horizon ?? null
+  })
+  const horizonKey = $derived(JSON.stringify([horizon, nova.status?.site?.sites.find((x) => x.name === nova.status?.site?.active)?.horizonMargin ?? 0]))
   const mountInfo = $derived.by(() => {
     const m = nova.status?.mount
     return m?.connected ? { ra: m.raHours, dec: m.decDegrees, slewing: m.state === 'Slewing', name: nick(m.name) } : null
@@ -334,6 +340,7 @@
     const filters = $state.snapshot(s.filters)
     const at = planAt
     void siteKey
+    void horizonKey
     void refresh
     clearTimeout(tonightTimer)
     tonightTimer = setTimeout(async () => {
@@ -393,6 +400,7 @@
   $effect(() => {
     const c = centre
     const at = planAt
+    void horizonKey
     clearTimeout(curveTimer)
     if (!c) return
     curveTimer = setTimeout(async () => {
@@ -583,6 +591,7 @@
         ? { degrees: nova.status.site.sunAvoidance, active: nova.status.site.sunAltitude == null || nova.status.site.sunAltitude > -3 }
         : null}
       {site}
+      {horizon}
       survey={s.survey}
       frames={s.layers.target ? frames : []}
       frameCentre={centre}

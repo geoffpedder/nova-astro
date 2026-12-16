@@ -3,6 +3,7 @@
   import { api } from '../lib/api'
   import { act, nova } from '../lib/state.svelte'
   import MapPicker from './MapPicker.svelte'
+  import HorizonDialog from './HorizonDialog.svelte'
   import { reveal } from '../lib/reveal.svelte'
 
   const NewSite = '\u0000new'
@@ -22,6 +23,7 @@
   let elevation = $state<number | null>(null)
   let loadedKey = $state<string | null>(null)
   let showMap = $state(false)
+  let showHorizon = $state(false)
 
   const site = $derived(nova.status?.site)
 
@@ -197,12 +199,24 @@
     <div class="row actions">
       <button disabled={!valid || !unsaved} onclick={save}>{existing ? 'Save changes' : 'Add site'}</button>
       {#if existing}<button class="secondary" onclick={remove}>Delete</button>{/if}
+      {#if existing}
+        <button class="secondary horizon" onclick={() => (showHorizon = true)} title="Trees and houses round this site: targets behind them don't count as up">
+          Horizon…
+        </button>
+        <span class="muted horizon-summary">
+          Horizon: {existing.horizon?.length ? `${existing.horizon.length} point${existing.horizon.length === 1 ? '' : 's'}` : 'level'}
+        </span>
+      {/if}
     </div>
     <p class="muted hint">The site marked ✓ and the mini PC's time are sent to the mount whenever it connects.</p>
 
 
   {/if}
 </div>
+
+{#if showHorizon && existing}
+  <HorizonDialog site={existing} onclose={() => (showHorizon = false)} />
+{/if}
 
 {#if showMap}
   <MapPicker
@@ -340,6 +354,13 @@
   }
   .actions {
     margin-top: 8px;
+    align-items: center;
+  }
+  .horizon {
+    margin-left: auto;
+  }
+  .horizon-summary {
+    font-size: 11px;
   }
   .hint {
     margin: 6px 0 0;

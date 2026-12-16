@@ -1123,11 +1123,21 @@ export interface SetupCheck {
   problems: SetupProblem[]
 }
 
+/** A point on a site's skyline (the top of a tree or roof), degrees; azimuth from north through east. */
+export interface HorizonPoint {
+  azimuth: number
+  altitude: number
+}
+
 export interface Site {
   name: string
   latitude: number
   longitude: number
   elevation: number
+  /** The site's own horizon (trees, houses), sorted by azimuth; null for a level one. */
+  horizon?: HorizonPoint[] | null
+  /** Degrees kept clear above the horizon. */
+  horizonMargin?: number
 }
 
 export interface SiteStatus {
@@ -1381,7 +1391,8 @@ export interface TonightResult {
 
 export interface AltitudeCurve {
   night: NightInfo
-  points: { utc: string; altitude: number; moonAltitude: number; sunAltitude: number }[]
+  /** horizon: the site's own horizon (plus its margin) in the target's direction then, if it has one. */
+  points: { utc: string; altitude: number; moonAltitude: number; sunAltitude: number; horizon?: number | null }[]
 }
 
 export interface SkyField {

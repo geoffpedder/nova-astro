@@ -60,6 +60,8 @@ public sealed record MountBluetoothRequest(bool Enabled, string? Mount = null, s
 public sealed record SiteRequest(string Name, double Latitude, double Longitude, double Elevation, string? OriginalName = null);
 
 public sealed record SiteNameRequest(string Name);
+public sealed record HorizonRequest(string Name, List<HorizonPoint> Points, double Margin);
+public sealed record HorizonFileRequest(string Text);
 
 public sealed record FocuserMoveRequest(int Position);
 
@@ -283,6 +285,25 @@ public static class NovaApi
             }));
         api.MapPost("/mount/settle", (SettleRequest request, SiteService sites, CancellationToken ct) =>
             BadRequestOnArgument(() => sites.SetSettleSecondsAsync(request.Seconds, ct)));
+        // A site's own horizon: its points (none for a level one) and the margin kept clear above it.
+        api.MapPost("/site/horizon", (HorizonRequest r, SiteService sites, CancellationToken ct) =>
+            BadRequestOnArgument(() => sites.SetHorizonAsync(r.Name, r.Points ?? [], r.Margin, ct)));
+        // Where the telescope points now (azimuth, altitude), for adding a horizon point at the top of a tree.
+        api.MapGet("/site/horizon/scope", (SiteService sites) =>
+            sites.ScopeDirection() is { Point: { } point } ? Results.Ok(point)
+                : Results.Problem(sites.ScopeDirection().Problem, statusCode: StatusCodes.Status409Conflict));
+        // Reads a horizon file (N.I.N.A., Stellarium: azimuth and altitude on each line) into points, without saving.
+        api.MapPost("/site/horizon/parse", (HorizonFileRequest r) =>
+        {
+            try
+            {
+                return Results.Ok(LocalHorizon.Parse(r.Text ?? ""));
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
         api.MapPost("/site/select", (SiteNameRequest r, SiteService sites, CancellationToken ct) =>
             BadRequestOnArgument(() => sites.SelectAsync(r.Name, ct)));
         api.MapPost("/site/delete", (SiteNameRequest r, SiteService sites, CancellationToken ct) =>

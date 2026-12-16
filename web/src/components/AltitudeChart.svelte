@@ -69,6 +69,17 @@
     return () => clearInterval(timer)
   })
 
+  // The site's own horizon in the target's direction through the night (it changes as the target moves round):
+  // shaded up from the bottom, so where the target's line is inside it, it's behind the trees.
+  const hasHorizon = $derived(curve.points.some((p) => p.horizon != null))
+  const skyline = $derived(
+    hasHorizon
+      ? `M${x(t0).toFixed(1)},${y(0).toFixed(1)} ` +
+          curve.points.map((p) => `L${x(new Date(p.utc).getTime()).toFixed(1)},${y(p.horizon ?? 0).toFixed(1)}`).join(' ') +
+          ` L${x(t1).toFixed(1)},${y(0).toFixed(1)} Z`
+      : '',
+  )
+
   const peak = $derived(curve.points.reduce((best, p) => (p.altitude > best.altitude ? p : best), curve.points[0]))
 
   // The key along the top: a sample of each line and what it is. Text is ~5.6 px a character at 10 px.
@@ -76,6 +87,7 @@
     const items = [
       { cls: 'target', text: 'Target' },
       { cls: 'limit', text: `Above ${minAltitude}°` },
+      ...(hasHorizon ? [{ cls: 'skyline', text: 'Your horizon' }] : []),
       { cls: 'moon', text: 'Moon' },
       { cls: 'now', text: 'Now' },
       ...(plan != null ? [{ cls: 'plan', text: 'Shown' }] : []),
@@ -97,6 +109,7 @@
     <line class="grid" x1={PAD.left} x2={W - PAD.right} y1={y(a)} y2={y(a)} />
     <text class="axis" x={PAD.left - 4} y={y(a) + 3} text-anchor="end">{a}°</text>
   {/each}
+  {#if skyline}<path class="skyline" d={skyline} />{/if}
   <line class="limit" x1={PAD.left} x2={W - PAD.right} y1={y(minAltitude)} y2={y(minAltitude)} />
   {#each key as k (k.cls)}
     <line class={k.cls} x1={k.x} x2={k.x + 16} y1="9" y2="9" />
@@ -157,6 +170,16 @@
     fill: none;
     stroke: var(--ok);
     stroke-width: 2;
+  }
+  path.skyline {
+    fill: color-mix(in srgb, var(--muted) 22%, transparent);
+    stroke: var(--muted);
+    stroke-width: 1;
+  }
+  line.skyline {
+    stroke: var(--muted);
+    stroke-width: 6;
+    opacity: 0.5;
   }
   .moon {
     fill: none;

@@ -6,6 +6,11 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Added
 
+- **Your own horizon:** each site can have its trees and houses (Site → Horizon…), made by pointing the telescope
+  at the tops of them, importing a N.I.N.A. or Stellarium horizon file, or typing and dragging points, with a margin
+  for setting up in a slightly different spot. The Tonight list only counts time clear of it, the altitude and sky
+  charts show it, and sequences wait for a target to come out from behind it, ending a target that goes behind it
+  for good.
 - **Roof and weather:** NOVA works with an observatory's roll-off roof (or a dome's shutter) and weather station
   through INDI, in a new Observatory box (Roof in the compact layout). The roof only closes with the mount parked,
   and the mount doesn't unpark under a closed roof. A sequence opens the roof and unparks before the first target,

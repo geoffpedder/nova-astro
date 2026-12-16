@@ -1,4 +1,4 @@
-import type { ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings } from './types'
+import type { ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings, HorizonPoint } from './types'
 
 import { signedOut } from './auth.svelte'
 
@@ -38,6 +38,15 @@ const query = (params: Record<string, string | number | null | undefined>) =>
     .join('&')
 
 async function post(path: string, body?: unknown): Promise<void> {
+  await send(path, body)
+}
+
+/** A POST that answers with JSON. */
+async function postFor<T>(path: string, body?: unknown): Promise<T> {
+  return (await send(path, body)).json()
+}
+
+async function send(path: string, body?: unknown): Promise<Response> {
   const response = await fetch(path, {
     method: 'POST',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -54,6 +63,7 @@ async function post(path: string, body?: unknown): Promise<void> {
     }
     throw new Error(message)
   }
+  return response
 }
 
 export const api = {
@@ -108,6 +118,12 @@ export const api = {
   saveSite: (name: string, latitude: number, longitude: number, elevation: number, originalName?: string) =>
     post('/api/site', { name, latitude, longitude, elevation, originalName }),
   selectSite: (name: string) => post('/api/site/select', { name }),
+  /** A site's own horizon (no points for a level one) and the degrees kept clear above it. */
+  setHorizon: (name: string, points: HorizonPoint[], margin: number) => post('/api/site/horizon', { name, points, margin }),
+  /** Where the telescope points now, as a horizon point. */
+  horizonFromScope: () => get<HorizonPoint>('/api/site/horizon/scope'),
+  /** A horizon file (azimuth and altitude on each line) read into points, not saved. */
+  parseHorizon: (text: string) => postFor<HorizonPoint[]>('/api/site/horizon/parse', { text }),
   deleteSite: (name: string) => post('/api/site/delete', { name }),
   /** Degrees around the Sun the telescope won't point while it's up; 0 turns Sun protection off. */
   setSunAvoidance: (degrees: number) => post('/api/site/sun', { degrees }),

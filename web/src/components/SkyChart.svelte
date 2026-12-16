@@ -5,7 +5,8 @@
   import figures from '../lib/constellations.json'
   import { formatDec, formatRa, frameCorners, type Sky } from '../lib/sky'
   import { Projection, type ChartView, altAzVec, eqToHor, eqVec, horToEq, lstDegrees, norm, vecToAltAz, vecToEq, type Mode, type Vec } from '../lib/skyview'
-  import type { TargetInfo } from '../lib/types'
+  import type { HorizonPoint, TargetInfo } from '../lib/types'
+  import { horizonAltitude } from '../lib/horizon'
 
   // A Stellarium-like sky chart: the whole sky, dragged and zoomed freely. Stars, deep-sky objects, the Sun and
   // Moon, a grid and the horizon; survey imagery when zoomed in; the planned frame(s), the last solved frame and
@@ -14,6 +15,7 @@
   let {
     view = $bindable(),
     site,
+    horizon = null,
     survey,
     frames,
     frameCentre,
@@ -37,6 +39,8 @@
   }: {
     view: ChartView
     site: { latitude: number; longitude: number } | null
+    /** The site's own horizon (trees, houses): the ground comes up to it. */
+    horizon?: HorizonPoint[] | null
     /** 'tiles' (the stored survey, fast), a hips2fits survey id (rendered to order: slow, sharpest), or 'none'. */
     survey: string
     frames: { centre: Sky; corners: Sky[]; label: string }[]
@@ -297,7 +301,7 @@
   let frameRequest = 0
   $effect(() => {
     // Everything drawn is read here, so any change redraws (once per animation frame).
-    void [projection, bright, famous, deepStars, deepObjects, bodies, frames, solved, mount, mountFrame, selected, surveyShown, at, tilesLoaded, useTiles, constellations, sunZone, themeTick, atmosphere, ground, width, height]
+    void [projection, bright, famous, deepStars, deepObjects, bodies, frames, solved, mount, mountFrame, selected, surveyShown, at, tilesLoaded, useTiles, constellations, sunZone, themeTick, atmosphere, ground, skylinePoints, width, height]
     cancelAnimationFrame(frameRequest)
     // A new size (the window resized, or the tab shown again after one) is drawn straight away, before the browser
     // paints: waiting a frame would show the old picture stretched to the new shape.
@@ -306,6 +310,7 @@
     else frameRequest = requestAnimationFrame(draw)
   })
 
+  const skylinePoints = $derived(horizon && horizon.length ? horizon : null)
   // Off-screen canvases for the ground and the day sky, one cell per few screen pixels.
   const CELL = 5
   let groundCanvas: HTMLCanvasElement | null = null
@@ -334,15 +339,18 @@
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const v = p.unprojectFrame(x * CELL + CELL / 2, y * CELL + CELL / 2)
-        const up = p.mode === 'horizon' ? v[2] : eqToHor(v, lst, latitude)[2]
+        const hor = p.mode === 'horizon' ? v : eqToHor(v, lst, latitude)
+        const up = hor[2]
         const altitude = (Math.asin(Math.max(-1, Math.min(1, up))) * 180) / Math.PI
         const i = (y * w + x) * 4
-        if (altitude < 0.4) {
+        // The skyline here: the site's own horizon in this direction, or level.
+        const skyline = skylinePoints ? Math.max(0, horizonAltitude(skylinePoints, vecToAltAz(hor).az)) : 0
+        if (altitude < skyline + 0.4) {
           // Mostly opaque a little below the horizon (stars faintly through); a soft edge.
           ground.data[i] = gr
           ground.data[i + 1] = gg
           ground.data[i + 2] = gb
-          ground.data[i + 3] = Math.round(174 * Math.min(1, (0.4 - altitude) / 1.2))
+          ground.data[i + 3] = Math.round(174 * Math.min(1, (skyline + 0.4 - altitude) / 1.2))
         }
         if (day > 0 && altitude > -1) {
           const t = Math.min(1, Math.max(0, altitude) / 70) // 0 at the horizon, 1 high up
@@ -812,6 +820,15 @@
       const pts = []
       for (let az = 0; az <= 360; az += sample) pts.push(p.frame(p.toFrame(horToEq(altAzVec(0, az), lst, latitude))))
       polyline(pts)
+      // The site's own skyline (trees, houses) above it.
+      if (skylinePoints) {
+        const sky = []
+        for (let az = 0; az <= 360; az += Math.min(sample, 1))
+          sky.push(p.frame(p.toFrame(horToEq(altAzVec(Math.max(0, horizonAltitude(skylinePoints, az)), az), lst, latitude))))
+        g.lineWidth = 1.5
+        polyline(sky)
+        g.lineWidth = 2
+      }
       g.fillStyle = c.horizon
       g.font = 'bold 15px system-ui, sans-serif'
       g.textAlign = 'center'

@@ -20,7 +20,8 @@ public sealed record NightInfo(
     DateTime Sunset, DateTime Sunrise, DateTime? NauticalDusk, DateTime? NauticalDawn, DateTime? AstronomicalDusk,
     DateTime? AstronomicalDawn, DateTime DarkStart, DateTime DarkEnd, double MoonIllumination, bool MoonWaxing);
 
-public sealed record AltitudePoint(DateTime Utc, double Altitude, double MoonAltitude, double SunAltitude);
+/// <param name="Horizon">The site's own horizon (plus its margin) in the target's direction then; null without one.</param>
+public sealed record AltitudePoint(DateTime Utc, double Altitude, double MoonAltitude, double SunAltitude, double? Horizon = null);
 
 public sealed record AltitudeCurve(NightInfo Night, IReadOnlyList<AltitudePoint> Points);
 
@@ -100,6 +101,7 @@ public static class TargetsApi
             var middle = night.DarkStart + (night.DarkEnd - night.DarkStart) / 2;
             var moon = Precession.JNowToJ2000(SolarSystem.Moon(middle), middle);
             var low = minAltitude ?? 30;
+            var skyline = sites.ActiveSite?.HorizonLimit(); // trees and houses count too
 
             var rated = new List<(DeepSkyObject Object, Visibility Visibility)>();
             foreach (var o in DeepSkyCatalog.All)
@@ -110,7 +112,7 @@ public static class TargetsApi
                 if (maxMagnitude is { } faintest && o.Magnitude is { } m && m > faintest) continue;
                 // Objects with no magnitude are mostly faint galaxies; nebulae rarely have one, so keep those.
                 if (maxMagnitude is not null && o.Magnitude is null && DeepSkyCatalog.Group(o.Type) == "galaxy") continue;
-                var visibility = TargetVisibility.For(o.Position, samples, site, low, moon, step);
+                var visibility = TargetVisibility.For(o.Position, samples, site, low, moon, step, skyline);
                 if (visibility.HoursAbove < (minHours ?? 1)) continue;
                 if (visibility.MoonSeparation < (minMoonDistance ?? 0)) continue;
                 rated.Add((o, visibility));
@@ -142,13 +144,15 @@ public static class TargetsApi
             if (Night.Around(When(at), site) is not { } night)
                 return Results.Problem("The Sun doesn't set (or rise) here that day", statusCode: StatusCodes.Status409Conflict);
             var points = new List<AltitudePoint>();
+            var skyline = sites.ActiveSite?.HorizonLimit();
             for (var t = night.Sunset.AddHours(-1); t <= night.Sunrise.AddHours(1); t = t.AddMinutes(10))
             {
-                var jnow = Precession.J2000ToJNow(target, t);
+                var (altitude, azimuth) = LocalHorizon.AltAz(target, t, site);
                 points.Add(new AltitudePoint(t,
-                    Math.Round(Horizon.AltAz(Horizon.ToVector(jnow, t, site)).Altitude, 2),
+                    Math.Round(altitude, 2),
                     Math.Round(Night.MoonAltitude(t, site), 2),
-                    Math.Round(Night.SunAltitude(t, site), 2)));
+                    Math.Round(Night.SunAltitude(t, site), 2),
+                    skyline is null ? null : Math.Round(skyline(azimuth), 2)));
             }
             return Results.Ok(new AltitudeCurve(ToInfo(night), points));
         });

@@ -481,6 +481,12 @@ public sealed class SequencerService
                         await WeatherHoldAsync(part, state, Name(current), window, Report, ct);
                         continue;
                     }
+                    // Behind a tree for a while but out again in time: wait for it, rather than give up on the target.
+                    if (BackFromBehindSkyline(plans[current], part.Rows[rowIndex], window) is { } clearAt)
+                    {
+                        await WaitBehindSkylineAsync(Name(current), clearAt, Report, ct);
+                        continue;
+                    }
                     if (StopReason(plans[current], part.Rows[rowIndex], state, window) is { } why)
                     {
                         targetState[current] = "Stopped";
@@ -613,24 +619,28 @@ public sealed class SequencerService
         var waitUntil = startAfter is { } s && s > DateTime.UtcNow ? s : DateTime.UtcNow;
         var why = startAfter > DateTime.UtcNow ? $"its start time, {plan.StartAfter}" : null;
 
-        // High enough: the minimum altitude if set, else above the horizon. Needs the site and coordinates.
+        // High enough: the minimum altitude if set, else above the horizon, and clear of the site's own horizon (trees,
+        // houses) if it has one. Needs the site and coordinates.
         if (plan.Target is { } target && Site() is { } site)
         {
             var lowest = plan.MinAltitude ?? 0;
+            var skyline = _sites.ActiveSite?.HorizonLimit();
             var limit = stop < DateTime.UtcNow.AddHours(24) ? stop : DateTime.UtcNow.AddHours(24);
             DateTime? up = null;
             for (var t = waitUntil; t < limit; t = t.AddMinutes(2))
-                if (Horizon.Altitude(target.Coordinates, t, site) >= lowest) { up = t; break; }
+                if (Clear(target.Coordinates, t, site, lowest, skyline) is null) { up = t; break; }
+            var height = skyline is null ? $"above {lowest:0}°"
+                : plan.MinAltitude is null ? "clear of your horizon" : $"above {lowest:0}° and clear of your horizon";
             if (up is null)
             {
-                _skipNote = $"it doesn't get above {lowest:0}° {(stop == DateTime.MaxValue ? "in the next 24 hours" : $"before {until}")}";
+                _skipNote = $"it doesn't get {height} {(stop == DateTime.MaxValue ? "in the next 24 hours" : $"before {until}")}";
                 _log.Warn($"Skipping {name}: {_skipNote}");
                 return null;
             }
             if (up > waitUntil)
             {
                 waitUntil = up.Value;
-                why = $"it to rise above {lowest:0}°";
+                why = skyline is null ? $"it to rise above {lowest:0}°" : $"it to get {height}";
             }
         }
         else if (plan.MinAltitude is not null && plan.Target is not null && !state.WarnedNoSite)
@@ -665,10 +675,68 @@ public sealed class SequencerService
                 : $"stop time {plan.StopAt} reached";
         if (row.FrameType == FrameType.Light && plan.Target is { } target && Site() is { } site)
         {
-            var altitude = Horizon.Altitude(target.Coordinates, DateTime.UtcNow, site);
-            var lowest = plan.MinAltitude ?? 0;
-            if (altitude < lowest) return plan.MinAltitude is null ? "it set below the horizon" : $"it sank below {lowest:0}°";
+            return Clear(target.Coordinates, DateTime.UtcNow, site, plan.MinAltitude ?? 0, _sites.ActiveSite?.HorizonLimit()) switch
+            {
+                Blocked.TooLow => plan.MinAltitude is null ? "it set below the horizon" : $"it sank below {plan.MinAltitude:0}°",
+                Blocked.Skyline => "it went behind your horizon",
+                _ => null,
+            };
         }
+        return null;
+    }
+
+    private enum Blocked { TooLow, Skyline }
+
+    /// <summary>
+    /// When a target that's behind the site's own horizon now comes out again, if it does before its time is up
+    /// (and without sinking too low first); null when it isn't behind the horizon, or won't be back in time.
+    /// </summary>
+    private DateTime? BackFromBehindSkyline(SequenceTargetPlan plan, SequenceRow row, DateTime stop)
+    {
+        if (row.FrameType != FrameType.Light || plan.Target is not { } target || Site() is not { } site) return null;
+        if (_sites.ActiveSite?.HorizonLimit() is not { } skyline) return null;
+        var lowest = plan.MinAltitude ?? 0;
+        var now = DateTime.UtcNow;
+        if (Clear(target.Coordinates, now, site, lowest, skyline) != Blocked.Skyline) return null;
+        var last = (stop < now.AddHours(12) ? stop : now.AddHours(12)).AddSeconds(-row.ExposureSeconds);
+        for (var t = now.AddMinutes(2); t < last; t = t.AddMinutes(2))
+            switch (Clear(target.Coordinates, t, site, lowest, skyline))
+            {
+                case null: return t;
+                case Blocked.TooLow: return null;
+            }
+        return null;
+    }
+
+    /// <summary>
+    /// Waits while the target is behind the horizon (guiding stopped, the mount still tracking it), until it comes out
+    /// or something needs the sequence: a pause, skipping the target, unsafe weather.
+    /// </summary>
+    private async Task WaitBehindSkylineAsync(string name, DateTime until, Action<string, string> report, CancellationToken ct)
+    {
+        _log.Info($"{name} is behind your horizon: waiting until it comes out, about {until.ToLocalTime():HH:mm}");
+        if (_guider.IsConnected && _guider.IsGuiding)
+        {
+            report("Waiting", "Stopping guiding");
+            await _guider.StopAsync(ct);
+        }
+        while (until - DateTime.UtcNow is { TotalSeconds: > 0 } left && !_skipTargetRequested && !WeatherUnsafe)
+        {
+            await PausePointAsync(report, ct);
+            report("Waiting", $"{name} is behind your horizon: out again about {until.ToLocalTime():HH:mm} (in {Describe(left)})");
+            await Task.Delay(left < TimeSpan.FromSeconds(5) ? left : TimeSpan.FromSeconds(5), ct);
+        }
+    }
+
+    /// <summary>
+    /// What stops a target being imaged at a moment: too low (below <paramref name="lowest"/>), behind the site's own
+    /// horizon (<paramref name="skyline"/>: the lowest altitude in each direction), or nothing (null).
+    /// </summary>
+    private static Blocked? Clear(EquatorialCoordinates j2000, DateTime utc, GeoLocation site, double lowest, Func<double, double>? skyline)
+    {
+        var (altitude, azimuth) = LocalHorizon.AltAz(j2000, utc, site);
+        if (altitude < lowest) return Blocked.TooLow;
+        if (skyline is not null && altitude < skyline(azimuth)) return Blocked.Skyline;
         return null;
     }
 

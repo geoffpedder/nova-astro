@@ -874,11 +874,18 @@ offers them: brightness, contrast, gain, exposure (turn *Auto exposure* to manua
 white balance, focus, power line frequency (match your mains, 50 or 60 Hz, to stop flicker under lights). They change
 straight away, are kept for that webcam and set again whenever it starts; **Reset to defaults** goes back.
 
+**Night boost** (beside the frame rate) sees in the dark without an infrared light: it averages the last 2, 5 or 10
+seconds of frames, which keeps the faint light and smooths the noise away, then brightens the result. It's worked
+out in your browser, so the mini PC does no more than usual, and each browser keeps its own choice. Anything moving
+blurs over those seconds (a slewing mount becomes a smear), so it's for checking the rig rather than watching it move.
+**Snapshot** saves the boosted picture while it's on. The webcam's own manual exposure and gain, turned up, add to it.
+
 It costs next to nothing: the webcam runs only while the tab or the popped-out window is open (it stops 10 s after
 nobody watches), and its frames are passed on as the webcam compresses them, without converting. A few things help:
 - **Plug it into a different USB port from the cameras.** A webcam on the same USB 2 hub as a USB 2 guide camera (the
   ASI120MM Mini) can take bandwidth it needs, and guide frames come late or not at all.
-- For seeing anything in the dark, use one with infrared night vision, or a dim red lamp.
+- For seeing anything in the dark: Night boost, a webcam with infrared night vision or a "starlight" sensor, or a
+  dim red lamp.
 - It needs `ffmpeg`, and `v4l-utils` for the controls (setup installs both; `nova doctor` checks them and lists the
   webcams it sees).
 

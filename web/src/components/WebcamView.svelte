@@ -4,6 +4,8 @@
   import { isCompact } from '../lib/uiLayout.svelte'
   import { liveStream, saveWebcamLayout, webcamLayout, webcamStreamUrl } from '../lib/webcam.svelte'
   import type { WebcamControl, WebcamControls, WebcamSettings, WebcamStatus } from '../lib/types'
+  import { boostChoices, loadBoost, saveBoost } from '../lib/nightBoost'
+  import WebcamBoost from './WebcamBoost.svelte'
 
   // The webcam on the mini PC, full size: for watching the rig from indoors. It streams only while this tab shows
   // (or the popped-out window does); NOVA stops the webcam a little after nobody watches.
@@ -73,9 +75,29 @@
     [1280, 720],
   ]
 
-  // Downloads a picture (the server names it by the time).
+  // Night boost: a few seconds of frames averaged and brightened in this browser, for a dark night without an IR
+  // light. Kept for this browser.
+  let boost = $state(loadBoost())
+  let boostCanvas = $state<HTMLCanvasElement>()
+  function setBoost(seconds: number) {
+    boost = seconds
+    saveBoost(seconds)
+  }
+
+  // Downloads a picture: the boosted one while Night boost is on, otherwise the webcam's own (named by the server).
   function snapshot() {
     const a = document.createElement('a')
+    if (boost && boostCanvas?.width) {
+      const stamp = new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')
+      boostCanvas.toBlob((blob) => {
+        if (!blob) return
+        a.href = URL.createObjectURL(blob)
+        a.download = `webcam-boosted-${stamp}.png`
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+      }, 'image/png')
+      return
+    }
     a.href = '/api/webcam/snapshot'
     a.download = ''
     a.click()
@@ -109,6 +131,10 @@
         {#each [1, 2, 5, 10, 15] as f (f)}<option value={f}>{f} fps</option>{/each}
       </select>
     {/if}
+    <select value={boost} onchange={(e) => setBoost(Number(e.currentTarget.value))} aria-label="Night boost"
+      title="Night boost: a few seconds of frames averaged and brightened, to see the rig on a dark night without an IR light (anything moving blurs)">
+      {#each boostChoices as b (b)}<option value={b}>{b ? `Night boost ${b} s` : 'Night boost off'}</option>{/each}
+    </select>
     <button class="secondary" onclick={snapshot} title="Save a picture from the webcam">Snapshot</button>
     {#if !isCompact()}
       <button class="secondary" class:on={webcamLayout.popped} aria-pressed={webcamLayout.popped} onclick={popOut} title="A small floating view that stays on screen over the other tabs">Pop out</button>
@@ -120,7 +146,9 @@
   <div class="body" class:with-controls={showControls}>
   <div class="view">
     <!-- The stream stays open while waiting or after a failure: NOVA keeps trying (a webcam plugged in starts by itself). -->
-    {#if src}{#key src}<img class="frame" class:hidden={status?.state === 'Error' || status?.state === 'Waiting'} {src} alt="The webcam's live view" use:liveStream />{/key}{/if}
+    {#if src && boost && status?.state !== 'Error' && status?.state !== 'Waiting'}
+      {#key src}<WebcamBoost {src} seconds={boost} bind:canvas={boostCanvas} />{/key}
+    {:else if src}{#key src}<img class="frame" class:hidden={status?.state === 'Error' || status?.state === 'Waiting'} {src} alt="The webcam's live view" use:liveStream />{/key}{/if}
     {#if status?.state === 'Error'}
       <p class="bad">{status.error}<br /><span class="muted small">Trying again every couple of seconds.</span></p>
     {:else if status?.state === 'Waiting'}

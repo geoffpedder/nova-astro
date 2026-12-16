@@ -6,6 +6,9 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Added
 
+- **Webcam Night boost:** the Webcam tab can average the last 2, 5 or 10 seconds of frames and brighten them, to see
+  the rig on a dark night without an infrared light. It's done in the browser, so the mini PC does no more work;
+  Snapshot saves the boosted picture.
 - **Asterion plate solving:** setup offers [Asterion](https://github.com/asterion-solver/asterion) as well as ASTAP
   (`nova setup --solver asterion`, and `--solver astap` to go back). It answers ASTAP's command line, so NOVA
   solves with it the same way, much faster when solving blind. NOVA's log and `nova doctor` name it.

@@ -68,7 +68,9 @@ async function send(path: string, body?: unknown): Promise<Response> {
 
 export const api = {
   // Targets and framing
-  searchTargets: (q: string, limit = 20) => get<TargetInfo[]>(`/api/targets/search?${query({ q, limit })}`),
+  /** `at`: the time the planets and the Moon are placed for (ms; now when null). */
+  searchTargets: (q: string, limit = 20, at: number | null = null) =>
+    get<TargetInfo[]>(`/api/targets/search?${query({ q, limit, at: at == null ? null : new Date(at).toISOString() })}`),
   /** at: the night then (planning ahead), in ms; tonight when not given. */
   tonight: (f: TonightFilters, limit = 150, at: number | null = null) =>
     get<TonightResult>(

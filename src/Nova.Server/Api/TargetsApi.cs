@@ -60,7 +60,7 @@ public static class TargetsApi
     public static void MapTargets(this RouteGroupBuilder api)
     {
         // Deep-sky objects and stars together: exact matches (of either) first, then the rest in catalog order.
-        api.MapGet("/targets/search", (string? q, int? limit) =>
+        api.MapGet("/targets/search", (string? q, int? limit, DateTimeOffset? at) =>
         {
             var n = Math.Clamp(limit ?? 20, 1, 100);
             var query = q ?? "";
@@ -69,8 +69,8 @@ public static class TargetsApi
                 .Select((o, i) => (Rank: o.Names.Any(x => DeepSkyCatalog.Normalize(x) == exactKey) ? 0 : 1, Order: i, Info: Info(o)));
             var stars = StarCatalog.Search(query, n)
                 .Select((s, i) => (Rank: s.Rank == 0 ? 0 : 1, Order: i + 1000, Info: Info(s.Star)));
-            // The planets and the Moon, where they are now (they move: the position is for this moment).
-            var now = DateTime.UtcNow;
+            // The planets and the Moon, where they are now, or at the time the chart shows (they move).
+            var now = When(at);
             var bodies = Planets.At(now).Select(pl => Info(pl))
                 .Append(MoonInfo(now))
                 .Where(b => exactKey.Length > 0 && DeepSkyCatalog.Normalize(b.Label).StartsWith(exactKey, StringComparison.Ordinal))

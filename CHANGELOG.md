@@ -28,6 +28,9 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Fixed
 
+- **The Moon and planets at another time:** with the Targets chart set to another time, searching for the Moon or a
+  planet placed it where it is now, not where it is then. The search now uses the chart's time, and a Moon or planet
+  that's already the target moves (with its frame) when the time changes.
 - **Running setup again:** `nova setup` no longer asks about PHD2 or the GSC catalogue when they're already
   installed, and leaves a NOVA built from its source as it is, instead of replacing it with the latest release
   (which could be older). With only plate solver options (`nova setup --solver asterion`) it changes just the

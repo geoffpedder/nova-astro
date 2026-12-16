@@ -194,9 +194,9 @@
   })
 
   /** Picks a target; from the lists (not the chart) the chart also turns to it and zooms to frame it. */
+  const targetName = (t: TargetInfo) => (t.commonName && t.group !== 'star' ? `${t.label} ${t.commonName}` : t.label)
   function select(t: TargetInfo, turn = true) {
-    const name = t.commonName && t.group !== 'star' ? `${t.label} ${t.commonName}` : t.label
-    s.target = { name, ra: t.raHours, dec: t.decDegrees, info: t }
+    s.target = { name: targetName(t), ra: t.raHours, dec: t.decDegrees, info: t }
     s.centre = null
     matchNote = null
     if (turn) {
@@ -309,6 +309,7 @@
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   $effect(() => {
     const q = query.trim()
+    const at = planAt // the Moon and planets where they are at the chart's time
     clearTimeout(searchTimer)
     if (!q) {
       results = []
@@ -316,11 +317,31 @@
     }
     searchTimer = setTimeout(async () => {
       try {
-        results = await api.searchTargets(q, 30)
+        results = await api.searchTargets(q, 30, at)
       } catch (e) {
         nova.error = (e as Error).message
       }
     }, 200)
+  })
+
+  // A Moon or planet target moves with the chart's time: placed again for each time picked (the frame with it, unless
+  // it was moved off the target).
+  let moved = 0
+  $effect(() => {
+    const at = planAt
+    const target = untrack(() => s.target)
+    if (target?.info?.group !== 'planet') return
+    const asked = ++moved
+    const timer = setTimeout(async () => {
+      try {
+        const found = (await api.searchTargets(target.info!.label, 5, at)).find((t) => t.label === target.info!.label)
+        if (!found || asked !== moved || untrack(() => s.target) !== target) return
+        s.target = { ...target, name: targetName(found), ra: found.raHours, dec: found.decDegrees, info: found }
+      } catch {
+        // keeps where it was
+      }
+    }, 150)
+    return () => clearTimeout(timer)
   })
 
   let tonight = $state<TargetInfo[]>([])
@@ -450,7 +471,7 @@
     void (async () => {
       let info: TargetInfo | null = null
       try {
-        const found = await api.searchTargets(request.name, 5)
+        const found = await api.searchTargets(request.name, 5, untrack(() => planAt))
         info = found.find((t) => separation({ ra: t.raHours, dec: t.decDegrees }, { ra: request.ra, dec: request.dec }) < 0.2) ?? null
       } catch {
         // offline catalogue unavailable: Stellarium's own name will do

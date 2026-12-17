@@ -4,6 +4,8 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-17
+
 ### Added
 
 - **Your own INDI server:** `nova setup --own-indi [HOST:PORT]` makes NOVA use an INDI server you already run (your own
@@ -818,7 +820,9 @@ The first release: ready-made downloads for 64-bit PCs (`linux-x64`) and the Ras
 - **Stellarium:** take its selection, act as its telescope, and turn its Oculars frame to the camera's angle.
 - **The mini PC:** restart and shut down from the page, network status, night mode.
 
-[Unreleased]: https://github.com/geoffpedder/nova-astro/compare/v0.4.5...HEAD
+[Unreleased]: https://github.com/geoffpedder/nova-astro/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.5.1
+[0.5.0]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.5.0
 [0.4.5]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.4.5
 [0.4.4]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.4.4
 [0.4.3]: https://github.com/geoffpedder/nova-astro/releases/tag/v0.4.3

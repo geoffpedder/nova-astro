@@ -4,6 +4,8 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
 ### Added
 
 - **Curved horizons:** in a site's Horizon editor, a point's handles can be dragged out to bend the skyline smoothly
@@ -44,6 +46,10 @@ What changed in each release. The newest is first. A release's section here beco
   `hostname` command, which Arch doesn't install by default. They use `uname -n` now.
 - **StellarMate OS:** `setup.sh` stops with an explanation on systems built on Arch that don't use Arch's own
   packages (no `[core]` in `/etc/pacman.conf`), instead of failing with "target not found" for every package.
+- **Loading the profile in use again:** after starting other drivers, picking the profile marked in use did nothing.
+  It now has a **Load again** button, which goes back to exactly that profile's drivers and devices.
+- **Compact layout buttons:** the zoom and Solve buttons on the Image view have labels (Zoom/Fit, Solve), and the
+  Solve tooltips no longer name ASTAP, since it may be Asterion doing the solving.
 
 ## [0.4.5] - 2026-12-13
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Info from './Info.svelte'
   import { ask } from '../lib/confirm.svelte'
   import { api } from '../lib/api'
   import { act, nick, nova } from '../lib/state.svelte'
@@ -111,12 +112,15 @@
   const unsaved = $derived(
     !existing || label.trim() !== existing.name || focalLength !== existing.focalLength || aperture !== existing.aperture,
   )
-  const summary = $derived(
+  // The optics in one line. The guide scope leaves out its preset's name to fit; the tooltip has the lot.
+  const optics = $derived(
     info?.activePreset
-      ? `${info.activePreset}: ${info.focalLength} mm f/${info.focalRatio?.toFixed(1)}` +
+      ? `${info.focalLength} mm f/${info.focalRatio?.toFixed(1)}` +
           (info.imageScale ? `, ${(info.imageScale * (isImagingCamera ? binning : 1)).toFixed(2)}″/px` : '')
-      : 'not set',
+      : '',
   )
+  const fullSummary = $derived(info?.activePreset ? `${info.activePreset}: ${optics}` : 'not set')
+  const summary = $derived(info?.activePreset ? (imaging ? fullSummary : optics) : 'not set')
 
   function chooseCamera(name: string) {
     if (name === AddCamera) {
@@ -154,7 +158,7 @@
 <div class="optics">
   <button class="toggle" aria-expanded={open} onclick={() => (open = !open)}>
     <span class="chevron" class:closed={!open} aria-hidden="true">▾</span>
-    {title} <span class="muted summary">{summary}</span>
+    {title} <span class="muted summary" title={fullSummary}>{summary}</span>
   </button>
 
   {#if open}
@@ -169,10 +173,8 @@
           <button disabled={!newCamera.trim()} onclick={addCamera}>Add</button>
           {#if cameras.length > 0}<button class="secondary" onclick={() => (adding = false)}>Cancel</button>{/if}
         </div>
-        <p class="muted hint">
-          The name its driver gives it, which Equipment shows once it's plugged in. What the camera reports when it first
-          connects replaces anything typed in here.
-        </p>
+        <p class="hint"><Info>The name its driver gives it, which Equipment shows once it's plugged in. What the camera reports when it
+          first connects replaces anything typed in here.</Info></p>
       </div>
     {:else}
       <label class="wide">
@@ -189,7 +191,8 @@
     {/if}
 
     <label class="wide">
-      Preset
+      <span>Preset <Info>The preset marked ✓ is sent to the driver whenever this camera connects (also when PHD2 connects it).
+        Presets are shared by every camera: pick the same one for a camera on the same telescope.</Info></span>
       <select value={target ?? ''} onchange={(e) => choosePreset(e.currentTarget.value)} title="Picking a preset makes it the one in use">
         {#each presets as p (p.name)}
           <option value={p.name}
@@ -223,13 +226,14 @@
     {#if existing && sharedWith}
       <p class="muted hint">Shared with {sharedWith}: changes apply there too.</p>
     {/if}
-    <p class="muted hint">
-      The preset marked ✓ is sent to the driver whenever this camera connects (also when PHD2 connects it). Presets are
-      shared by every camera: pick the same one for a camera on the same telescope.
-    </p>
 
     {#if info && !adding}
-      <h4 class="sub">Sensor</h4>
+      <h4 class="sub">Sensor
+        <Info>{#if info.connected}This camera's driver doesn't report its sensor (DSLRs and mirrorless cameras don't), and won't take a
+          frame without one: NOVA gives it this. Find the size in pixels and the pixel size on the maker's page.{:else}{sensorText
+            ? 'As last seen, or typed in.'
+            : "Type it in from the maker's page, for framing and the image scale."} When the camera connects, what it reports is used
+          (a DSLR's driver doesn't report one, so it's given this).{/if}</Info></h4>
       {#if info.connected && info.sensorFromCamera}
         <p class="muted derived mono">{sensorText ?? 'size not reported'}{info.pixelSize ? `, ${info.pixelSize} µm pixels` : ''} (from the camera)</p>
       {:else}
@@ -241,21 +245,12 @@
         <div class="row actions">
           <button class="secondary" disabled={!sensorValid || !sensorChanged} onclick={saveSensor}>Save sensor</button>
         </div>
-        {#if info.connected}
-          <p class="muted hint">
-            This camera's driver doesn't report its sensor (DSLRs and mirrorless cameras don't), and won't take a frame
-            without one: NOVA gives it this. Find the size in pixels and the pixel size on the maker's page.
-          </p>
-        {:else}
-          <p class="muted hint">
-            {sensorText ? 'As last seen, or typed in.' : 'Type it in from the maker\'s page, for framing and the image scale.'} When
-            the camera connects, what it reports is used (a DSLR's driver doesn't report one, so it's given this).
-          </p>
-        {/if}
       {/if}
 
       {#if !info.connected}
-        <h4 class="sub">When it connects</h4>
+        <h4 class="sub">When it connects
+          <Info>{info.builtInDefaults ? "NOVA's own for a ZWO camera until you choose. " : ''}Set on the camera every time it
+            connects; empty leaves the driver's own.</Info></h4>
         <div class="fields">
           <label>Gain<input type="number" min="0" step="1" bind:value={gain} placeholder="driver's" /></label>
           <label>Offset<input type="number" min="0" step="1" bind:value={offset} placeholder="driver's" /></label>
@@ -263,10 +258,6 @@
         <div class="row actions">
           <button class="secondary" disabled={!gainChanged} onclick={saveGain}>Save gain and offset</button>
         </div>
-        <p class="muted hint">
-          {info.builtInDefaults ? 'NOVA\'s own for a ZWO camera until you choose. ' : ''}Set on the camera every time it connects;
-          empty leaves the driver's own.
-        </p>
       {/if}
 
       {#if !info.present}
@@ -277,10 +268,11 @@
 </div>
 
 <style>
+  /* Spaced like the folds above it (Fold.svelte), so a column of folded sections lines up evenly. */
   .optics {
     border-top: 1px solid var(--panel-border);
-    padding: 8px 0;
-    margin-bottom: 8px;
+    padding-top: 8px;
+    margin: 10px 0 8px;
   }
   .toggle {
     all: unset;
@@ -291,6 +283,7 @@
     width: 100%;
     font-size: 13px;
     font-weight: 600;
+    white-space: nowrap;
   }
   .toggle:focus-visible {
     outline: 2px solid var(--accent);
@@ -308,6 +301,9 @@
     font-size: 12px;
     margin-left: auto;
     text-align: right;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   label {
     display: grid;

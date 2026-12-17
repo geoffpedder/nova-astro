@@ -4,6 +4,23 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Changed
+
+- **A tidier sidebar:** the equipment panels open for the tabs they're used with and fold to one line for the others
+  (a hand-opened or folded panel stays so on that tab). The Mount panel's set-once settings (Sun protection, settle,
+  the site) are folded under Settings with a one-line summary, everything for Stellarium (From Stellarium included) is
+  in its own folded section, and the position reads more compactly
+  (RA and Dec side by side).
+  Panel headers show only what tells you something (parked, the filter in use, the focuser's position, the camera's
+  temperature), not "Not connected" or "Ready". Help text is behind a small ⓘ. NOVA's guider folds its camera and
+  profile, and its calibration, to one line each, puts Loop, Calibrate, Guide and Stop on one row with the RMS and
+  graph under it, puts the exposure, binning and gain under Guide camera settings, and the RMS figures show once there are guide
+  steps. The Camera panel puts the exposure first, with
+  Cooling and Settings folded below it. The Focuser panel puts **Autofocus** right under the position, with its
+  settings, filter offsets and saved positions folded below. On the Image tab, the frame's numbers fold into **Image stats**,
+  whose folded line still shows the HFR and star count. The Guider panel no longer has a Dither button (sequences dither; the Guiding tab still can). The Guiding tab's side column folds the Assistant's result,
+  the calibration, PEC and backlash, and the guide logs to one line each.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

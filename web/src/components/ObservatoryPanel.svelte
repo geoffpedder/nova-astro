@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Info from './Info.svelte'
   // The observatory around the telescope: its roof (a roll-off roof, or a dome's shutter) and its weather station.
   // A sequence opens and closes the roof itself and closes up when the weather turns; this is for doing it by hand.
   import { api } from '../lib/api'
@@ -35,22 +36,39 @@
   const format = (value: number) => (Math.abs(value) >= 100 || Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1))
 </script>
 
-<Panel id="observatory" title="Observatory" kind="observatory">
+<Panel id="observatory" title="Observatory" kind="observatory" compactBadge={false} follows={['sequence', 'webcam']}>
   {#snippet badge()}
     {#if headerWeather && weather}
       <span class="badge {safetyClass(weather.safety)}">{safetyWords[weather.safety]}</span>
-    {:else if roof}
-      <span class="badge {roofReady ? roofClass(roof.state) : 'muted'}">{roofReady ? roofWords[roof.state] : 'Not connected'}</span>
-    {:else if weather}
-      <span class="badge {weatherReady ? safetyClass(weather.safety) : 'muted'}">{weatherReady ? safetyWords[weather.safety] : 'Not connected'}</span>
+    {:else if roof && roofReady}
+      <span class="badge {roofClass(roof.state)}">{roofWords[roof.state]}</span>
+    {:else if weather && weatherReady}
+      <span class="badge {safetyClass(weather.safety)}">{safetyWords[weather.safety]}</span>
     {/if}
   {/snippet}
+
+  {#if (roof && roofReady) || (weather && weatherReady)}
+    <!-- Roof and weather at a glance; the controls for each are below. -->
+    <div class="readout">
+      {#if roof && roofReady}
+        <div class="reading">
+          <span class="label">Roof</span>
+          <span class="big mono {roofClass(roof.state)}">{roofWords[roof.state]}</span>
+        </div>
+      {/if}
+      {#if weather && weatherReady}
+        <div class="reading right">
+          <span class="label">Weather</span>
+          <span class="big mono {safetyClass(weather.safety)}">{safetyWords[weather.safety]}</span>
+        </div>
+      {/if}
+    </div>
+  {/if}
 
   <h4>Roof</h4>
   <DevicePicker kind="Dome" disabled={moving} />
   {#if roof && roofReady}
     <div class="row">
-      {#if headerWeather}<span class="badge {roofClass(roof.state)}">{roofWords[roof.state]}</span>{/if}
       <span class="spacer"></span>
       {#if moving}
         <button class="secondary" onclick={() => act(() => api.roofAbort())} title="Stop the roof where it is">Stop</button>
@@ -75,11 +93,8 @@
   <h4>Weather</h4>
   <DevicePicker kind="Weather" />
   {#if weather && weatherReady}
-    {#if !headerWeather || weather.why}
-      <div class="row">
-        {#if !headerWeather}<span class="badge {safetyClass(weather.safety)}">{safetyWords[weather.safety]}</span>{/if}
-        {#if weather.why}<span class="muted why">{weather.why}</span>{/if}
-      </div>
+    {#if weather.why}
+      <div class="row"><span class="muted why">{weather.why}</span></div>
     {/if}
     {#if weather.readings.length > 0}
       <table class="readings">
@@ -108,17 +123,62 @@
     <p class="muted hint">Not connected.</p>
   {/if}
 
-  <p class="muted hint">
-    {#if running}
-      A sequence is running: it closes up by itself if the weather turns unsafe.
-    {:else}
-      A sequence opens the roof before its first target, closes up when the weather turns unsafe and opens again once
-      it's safe, and closes the roof at the end (the Plan's settings). The roof only closes with the mount parked.
-    {/if}
-  </p>
+  {#if running}
+    <p class="muted hint">A sequence is running: it closes up by itself if the weather turns unsafe.</p>
+  {:else}
+    <p class="hint"><Info label="In a sequence">A sequence opens the roof before its first target, closes up when the weather turns unsafe and
+      opens again once it's safe, and closes the roof at the end (the Plan's settings). The roof only closes with the
+      mount parked.</Info></p>
+  {/if}
 </Panel>
 
 <style>
+  /* Status box, styled like the mount's position. */
+  .readout {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px 7px;
+    margin: 2px 0 8px;
+    background: rgb(0 0 0 / 0.35);
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.6),
+      inset 0 0 0 1px rgb(255 255 255 / 0.04);
+  }
+  .reading {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .reading.right {
+    text-align: right;
+    margin-left: auto;
+  }
+  .label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .big {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .big.ok {
+    color: var(--ok);
+  }
+  .big.warn {
+    color: var(--warn);
+  }
+  .big.danger {
+    color: var(--danger);
+  }
+  .big.muted {
+    color: var(--text);
+  }
   h4 {
     margin: 10px 0 6px;
     font-size: 11px;

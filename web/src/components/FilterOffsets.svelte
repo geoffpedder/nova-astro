@@ -6,6 +6,7 @@
   import { currentWheel } from '../lib/filters'
   import { act, nova } from '../lib/state.svelte'
   import type { FocusOffsetsInfo } from '../lib/types'
+  import Fold from './Fold.svelte'
 
   let { focuser, offsets, away = false }: { focuser: string; offsets: FocusOffsetsInfo | null; away?: boolean } = $props()
 
@@ -16,7 +17,7 @@
   const measuring = $derived(info?.measuring?.running ?? false)
   const cameraReady = $derived(!!nova.status?.camera?.connected)
 
-  let open = $state(false)
+  let open = $state<boolean | undefined>(undefined)
   let editing = $state(false)
   let enabled = $state(false)
   let reference = $state<string | null>(null)
@@ -56,7 +57,7 @@
   }
 
   const known = $derived(filters.filter((f) => info?.offsets[f] != null))
-  const summary = $derived(
+  const summaryText = $derived(
     !info || known.length === 0
       ? 'none yet'
       : `${info.enabled ? 'on' : 'off'}: ${known.map((f) => `${f} ${signed(info.offsets[f])}`).join(', ')}`,
@@ -64,13 +65,9 @@
   const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 </script>
 
-<div class="offsets">
-  <button class="toggle" aria-expanded={open} onclick={() => (open = !open)}>
-    <span class="chevron" class:closed={!open} aria-hidden="true">▾</span>
-    Filter offsets <span class="muted summary">{summary}</span>
-  </button>
-
-  {#if open}
+<!-- A fold like the panel's others: the summary says whether offsets are on and what they are. -->
+<Fold id={away ? 'focuser-offsets-away' : 'focuser-offsets'} title="Filter offsets" bind:open>
+  {#snippet summary()}{summaryText}{/snippet}
     <p class="muted hint">
       Filters focus at slightly different positions. With offsets on, changing filter (by hand or in a sequence) moves the
       focuser by the difference, so a sequence needn't refocus after every filter change.
@@ -131,34 +128,9 @@
         {/if}
       </div>
     {/if}
-  {/if}
-</div>
+</Fold>
 
 <style>
-  .offsets {
-    margin-top: 12px;
-  }
-  .toggle {
-    all: unset;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-  }
-  .toggle:focus-visible {
-    outline: 2px solid var(--accent);
-  }
-  .chevron {
-    font-size: 10px;
-    transition: transform 0.15s;
-  }
-  .chevron.closed {
-    transform: rotate(-90deg);
-  }
-  .summary {
-    font-size: 11px;
-  }
   .hint,
   .message {
     font-size: 11px;

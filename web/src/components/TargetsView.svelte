@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fold from './Fold.svelte'
   import TimeInput from './TimeInput.svelte'
   import { clockHM } from '../lib/clock'
   import { tick, untrack } from 'svelte'
@@ -638,7 +639,20 @@
         <button class="secondary panel-toggle" class:on={s.show.picker} aria-pressed={s.show.picker} onclick={() => (s.show.picker = !s.show.picker)}
           title="Search and tonight's best targets">☰ Targets</button
         >
-        <div class="segmented" role="group" aria-label="Chart orientation">
+        <!-- The panel toggles sit together at the start, so a narrow window wraps the chart's own controls instead. -->
+        <span class="panel-buttons">
+        {#if curve && centre}
+          <button class="secondary panel-toggle" class:on={s.show.altitude} aria-pressed={s.show.altitude} onclick={() => (s.show.altitude = !s.show.altitude)}
+            title="The target's altitude through the night">Altitude</button
+          >
+        {/if}
+        {#if centre}
+          <button class="secondary panel-toggle" class:on={s.show.controls} aria-pressed={s.show.controls} onclick={() => (s.show.controls = !s.show.controls)}
+            title="Camera, rotation, mosaic, slew and centre">Framing</button
+          >
+        {/if}
+        </span>
+        <div class="switch" class:right={s.chart.mode === 'equatorial'} role="group" aria-label="Chart orientation">
           <button
             class:on={s.chart.mode === 'horizon'}
             disabled={!site}
@@ -737,20 +751,6 @@
           <option value="none">Sky: stars only</option>
         </select>
         <OfflineSky />
-        <span class="spacer"></span>
-        <!-- Together, so a narrow window wraps them as a pair. -->
-        <span class="panel-buttons">
-        {#if curve && centre}
-          <button class="secondary panel-toggle" class:on={s.show.altitude} aria-pressed={s.show.altitude} onclick={() => (s.show.altitude = !s.show.altitude)}
-            title="The target's altitude through the night">Altitude</button
-          >
-        {/if}
-        {#if centre}
-          <button class="secondary panel-toggle" class:on={s.show.controls} aria-pressed={s.show.controls} onclick={() => (s.show.controls = !s.show.controls)}
-            title="Camera, rotation, mosaic, slew and centre">Framing</button
-          >
-        {/if}
-        </span>
       </div>
       <div class="side left">
         {#if s.show.picker}
@@ -886,8 +886,8 @@
               </span>
             </label>
 
-            <fieldset>
-              <legend>Mosaic</legend>
+            <Fold id="targets-mosaic" title="Mosaic">
+              {#snippet summary()}{s.columns * s.rows > 1 ? `${s.columns} × ${s.rows} panels, ${Math.round(s.overlap * 100)}% overlap` : 'single frame'}{/snippet}
               <span class="inline">
                 <input type="number" min="1" max="8" bind:value={s.columns} aria-label="Columns" /> ×
                 <input type="number" min="1" max="8" bind:value={s.rows} aria-label="Rows" /> panels,
@@ -901,7 +901,7 @@
                   aria-label="Overlap percent"
                 />% overlap
               </span>
-            </fieldset>
+            </Fold>
 
             <span class="inline">
               <button class="secondary" disabled={!s.centre} onclick={() => (s.centre = null)} title="Put the frame back on the target">Frame on target</button>
@@ -929,15 +929,17 @@
               </p>
             {/if}
             <div class="actions">
-              <button
-                disabled={!mountReady || !!mountLock() || planning}
-                onclick={() => !planning && act(() => api.slew(centreRa, centreDec))}
-                title={planLock ?? mountLock() ?? 'GoTo the frame centre'}>Slew</button
-              >
+              <!-- Centre is the usual choice; plain Slew is for when plate solving can't help. -->
               <button
                 disabled={!mountReady || !!mountLock() || planning}
                 onclick={() => !planning && act(() => api.center(centreRa, centreDec))}
                 title={planLock ?? mountLock() ?? 'GoTo, then plate solve and correct until the frame centre is centred'}>Centre</button
+              >
+              <button
+                class="secondary"
+                disabled={!mountReady || !!mountLock() || planning}
+                onclick={() => !planning && act(() => api.slew(centreRa, centreDec))}
+                title={planLock ?? mountLock() ?? 'GoTo the frame centre, without plate solving'}>Slew</button
               >
               <button
                 class="secondary"
@@ -1229,10 +1231,6 @@
     color: var(--accent);
     border-color: var(--accent);
   }
-  .spacer {
-    flex: 1;
-    pointer-events: none !important;
-  }
   .search {
     width: 100%;
   }
@@ -1353,23 +1351,47 @@
     display: flex;
     gap: 6px;
   }
-  .segmented {
-    display: flex;
+  /* Horizon / Equatorial as a switch: a recessed track with a thumb that slides to the chosen side. */
+  .switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.45);
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.6),
+      inset 0 0 0 1px rgb(255 255 255 / 0.05);
   }
-  .segmented button {
-    border-radius: 0;
+  .switch::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 2px;
+    width: calc(50% - 2px);
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+    transition: transform 0.18s ease;
+  }
+  .switch.right::before {
+    transform: translateX(100%);
+  }
+  .switch button {
+    position: relative;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    padding: 4px 12px;
     color: var(--muted);
-    border: 1px solid var(--panel-border);
+    transition: color 0.18s;
   }
-  .segmented button:first-child {
-    border-radius: var(--radius) 0 0 var(--radius);
+  .switch button.on {
+    color: var(--accent-text);
   }
-  .segmented button:last-child {
-    border-radius: 0 var(--radius) var(--radius) 0;
-  }
-  .segmented button.on {
-    color: var(--accent);
-    border-color: var(--accent);
+  .switch button:not(.on):not(:disabled):hover {
+    color: var(--text);
   }
   .layers {
     position: relative;
@@ -1443,16 +1465,6 @@
   .inline input[type='range'] {
     flex: 1;
     min-width: 120px;
-  }
-  fieldset {
-    border: 1px solid var(--panel-border);
-    border-radius: var(--radius);
-    padding: 6px 8px;
-    margin: 0;
-  }
-  legend {
-    font-size: 12px;
-    color: var(--muted);
   }
   .solve {
     display: flex;

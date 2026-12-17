@@ -7,7 +7,9 @@
   import DevicePicker from './DevicePicker.svelte'
   import FilterOffsets from './FilterOffsets.svelte'
   import type { AutofocusSettings } from '../lib/types'
+  import Fold from './Fold.svelte'
   import Panel from './Panel.svelte'
+  import { untrack } from 'svelte'
 
   const focuser = $derived(nova.status?.focuser)
   // With the focuser away, its filter offsets can still be typed in (for the wheel NOVA remembers).
@@ -63,23 +65,29 @@
   const run = $derived(af?.last ?? null)
   const afRunning = $derived(af?.running ?? false)
   const cameraReady = $derived(nova.status?.camera?.connected ?? false)
-  let editing = $state(false)
+  // The settings fold edits a copy, filled from the server's settings whenever the fold opens.
+  let settingsOpen = $state(false)
   let draft = $state<AutofocusSettings>({ stepSize: 100, stepsPerSide: 4, exposureSeconds: 3, backlash: 0, approach: 'Inward' })
-  function editSettings() {
-    if (af) draft = { ...af.settings }
-    editing = !editing
+  $effect(() => {
+    if (settingsOpen) resetDraft()
+  })
+  function resetDraft() {
+    const current = untrack(() => af?.settings)
+    if (current) draft = { ...current }
   }
   async function saveSettings() {
-    if (await act(() => api.autofocusSettings({ ...draft }))) editing = false
+    await act(() => api.autofocusSettings({ ...draft }))
   }
+  const draftChanged = $derived(
+    !!af && (Object.keys(draft) as (keyof AutofocusSettings)[]).some((k) => draft[k] !== af.settings[k]),
+  )
+  const presetHere = $derived(focuser?.presets?.find((p) => p.position === focuser?.position))
 </script>
 
-<Panel id="focuser" title="Focuser" kind="focuser">
+<Panel id="focuser" title="Focuser" kind="focuser" compactBadge={false} follows={['image', 'sequence']}>
   {#snippet badge()}
-    {#if focuser}
-      <span class="badge {moving ? 'warn' : ready ? 'ok' : 'muted'}">
-        {moving ? 'Moving' : ready ? 'Ready' : 'Not connected'}
-      </span>
+    {#if focuser && ready}
+      <span class="badge {moving ? 'warn' : 'muted'}" title="Position">{moving ? 'Moving' : focuser.position.toLocaleString()}</span>
     {/if}
   {/snippet}
 
@@ -89,15 +97,53 @@
     <p class="muted">No focuser found. Is its driver in /etc/nova/indi.env?</p>
     {#if away && hasWheel}<FilterOffsets focuser={away.focuser} offsets={away.offsets} away />{/if}
   {:else}
-    <div class="readout mono">
-      {#if focuser.canMoveAbsolute}
-        <span class="position">{focuser.position.toLocaleString()}</span>
-        <span class="muted">/ {focuser.maxPosition.toLocaleString()}</span>
-      {:else}
-        <span class="muted">Relative focuser (no position)</span>
+    <div class="readout">
+      <div class="reading">
+        <span class="label">Position</span>
+        {#if focuser.canMoveAbsolute}
+          <span class="value mono">{focuser.position.toLocaleString()}<span class="of">/ {focuser.maxPosition.toLocaleString()}</span></span>
+        {:else}
+          <span class="value muted">relative, no position</span>
+        {/if}
+      </div>
+      {#if focuser.temperature != null}
+        <div class="reading right">
+          <span class="label">Temp</span>
+          <span class="value mono">{focuser.temperature.toFixed(1)} °C</span>
+        </div>
       {/if}
-      {#if focuser.temperature != null}<span class="muted temp">{focuser.temperature.toFixed(1)} °C</span>{/if}
     </div>
+
+    {#if focuser.canMoveAbsolute && af}
+      <!-- Autofocus first: it's what's used most. -->
+      <div class="autofocus">
+        {#if afRunning}
+          <button class="danger wide" onclick={() => act(api.autofocusCancel)}>Cancel autofocus</button>
+        {:else}
+          <button
+            class="wide"
+            disabled={!ready || moving || !cameraReady}
+            title={cameraReady
+              ? `Measure HFR at ${2 * af.settings.stepsPerSide + 1} positions ${af.settings.stepSize} steps apart and move to the best`
+              : 'Connect a camera first'}
+            onclick={() => act(api.autofocus)}>Autofocus</button
+          >
+        {/if}
+        {#if run}
+          <p class="af-message" class:ok={run.succeeded === true} class:bad={run.succeeded === false}>
+            {run.running ? '⏳ ' : run.succeeded ? '✓ ' : '✗ '}{run.message}
+          </p>
+          <AutofocusChart points={run.points} fit={run.fit} best={run.bestPosition} />
+          {#if run.fit}
+            <p class="muted fit">
+              {#if run.startHfr != null}Started at {run.startPosition} (HFR {run.startHfr.toFixed(2)}).{/if}
+              Curve minimum at {run.fit.bestPosition}, HFR {run.fit.bestHfr.toFixed(2)} px (fit R² {run.fit.rSquared.toFixed(3)}){#if run.temperature != null || run.filter}, with
+                {[run.temperature != null ? `${run.temperature.toFixed(1)} °C` : null, run.filter ? `the ${run.filter} filter` : null].filter(Boolean).join(' and ')}{/if}.
+            </p>
+          {/if}
+        {/if}
+      </div>
+    {/if}
 
     <div class="row steps">
       <button disabled={!ready || moving} onclick={() => move(-1)} title="Move in by {step} steps">◀ In</button>
@@ -135,149 +181,142 @@
       <button class="danger" disabled={!ready} onclick={() => act(api.focuserHalt)}>Halt</button>
     </div>
 
-    {#if focuser.canMoveAbsolute}
-      <div class="presets">
-        {#each focuser.presets as p (p.name)}
-          <div class="preset" class:here={p.position === focuser.position}>
-            <span class="preset-name" title={p.name}>{p.name}</span>
-            <span class="mono muted">{p.position.toLocaleString()}</span>
-            <button
-              class="secondary small"
-              disabled={!ready || moving || p.position === focuser.position}
-              title="Move the focuser to {p.position}"
-              onclick={() => act(() => api.focuserMove(p.position))}>Go</button
-            >
-            <button
-              class="secondary small icon"
-              disabled={!ready || moving || p.position === focuser.position}
-              title="Set this preset to the current position (e.g. after autofocus)"
-              onclick={() => updatePreset(p.name)}>⟳</button
-            >
-            <button class="secondary small icon" title="Delete this preset" onclick={() => deletePreset(p.name)}>✕</button>
-          </div>
-        {/each}
-        <div class="row">
-          <input
-            class="preset-input"
-            placeholder="Name, e.g. Askar 71F + reducer"
-            maxlength="60"
-            bind:value={presetName}
-            disabled={!ready}
-            aria-label="Preset name"
-            onkeydown={(e) => e.key === 'Enter' && savePreset()}
-          />
-          <button
-            class="secondary"
-            disabled={!ready || moving || !presetName.trim()}
-            title="Remember the current position ({focuser.position}) under this name"
-            onclick={savePreset}>Save position</button
-          >
-        </div>
-      </div>
-    {/if}
-
     {#if focuser.canMoveAbsolute && af}
-      <div class="autofocus">
+      <Fold id="focuser-af-settings" title="Autofocus settings" bind:open={settingsOpen}>
+        {#snippet summary()}{af.settings.stepSize} × {af.settings.stepsPerSide} each side, {af.settings.exposureSeconds} s{af.settings.backlash
+            ? `, backlash ${af.settings.backlash}`
+            : ''}{/snippet}
+        <fieldset class="af-settings" disabled={afRunning}>
+          <label title="Focuser steps between measurements: the outer points should be clearly blurred">
+            Step size
+            <input type="number" min="1" bind:value={draft.stepSize} />
+          </label>
+          <label title="Measurements either side of the current position">
+            Steps each side
+            <input type="number" min="2" max="10" bind:value={draft.stepsPerSide} />
+          </label>
+          <label title="Exposure per measurement">
+            Exposure (s)
+            <input type="number" min="0" step="0.5" bind:value={draft.exposureSeconds} />
+          </label>
+          <label title="Every focuser move (autofocus, filter offsets, In/Out, Go to) arrives from the same direction: one that would arrive the other way goes this many steps past and comes back, taking up the gears' slack. 0 = off (the EAF rarely needs it)">
+            Backlash (all moves)
+            <input type="number" min="0" bind:value={draft.backlash} />
+          </label>
+          <label title="The direction every move finishes in: inward usually; outward if the focuser's load (a heavy camera, the scope pointing high) pushes it in">
+            Final approach
+            <select bind:value={draft.approach} disabled={!draft.backlash}>
+              <option value="Inward">Inward</option>
+              <option value="Outward">Outward</option>
+            </select>
+          </label>
+        </fieldset>
         <div class="row">
-          {#if afRunning}
-            <button class="danger" onclick={() => act(api.autofocusCancel)}>Cancel autofocus</button>
-          {:else}
-            <button
-              disabled={!ready || moving || !cameraReady}
-              title={cameraReady
-                ? `Measure HFR at ${2 * af.settings.stepsPerSide + 1} positions ${af.settings.stepSize} steps apart and move to the best`
-                : 'Connect a camera first'}
-              onclick={() => act(api.autofocus)}>Autofocus</button
-            >
-          {/if}
-          <button
-            class="secondary gear"
-            disabled={afRunning}
-            aria-expanded={editing}
-            title="Autofocus settings"
-            onclick={editSettings}>⚙</button
-          >
-          <span class="muted summary">
-            {af.settings.stepSize} steps × {af.settings.stepsPerSide} each side, {af.settings.exposureSeconds} s exposures{af.settings.backlash
-              ? `, backlash ${af.settings.backlash} (${af.settings.approach.toLowerCase()})`
-              : ''}
-          </span>
+          <div class="spacer"></div>
+          <button class="secondary" disabled={!draftChanged} onclick={resetDraft}>Undo</button>
+          <button disabled={!draftChanged || afRunning} onclick={saveSettings}>Save</button>
         </div>
+      </Fold>
+    {/if}
+    {#if focuser.canMoveAbsolute && hasWheel}<FilterOffsets focuser={focuser.name} offsets={focuser.offsets} away={!focuser.connected} />{/if}
 
-        {#if editing}
-          <div class="af-settings">
-            <label title="Focuser steps between measurements: the outer points should be clearly blurred">
-              Step size
-              <input type="number" min="1" bind:value={draft.stepSize} />
-            </label>
-            <label title="Measurements either side of the current position">
-              Steps each side
-              <input type="number" min="2" max="10" bind:value={draft.stepsPerSide} />
-            </label>
-            <label title="Exposure per measurement">
-              Exposure (s)
-              <input type="number" min="0" step="0.5" bind:value={draft.exposureSeconds} />
-            </label>
-            <label title="Every focuser move (autofocus, filter offsets, In/Out, Go to) arrives from the same direction: one that would arrive the other way goes this many steps past and comes back, taking up the gears' slack. 0 = off (the EAF rarely needs it)">
-              Backlash (all moves)
-              <input type="number" min="0" bind:value={draft.backlash} />
-            </label>
-            <label title="The direction every move finishes in: inward usually; outward if the focuser's load (a heavy camera, the scope pointing high) pushes it in">
-              Final approach
-              <select bind:value={draft.approach} disabled={!draft.backlash}>
-                <option value="Inward">Inward</option>
-                <option value="Outward">Outward</option>
-              </select>
-            </label>
-          </div>
+    {#if focuser.canMoveAbsolute}
+      <Fold id="focuser-presets" title="Saved positions">
+        {#snippet summary()}{presetHere
+            ? `at ${presetHere.name}`
+            : focuser.presets.length
+              ? `${focuser.presets.length} saved`
+              : 'none'}{/snippet}
+        <div class="presets">
+          {#each focuser.presets as p (p.name)}
+            <div class="preset" class:here={p.position === focuser.position}>
+              <span class="preset-name" title={p.name}>{p.name}</span>
+              <span class="mono muted">{p.position.toLocaleString()}</span>
+              <button
+                class="secondary small"
+                disabled={!ready || moving || p.position === focuser.position}
+                title="Move the focuser to {p.position}"
+                onclick={() => act(() => api.focuserMove(p.position))}>Go</button
+              >
+              <button
+                class="secondary small icon"
+                disabled={!ready || moving || p.position === focuser.position}
+                title="Set this preset to the current position (e.g. after autofocus)"
+                onclick={() => updatePreset(p.name)}>⟳</button
+              >
+              <button class="secondary small icon" title="Delete this preset" onclick={() => deletePreset(p.name)}>✕</button>
+            </div>
+          {/each}
           <div class="row">
-            <div class="spacer"></div>
-            <button class="secondary" onclick={() => (editing = false)}>Cancel</button>
-            <button onclick={saveSettings}>Save</button>
+            <input
+              class="preset-input"
+              placeholder="Name, e.g. Askar 71F + reducer"
+              maxlength="60"
+              bind:value={presetName}
+              disabled={!ready}
+              aria-label="Preset name"
+              onkeydown={(e) => e.key === 'Enter' && savePreset()}
+            />
+            <button
+              class="secondary"
+              disabled={!ready || moving || !presetName.trim()}
+              title="Remember the current position ({focuser.position}) under this name"
+              onclick={savePreset}>Save position</button
+            >
           </div>
-        {/if}
-
-        {#if run}
-          <p class="af-message" class:ok={run.succeeded === true} class:bad={run.succeeded === false}>
-            {run.running ? '⏳ ' : run.succeeded ? '✓ ' : '✗ '}{run.message}
-          </p>
-          <AutofocusChart points={run.points} fit={run.fit} best={run.bestPosition} />
-          {#if run.fit}
-            <p class="muted fit">
-              {#if run.startHfr != null}Started at {run.startPosition} (HFR {run.startHfr.toFixed(2)}).{/if}
-              Curve minimum at {run.fit.bestPosition}, HFR {run.fit.bestHfr.toFixed(2)} px (fit R² {run.fit.rSquared.toFixed(3)}){#if run.temperature != null || run.filter}, with
-                {[run.temperature != null ? `${run.temperature.toFixed(1)} °C` : null, run.filter ? `the ${run.filter} filter` : null].filter(Boolean).join(' and ')}{/if}.
-            </p>
-          {/if}
-        {/if}
-        {#if focuser?.canMoveAbsolute && hasWheel}<FilterOffsets focuser={focuser.name} offsets={focuser.offsets} away={!focuser.connected} />{/if}
-      </div>
+        </div>
+      </Fold>
     {/if}
   {/if}
 </Panel>
 
 <style>
+  /* A recessed readout, like the Mount panel's position: small labels over the figures. */
   .readout {
     display: flex;
-    align-items: baseline;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 10px 7px;
     margin-bottom: 10px;
+    background: rgb(0 0 0 / 0.35);
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.6),
+      inset 0 0 0 1px rgb(255 255 255 / 0.04);
   }
-  .position {
-    font-size: 22px;
+  .reading {
+    display: grid;
+    min-width: 0;
   }
-  .temp {
-    margin-left: auto;
+  .reading.right {
+    text-align: right;
+  }
+  .label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .value {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .of {
+    margin-left: 6px;
+    font-size: 12px;
+    color: var(--muted);
   }
   .steps {
     margin-bottom: 8px;
   }
+  /* The step size keeps the room its longest choice needs ("1000 steps"); In and Out share the rest. */
   .steps button {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .steps select {
-    flex: 1;
-    min-width: 0;
+    flex: none;
+    width: 8em;
   }
   .target {
     width: 110px;
@@ -286,9 +325,6 @@
     flex: 1;
   }
   .presets {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid var(--panel-border);
     display: grid;
     gap: 6px;
   }
@@ -322,20 +358,20 @@
     flex: 1;
     min-width: 0;
   }
+  /* Autofocus straight under the readout, its button full width. */
   .autofocus {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid var(--panel-border);
     display: grid;
     gap: 8px;
+    margin-bottom: 10px;
   }
-  .gear {
-    padding: 4px 8px;
-  }
-  .summary {
-    font-size: 11px;
+  .wide {
+    width: 100%;
   }
   .af-settings {
+    border: 0;
+    padding: 0;
+    margin: 0 0 8px;
+    min-width: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;

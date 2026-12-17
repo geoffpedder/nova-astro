@@ -4,6 +4,8 @@
   import { act, nova } from '../lib/state.svelte'
   import { guideView, setGuideStretch, type GuideStretch } from '../lib/guideView.svelte'
   import CalibrationGraph from './CalibrationGraph.svelte'
+  import Fold from './Fold.svelte'
+  import Info from './Info.svelte'
   import GuideChart from './GuideChart.svelte'
   import { guideFloat } from '../lib/floats.svelte'
   import { isCompact } from '../lib/uiLayout.svelte'
@@ -93,6 +95,18 @@
   const assistant = $derived(n?.assistant)
   const assistantRunning = $derived(!!n?.activity?.startsWith('Guiding assistant'))
   const au = $derived(assistant?.units === 'arcsec' ? '″' : ' px')
+  // Once a result's suggestions are applied, they give way to a "done" line (remembered per browser, by the run's time).
+  const appliedKey = 'nova.guiding.assistantApplied'
+  let appliedUtc = $state<string | null>(localStorage.getItem(appliedKey))
+  const applied = $derived(!!assistant && appliedUtc === assistant.utc)
+  async function applyAssistant() {
+    if (!assistant) return
+    const utc = assistant.utc
+    if (await act(api.guiderApplyAssistant)) {
+      appliedUtc = utc
+      localStorage.setItem(appliedKey, utc)
+    }
+  }
 
   // The verdict on recent guiding, and what guiding does to the stars: guiding blur combines with seeing (and
   // focus, optics) roughly in quadrature, so the latest frame's FWHM shows how big a part it plays.
@@ -190,30 +204,47 @@
         <span></span><span>HFD {fmt(guider?.hfd, 1)} px</span>
         <span></span><span>{star ? `${star.found} of ${star.tracked} stars` : '—'}</span>
       </div>
+      <!-- About the star readout above: how the guide star is chosen. -->
+      <p class="small pick"><Info label="Picking the guide star">Click a star in the frame to guide on it. Green square: the guide star; yellow rings: the stars averaged with it.</Info></p>
       {#if assistant}
+        <Fold id="guiding-assistant" title="Assistant">
+        {#snippet summary()}{when(assistant.utc)}{/snippet}
         <div class="assistant-result mono">
-          <span class="muted">Assistant {when(assistant.utc)}, {Math.round(assistant.seconds)} s</span>
+          <span class="muted">{Math.round(assistant.seconds)} s of measuring</span>
           <span>Seeing {assistant.jitterRa.toFixed(2)}{au} {assistant.axes === 'RA/Dec' ? 'RA' : 'X'}, {assistant.jitterDec.toFixed(2)}{au} {assistant.axes === 'RA/Dec' ? 'Dec' : 'Y'}</span>
           <span>Drift {assistant.driftRa.toFixed(2)}, {assistant.driftDec.toFixed(2)}{au}/min</span>
           {#if assistant.axes === 'RA/Dec'}<span>RA wander {assistant.periodicRa.toFixed(1)}{au} p-p</span>{/if}
           {#if assistant.pePeriods?.length}<span>RA period {assistant.pePeriods.map((p) => `${p.toFixed(0)} s`).join(' + ')}</span>{/if}
           {#if assistant.polarErrorArcmin != null}<span>Polar error ≥ {assistant.polarErrorArcmin >= 60 ? `${(assistant.polarErrorArcmin / 60).toFixed(1)}°` : `${assistant.polarErrorArcmin.toFixed(0)}′`}</span>{/if}
-          <span class="rec">Suggests min move RA {assistant.recommendedRaMinMove.toFixed(2)}, Dec {assistant.recommendedDecMinMove.toFixed(2)} px{assistant.recommendedExposure != null ? `, ${assistant.recommendedExposure} s exposures` : ''}</span>
-          <button class="secondary apply" disabled={assistantRunning} onclick={() => act(api.guiderApplyAssistant)}>Apply</button>
+          {#if applied}
+            <span class="rec done">✓ Applied: min move RA {assistant.recommendedRaMinMove.toFixed(2)}, Dec {assistant.recommendedDecMinMove.toFixed(2)} px{assistant.recommendedExposure != null ? `, ${assistant.recommendedExposure} s exposures` : ''}</span>
+          {:else}
+            <span class="rec">Suggests min move RA {assistant.recommendedRaMinMove.toFixed(2)}, Dec {assistant.recommendedDecMinMove.toFixed(2)} px{assistant.recommendedExposure != null ? `, ${assistant.recommendedExposure} s exposures` : ''}</span>
+            <button class="secondary apply" disabled={assistantRunning} onclick={applyAssistant}>Apply</button>
+          {/if}
         </div>
+        </Fold>
       {/if}
       {#if calibration}
+        {#if calibration.warning}<p class="small warn">{calibration.warning}</p>{/if}
+        <Fold id="guiding-calibration" title="Calibration">
+        {#snippet summary()}{when(calibration.utc)}{/snippet}
         <div class="calibration mono">
-          <span class="muted">Calibrated {when(calibration.utc)}</span>
           <span class="muted">Dec {calibration.decDegrees.toFixed(0)}°{calibration.pierSide ? `, pier ${calibration.pierSide.toLowerCase()}` : ''}</span>
           <span>RA {calibration.raAngle.toFixed(0)}° at {rate(calibration.raRate, calibration.raArcsecPerSecond)}</span>
           <span>Dec {calibration.decAngle.toFixed(0)}° at {rate(calibration.decRate, calibration.decArcsecPerSecond)}</span>
         </div>
         <CalibrationGraph {calibration} />
-        {#if calibration.warning}<p class="small warn">{calibration.warning}</p>{/if}
+        </Fold>
       {:else}
         <p class="muted small">Not calibrated yet: Guide calibrates first.</p>
       {/if}
+      {#if n?.pec || n?.backlash}
+        <Fold id="guiding-corrections" title="PEC and backlash">
+        {#snippet summary()}{[
+          n?.pec ? (n.pec.state === 'Predicting' ? 'PEC on' : 'PEC learning') : null,
+          n?.backlash ? (n.backlash.enabled ? 'backlash on' : 'backlash off') : null,
+        ].filter(Boolean).join(', ')}{/snippet}
       {#if n?.pec}
         {@const pec = n.pec}
         <p class="small mono pec" class:predicting={pec.state === 'Predicting'}
@@ -234,16 +265,12 @@
             : ': compensation off'}
         </p>
       {/if}
-      {#if n?.darks}
-        <p class="small mono" class:warn={!n.darks.inUse}>
-          Darks {n.darks.exposures.join(', ')} s{n.darks.inUse ? ', in use' : n.darks.gainMatches ? ', off' : ', other gain: not used'}
-        </p>
-      {:else if n}
-        <p class="small warn">No dark library: hot pixels can be taken for stars (Guider panel, Dark library).</p>
+        </Fold>
       {/if}
-      <p class="muted small">Click a star in the frame to guide on it. Green square: the guide star; yellow rings: the stars averaged with it.</p>
+      <Fold id="guiding-logs" title="Guide logs">
+      {#snippet summary()}{s && !s.guideLog ? 'off' : logs.length ? `${Math.min(logs.length, 5)} nights` : 'none yet'}{/snippet}
       <div class="logs">
-        <span class="muted small">Guide logs{s && !s.guideLog ? ' (off in Guiding settings)' : ''}</span>
+        {#if s && !s.guideLog}<span class="muted small">Off in Guiding settings.</span>{/if}
         {#each logs.slice(0, 5) as log (log.name + log.onDrive)}
           <a class="small mono" href={api.guideLogUrl(log)} download={log.name} title="PHD2's log format: opens in PHD2 log viewers">
             {log.night}{log.onDrive ? ' (drive)' : ''}, {size(log.bytes)}
@@ -252,6 +279,7 @@
           <span class="muted small">None yet: one is written per night while calibrating and guiding.</span>
         {/each}
       </div>
+      </Fold>
     </aside>
   </div>
 
@@ -410,9 +438,15 @@
     flex-direction: column;
     gap: 8px;
     overflow-y: auto;
+    /* Room for the scroll bar is kept even when it isn't needed, so opening a fold doesn't narrow the column. */
+    scrollbar-gutter: stable;
   }
   aside > :global(*) {
     flex-shrink: 0;
+  }
+  /* The column's gap already spaces the folds: no extra margin, so the space above and below each divider match. */
+  aside > :global(.fold) {
+    margin-top: 0;
   }
   .zoom {
     width: 100%;
@@ -455,6 +489,12 @@
   }
   .assistant-result .rec {
     margin-top: 2px;
+  }
+  .pick {
+    margin: 0;
+  }
+  .assistant-result .rec.done {
+    color: var(--ok);
   }
   .assistant-result .apply {
     align-self: flex-start;

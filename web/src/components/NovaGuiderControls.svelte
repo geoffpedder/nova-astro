@@ -1,16 +1,20 @@
 <script lang="ts">
   import { clockDateTime } from '../lib/clock'
   import { api } from '../lib/api'
-  import { act, nova } from '../lib/state.svelte'
+  import { act, nick, nova } from '../lib/state.svelte'
   import { guideView } from '../lib/guideView.svelte'
   import { ask } from '../lib/confirm.svelte'
   import CalibrationGraph from './CalibrationGraph.svelte'
+  import type { Snippet } from 'svelte'
+
+  /** Guide/Stop, and how guiding is going (RMS, graph), from the Guider panel: they're shared with PHD2. */
+  let { guideButtons, progress }: { guideButtons?: Snippet; progress?: Snippet } = $props()
 
   let showGraph = $state(false)
   import type { GuideAlgorithmSettings, NovaGuiderSettings } from '../lib/types'
 
   // NOVA's own guider: guide camera and output, the guide star view, Loop / Calibrate, the calibration and settings.
-  // Guide, Stop, Dither, the graph and RMS are the Guider panel's own (they work the same for both guiders).
+  // Guide, Stop, the graph and RMS come from the Guider panel (they work the same for both guiders).
   const guider = $derived(nova.status?.guider)
   const n = $derived(guider?.nova)
   const s = $derived(n?.settings)
@@ -79,15 +83,15 @@
         : [...new Set([...darkOptions, s?.exposureSeconds ?? 2])].sort((a, b) => a - b)),
   )
   let darkFrames = $state(5)
-  // Opens by itself once, when the guide camera is connected and has no library yet (darks need the camera); after
-  // that it stays as the user leaves it (status updates many times a second, so it mustn't be tied to the status).
-  let darksOpen = $state(false)
-  let darksOpenDecided = false
-  $effect(() => {
-    if (darksOpenDecided || !n?.cameraConnected) return
-    darksOpenDecided = true
-    darksOpen = !n.darks
-  })
+  // Folded until opened, and remembered per browser like the other folds. (It used to open by itself while there was
+  // no library, which happened again every time the panel came back into view.) The folded line says when there's none.
+  const darksKey = 'nova.fold.guider-darks'
+  let darksOpen = $state(localStorage.getItem(darksKey) === '1')
+  // Keep the state in step with the element, or the next update would close it again.
+  const rememberDarks = (e: Event) => {
+    darksOpen = (e.currentTarget as HTMLDetailsElement).open
+    localStorage.setItem(darksKey, darksOpen ? '1' : '0')
+  }
 
   // Profiles: pick one (the user's own, or a built-in preset), save the current settings under a name, delete.
   let profileName = $state('')
@@ -126,6 +130,8 @@
 </script>
 
 {#if n && s}
+  <details class="settings setup">
+    <summary>Camera and profile<span class="muted summary-note" title={profile ? `Profile: ${profile}` : undefined}>{n.camera ? nick(n.camera) : 'no camera'}</span></summary>
   <div class="profiles">
     <select value={profile ?? ''} onchange={(e) => e.currentTarget.value && act(() => api.guideProfileLoad(e.currentTarget.value))}
       aria-label="Guide profile" title={n.profiles.find((p) => p.name === profile)?.description ?? 'Guide settings profile'}>
@@ -162,40 +168,8 @@
       {#each n.outputs as o (o.name ?? '')}<option value={o.name ?? ''}>{o.label}</option>{/each}
       {#if !n.outputs.length}<option value="">Mount (not connected)</option>{/if}
     </select>
-    <label for="ng-exposure">Exposure</label>
-    <div class="pair">
-      <input id="ng-exposure" class="mono" type="number" min="0.05" max="30" step="0.5" value={s.exposureSeconds}
-        onchange={(e) => save({ exposureSeconds: num(e) })} /> <span class="muted">s</span>
-      <select value={s.binning} disabled={running} onchange={(e) => save({ binning: num(e) })} aria-label="Guide camera binning">
-        {#each [1, 2, 3, 4] as b (b)}<option value={b}>{b}×{b}</option>{/each}
-      </select>
-      <label class="small inline" title="Choose the exposure by itself, to keep the guide star near the target SNR (longer when it fades or is lost)">
-        <input type="checkbox" checked={s.autoExposure} onchange={(e) => save({ autoExposure: e.currentTarget.checked })} /> Auto
-      </label>
-    </div>
-    {#if s.autoExposure}
-      <span class="muted small-label">Auto</span>
-      <div class="pair">
-        <input class="mono short" type="number" min="0.05" max="30" step="0.5" value={s.minExposureSeconds} aria-label="Shortest exposure"
-          onchange={(e) => save({ minExposureSeconds: num(e) })} />
-        <span class="muted">to</span>
-        <input class="mono short" type="number" min="0.05" max="30" step="0.5" value={s.maxExposureSeconds} aria-label="Longest exposure"
-          onchange={(e) => save({ maxExposureSeconds: num(e) })} />
-        <span class="muted">s, SNR</span>
-        <input class="mono short" type="number" min="3" max="200" step="5" value={s.targetSnr} aria-label="Target SNR"
-          onchange={(e) => save({ targetSnr: num(e) })} title="The guide star's SNR to aim for" />
-        {#if n.exposure != null && running}<span class="muted small-label">now {n.exposure} s</span>{/if}
-      </div>
-    {/if}
-    <label for="ng-gain">Gain</label>
-    <div class="pair">
-      <input id="ng-gain" class="mono" type="number" step="1" min={n.cameraGain?.min} max={n.cameraGain?.max}
-        value={s.gain ?? ''} placeholder={n.cameraGain ? String(Math.round(n.cameraGain.value)) : 'driver'}
-        onchange={(e) => save({ gain: e.currentTarget.value === '' ? null : num(e) })}
-        title="Set before every guide frame (and for darks). Empty: leave it as the driver has it" />
-      <span class="muted small">{#if n.cameraGain}{Math.round(n.cameraGain.min)}–{Math.round(n.cameraGain.max)}{#if s.gain == null}, as the driver has it{/if}{:else}connect to see its range{/if}</span>
-    </div>
   </div>
+  </details>
 
   {#if view}
     <svg class="star" class:lost viewBox={view.box} role="img" aria-label="Guide star">
@@ -211,62 +185,18 @@
     {n.darkProgress ? `Taking darks: ${n.darkProgress}` : (n.activity ?? 'Stopped')}{n.star ? `, ${n.star.found} of ${n.star.tracked} stars` : ''}
   </p>
 
-  <div class="row">
+  <div class="row actions">
     <button class="secondary" disabled={guider?.state === 'Looping' || busyDarks} onclick={() => act(api.guiderLoop)}
       title="Expose the guide camera in a loop and pick a guide star, without correcting">Loop</button>
     <button class="secondary" disabled={guider?.state === 'Calibrating' || busyDarks} onclick={() => act(api.guiderCalibrate)}
       title="Measure how guide pulses move the star (near the meridian and Dec 0 is best), then start guiding. Press Stop afterwards to slew to a target unguided">Calibrate</button>
+    {@render guideButtons?.()}
   </div>
+  {@render progress?.()}
 
-  {#if calibration}
-    <div class="calibration mono">
-      <span class="muted">Calibrated {when(calibration.utc)}, Dec {calibration.decDegrees.toFixed(0)}°{calibration.pierSide ? `, pier ${calibration.pierSide.toLowerCase()}` : ''}</span>
-      <span>RA {calibration.raAngle.toFixed(0)}° at {rate(calibration.raRate, calibration.raArcsecPerSecond)}</span>
-      <span>Dec {calibration.decAngle.toFixed(0)}° at {rate(calibration.decRate, calibration.decArcsecPerSecond)}</span>
-      <span class:warn={calibration.orthogonality > 10}>{calibration.orthogonality.toFixed(1)}° from square</span>
-      {#if calibration.cameraTurn != null && Math.abs(calibration.cameraTurn) >= 0.5}
-        <span title="An off-axis guider: the calibration turns with the main camera">turned {calibration.cameraTurn.toFixed(0)}° with the camera</span>
-      {/if}
-      <button class="secondary clear" onclick={() => (showGraph = !showGraph)} aria-pressed={showGraph}
-        title="Where the star went during calibration, as PHD2 shows it">{showGraph ? 'Hide graph' : 'Graph'}</button>
-      <button class="secondary clear" onclick={() => act(api.guiderClearCalibration)} title="Forget it: the next Guide calibrates again">Clear</button>
-    </div>
-    {#if showGraph}<div class="graph"><CalibrationGraph {calibration} /></div>{/if}
-    {#if calibration.warning}<p class="warn small">{calibration.warning}</p>{/if}
-  {:else}
-    <p class="muted small">Not calibrated yet: Guide calibrates first (or press Calibrate).</p>
-  {/if}
-
-  <details class="settings" bind:open={darksOpen}>
-    <summary>Dark library{n.darks ? `: ${n.darks.exposures.join(', ')} s` : ''}</summary>
-    <p class="small">
-      {#if n.darks}
-        <span class="mono">{n.darks.exposures.join(', ')} s, {n.darks.frames} each, {when(n.darks.utc)}{n.darks.gain != null ? `, gain ${n.darks.gain}` : ''}, {n.darks.hotPixels} hot pixels</span>
-        {#if !n.darks.gainMatches}<br /><span class="warn">Taken at another gain: not used until you take them again.</span>{/if}
-      {:else}
-        <span class="muted">None yet for {n.camera ?? 'the guide camera'}{s.binning > 1 ? ` at ${s.binning}×${s.binning}` : ''}: hot pixels can be taken for stars.
-          Take darks once (scope covered); they're subtracted from every guide frame.</span>
-      {/if}
-    </p>
-    <div class="chips" role="group" aria-label="Dark exposures">
-      {#each darkOptions as e (e)}
-        <button class="chip" class:on={darkExposures.includes(e)} onclick={() => toggleDark(e)}>{e} s</button>
-      {/each}
-    </div>
-    <div class="row darks-row">
-      <input class="mono frames" type="number" min="1" max="50" bind:value={darkFrames} aria-label="Darks per exposure" />
-      <span class="muted small">each</span>
-      <button class="secondary" disabled={running || busyDarks || !darkExposures.length} onclick={buildDarks}
-        title={running ? 'Stop the guide camera first' : 'Take the darks (with the guide scope covered)'}>Take darks</button>
-      <span class="spacer"></span>
-      <label class="small"><input type="checkbox" checked={s.useDarks} onchange={(e) => save({ useDarks: e.currentTarget.checked })} /> Use</label>
-      <button class="secondary clear" disabled={!n.darks || busyDarks} onclick={() => act(api.clearGuideDarks)}>Clear</button>
-    </div>
-    {#if running && !busyDarks}<p class="muted small">Stop the guide camera (Stop) to take darks.</p>{/if}
-  </details>
-
+  {#if calibration?.warning}<p class="warn small">{calibration.warning}</p>{/if}
   <details class="settings">
-    <summary>Guiding settings</summary>
+    <summary>Guiding settings<span class="muted summary-note">RA {s.algorithms.raAlgorithm === 'PredictivePec' ? 'predictive PEC' : 'hysteresis'}</span></summary>
     <div class="grid">
       <span class="head">RA</span><span></span>
       <label for="ng-ra-alg">Algorithm</label>
@@ -377,6 +307,94 @@
       <input id="ng-log" type="checkbox" checked={s.guideLog} onchange={(e) => save({ guideLog: e.currentTarget.checked })}
         title="A log of every calibration and guide frame (PHD2's format, for PHD2 log viewers), one per night in the night's image folder" />
     </div>
+  </details>
+
+  <details class="settings">
+    <summary>Calibration<span class="muted summary-note">{calibration ? when(calibration.utc) : 'not yet'}</span></summary>
+  {#if calibration}
+    <div class="calibration mono">
+      <span class="muted">Dec {calibration.decDegrees.toFixed(0)}°{calibration.pierSide ? `, pier ${calibration.pierSide.toLowerCase()}` : ''}</span>
+      <span>RA {calibration.raAngle.toFixed(0)}° at {rate(calibration.raRate, calibration.raArcsecPerSecond)}</span>
+      <span>Dec {calibration.decAngle.toFixed(0)}° at {rate(calibration.decRate, calibration.decArcsecPerSecond)}</span>
+      <span class:warn={calibration.orthogonality > 10}>{calibration.orthogonality.toFixed(1)}° from square</span>
+      {#if calibration.cameraTurn != null && Math.abs(calibration.cameraTurn) >= 0.5}
+        <span title="An off-axis guider: the calibration turns with the main camera">turned {calibration.cameraTurn.toFixed(0)}° with the camera</span>
+      {/if}
+      <button class="secondary clear" onclick={() => (showGraph = !showGraph)} aria-pressed={showGraph}
+        title="Where the star went during calibration, as PHD2 shows it">{showGraph ? 'Hide graph' : 'Graph'}</button>
+      <button class="secondary clear" onclick={() => act(api.guiderClearCalibration)} title="Forget it: the next Guide calibrates again">Clear</button>
+    </div>
+    {#if showGraph}<div class="graph"><CalibrationGraph {calibration} /></div>{/if}
+  {:else}
+    <p class="muted small">Guide calibrates first (or press Calibrate).</p>
+  {/if}
+  </details>
+
+  <details class="settings">
+    <summary>Guide camera settings<span class="muted summary-note">{s.autoExposure ? 'auto' : `${s.exposureSeconds} s`}, {s.binning}×{s.binning}{s.gain != null ? `, gain ${s.gain}` : ''}</span></summary>
+    <div class="grid exposure">
+      <label for="ng-exposure">Exposure</label>
+      <div class="pair">
+        <input id="ng-exposure" class="mono" type="number" min="0.05" max="30" step="0.5" value={s.exposureSeconds}
+          onchange={(e) => save({ exposureSeconds: num(e) })} /> <span class="muted">s</span>
+        <select value={s.binning} disabled={running} onchange={(e) => save({ binning: num(e) })} aria-label="Guide camera binning">
+          {#each [1, 2, 3, 4] as b (b)}<option value={b}>{b}×{b}</option>{/each}
+        </select>
+        <label class="small inline" title="Choose the exposure by itself, to keep the guide star near the target SNR (longer when it fades or is lost)">
+          <input type="checkbox" checked={s.autoExposure} onchange={(e) => save({ autoExposure: e.currentTarget.checked })} /> Auto
+        </label>
+      </div>
+      {#if s.autoExposure}
+        <span class="muted small-label">Auto</span>
+        <div class="pair">
+          <input class="mono short" type="number" min="0.05" max="30" step="0.5" value={s.minExposureSeconds} aria-label="Shortest exposure"
+            onchange={(e) => save({ minExposureSeconds: num(e) })} />
+          <span class="muted">to</span>
+          <input class="mono short" type="number" min="0.05" max="30" step="0.5" value={s.maxExposureSeconds} aria-label="Longest exposure"
+            onchange={(e) => save({ maxExposureSeconds: num(e) })} />
+          <span class="muted">s, SNR</span>
+          <input class="mono short" type="number" min="3" max="200" step="5" value={s.targetSnr} aria-label="Target SNR"
+            onchange={(e) => save({ targetSnr: num(e) })} title="The guide star's SNR to aim for" />
+          {#if n.exposure != null && running}<span class="muted small-label">now {n.exposure} s</span>{/if}
+        </div>
+      {/if}
+    <label for="ng-gain">Gain</label>
+    <div class="pair">
+      <input id="ng-gain" class="mono" type="number" step="1" min={n.cameraGain?.min} max={n.cameraGain?.max}
+        value={s.gain ?? ''} placeholder={n.cameraGain ? String(Math.round(n.cameraGain.value)) : 'driver'}
+        onchange={(e) => save({ gain: e.currentTarget.value === '' ? null : num(e) })}
+        title="Set before every guide frame (and for darks). Empty: leave it as the driver has it" />
+      <span class="muted small">{#if n.cameraGain}{Math.round(n.cameraGain.min)}–{Math.round(n.cameraGain.max)}{#if s.gain == null}, as the driver has it{/if}{:else}connect to see its range{/if}</span>
+    </div>
+    </div>
+  </details>
+
+  <details class="settings" open={darksOpen} ontoggle={rememberDarks}>
+    <summary>Dark library{#if n.darks}<span class="muted summary-note">{n.darks.exposures.join(', ')} s</span>{:else}<span class="summary-note warn">none yet</span>{/if}</summary>
+    <p class="small">
+      {#if n.darks}
+        <span class="mono">{n.darks.exposures.join(', ')} s, {n.darks.frames} each, {when(n.darks.utc)}{n.darks.gain != null ? `, gain ${n.darks.gain}` : ''}, {n.darks.hotPixels} hot pixels</span>
+        {#if !n.darks.gainMatches}<br /><span class="warn">Taken at another gain: not used until you take them again.</span>{/if}
+      {:else}
+        <span class="muted">None yet for {n.camera ?? 'the guide camera'}{s.binning > 1 ? ` at ${s.binning}×${s.binning}` : ''}: hot pixels can be taken for stars.
+          Take darks once (scope covered); they're subtracted from every guide frame.</span>
+      {/if}
+    </p>
+    <div class="chips" role="group" aria-label="Dark exposures">
+      {#each darkOptions as e (e)}
+        <button class="chip" class:on={darkExposures.includes(e)} onclick={() => toggleDark(e)}>{e} s</button>
+      {/each}
+    </div>
+    <div class="row darks-row">
+      <input class="mono frames" type="number" min="1" max="50" bind:value={darkFrames} aria-label="Darks per exposure" />
+      <span class="muted small">each</span>
+      <button class="secondary" disabled={running || busyDarks || !darkExposures.length} onclick={buildDarks}
+        title={running ? 'Stop the guide camera first' : 'Take the darks (with the guide scope covered)'}>Take darks</button>
+      <span class="spacer"></span>
+      <label class="small"><input type="checkbox" checked={s.useDarks} onchange={(e) => save({ useDarks: e.currentTarget.checked })} /> Use</label>
+      <button class="secondary clear" disabled={!n.darks || busyDarks} onclick={() => act(api.clearGuideDarks)}>Clear</button>
+    </div>
+    {#if running && !busyDarks}<p class="muted small">Stop the guide camera (Stop) to take darks.</p>{/if}
   </details>
 {/if}
 
@@ -521,9 +539,65 @@
     font-size: 12px;
     margin: 0 0 8px;
   }
+  /* Folded sections look like the Mount panel's: a divider, a small chevron, the summary on the right. */
+  .settings {
+    border-top: 1px solid var(--panel-border);
+    padding-top: 8px;
+    margin: 8px 0;
+  }
   .settings summary {
     cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
     font-size: 13px;
+    font-weight: 600;
     margin-bottom: 6px;
+    white-space: nowrap;
   }
+  .settings summary::-webkit-details-marker {
+    display: none;
+  }
+  .settings summary::before {
+    content: '▾';
+    font-size: 10px;
+    transform: rotate(-90deg);
+    transition: transform 0.15s;
+  }
+  .settings[open] > summary::before {
+    transform: none;
+  }
+  .settings summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .settings:not([open]) > summary {
+    margin-bottom: 0;
+  }
+  .summary-note {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 400;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .setup {
+    margin: 0 0 8px;
+  }
+  /* Loop, Calibrate, Guide and Stop: one row, in the order they're used. */
+  .actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .actions :global(button) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+
 </style>

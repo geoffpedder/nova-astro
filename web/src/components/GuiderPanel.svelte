@@ -16,8 +16,6 @@
   const active = $derived(guider ? ['Guiding', 'Calibrating', 'Looping', 'LostLock', 'Selected'].includes(guider.state) : false)
   const stats = $derived(guider?.stats)
   const unit = $derived(stats?.units === 'arcsec' ? '″' : ' px')
-  const drift = $derived(guider?.drift)
-  const polar = (arcmin: number) => (arcmin >= 60 ? `${(arcmin / 60).toFixed(1)}°` : `${arcmin.toFixed(0)}′`)
 
   // The guide camera: a camera other than the imaging one (connected ones first). Its optics go to its driver when
   // PHD2 connects it, for its FITS headers (and so INDI stops warning that the focal length is missing).
@@ -27,14 +25,7 @@
     return (others.find((o) => o.connected) ?? others[0])?.camera ?? null
   })
 
-  let ditherPixels = $state(5)
   let busy = $state(false)
-  // The dither amount starts at the mount's default (smaller for a ZWO AM) until changed here.
-  let ditherTouched = false
-  $effect(() => {
-    const d = guider?.defaults?.ditherPixels
-    if (d != null && !ditherTouched) ditherPixels = d
-  })
 
   const badgeClass = (state: string | undefined, settling: boolean | undefined) => {
     if (settling) return 'warn'
@@ -67,11 +58,57 @@
   const hasScreen = $derived(!!guider?.screenPort)
 </script>
 
-<Panel id="guider" title="Guider" kind="guider">
+<!-- Guide and Stop work the same for PHD2 and NOVA. NOVA's guider shows them beside Loop and Calibrate.
+     (Dithering is left to sequences, which dither between frames.) -->
+{#snippet guideButtons()}
+  <button disabled={!connected || guider?.settling} onclick={() => act(() => api.guide(false, settleOf(guider?.defaults)))}>{active ? 'Restart' : 'Guide'}</button>
+  <button class="danger" disabled={!active && !guider?.settling && !guider?.nova?.darkProgress} onclick={() => act(api.guiderStop)}>Stop</button>
+{/snippet}
+
+
+<!-- How guiding is going: RMS and the graph. The drift and the diagnosis are on the Guiding tab. -->
+{#snippet progress()}
+{#if (stats?.samples ?? 0) > 0}
+<div class="stats mono">
+  <span class="muted">RMS</span>
+  <span>RA {fmt(stats?.rmsRa)}{unit}</span>
+  <span>Dec {fmt(stats?.rmsDec)}{unit}</span>
+  <span class="total">Tot {fmt(stats?.rmsTotal)}{unit}</span>
+  <span class="muted">Star</span>
+  <span>SNR {fmt(guider?.snr, 0)}</span>
+  <span>HFD {fmt(guider?.hfd, 1)}</span>
+  <span class="muted">{stats?.samples ?? 0} steps</span>
+</div>
+{/if}
+
+{#if chart}
+  <svg class="graph" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Guiding error graph: RA and Dec">
+    {#each chart.settling as [from, to], i (i)}<rect class="settle-band" x={from} y="0" width={Math.max(0.5, to - from)} height="40" />{/each}
+    <line class="zero" x1="0" y1="20" x2="100" y2="20" />
+    {#each chart.dithers as x, i (i)}<line class="dither-mark" x1={x} y1="0" x2={x} y2="40" />{/each}
+    {#each chart.ra as points, i (i)}<polyline class="ra" {points} />{/each}
+    {#each chart.dec as points, i (i)}<polyline class="dec" {points} />{/each}
+  </svg>
+  <div class="legend muted">
+    <span class="ra-key">— RA</span><span class="dec-key">— Dec</span>{#if chart.dithers.length}<span class="dither-key">┆ dither</span>{/if}<span>±{fmt(chart.limit, 1)}{unit}</span>
+    {#if !isCompact()}
+      <button class="link pop" onclick={() => ((guideFloat.layout.popped = !guideFloat.layout.popped), guideFloat.save())}
+        title="The graph in a small window that stays on screen whichever tab is showing">{guideFloat.layout.popped ? 'Close pop-out' : 'Pop out'}</button>
+    {/if}
+  </div>
+{/if}
+{#if isNova}
+  <button class="link open-tab" onclick={() => (mainView.view = 'guiding')} title="The guide frame, its stars and the graph, full size"
+    >Open Guiding tab</button
+  >
+{/if}
+{/snippet}
+
+<Panel id="guider" title="Guider" kind="guider" follows={['image', 'sequence', 'phd2']}>
   {#snippet badge()}
-    <span class="badge {badgeClass(guider?.state, guider?.settling)}">
-      {guider?.settling ? 'Settling' : (guider?.state ?? 'Disconnected')}
-    </span>
+    {#if guider?.connected && (guider.settling || guider.state !== 'Stopped')}
+      <span class="badge {badgeClass(guider.state, guider.settling)}">{guider.settling ? 'Settling' : guider.state}</span>
+    {/if}
   {/snippet}
 
   <div class="segmented" role="group" aria-label="Guider">
@@ -80,8 +117,7 @@
   </div>
 
   {#if isNova}
-    <button class="link screen open-tab" onclick={() => (mainView.view = 'guiding')} title="The guide frame, its stars and the graph, full size">Guiding tab</button>
-    <NovaGuiderControls />
+    <NovaGuiderControls {guideButtons} progress={connected ? progress : undefined} />
     {#if !connected}
       <p class="muted hint">No guide camera: plug one in and choose it above.</p>
     {/if}
@@ -130,61 +166,20 @@
   {/if}
 
   {#if connected}
-    <div class="stats mono">
-      <span class="muted">RMS</span>
-      <span>RA {fmt(stats?.rmsRa)}{unit}</span>
-      <span>Dec {fmt(stats?.rmsDec)}{unit}</span>
-      <span class="total">Tot {fmt(stats?.rmsTotal)}{unit}</span>
-      <span class="muted">Star</span>
-      <span>SNR {fmt(guider?.snr, 0)}</span>
-      <span>HFD {fmt(guider?.hfd, 1)}</span>
-      <span class="muted">{stats?.samples ?? 0} steps</span>
-    </div>
-    {#if drift?.significant}
-      <p class="drift" title="Over the last {drift.minutes.toFixed(0)} minutes {Math.round(drift.oneWay * 100)}% of the Dec corrections went {drift.direction.toLowerCase()}: the star keeps drifting, which is what polar error does">
-        Dec drifting {drift.arcsecPerMinute.toFixed(0)}″/min: polar alignment at least {polar(drift.polarErrorArcmin)} off
-      </p>
-    {/if}
+    {#if !isNova}{@render progress()}{/if}
 
-    {#if chart}
-      <svg class="graph" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Guiding error graph: RA and Dec">
-        {#each chart.settling as [from, to], i (i)}<rect class="settle-band" x={from} y="0" width={Math.max(0.5, to - from)} height="40" />{/each}
-        <line class="zero" x1="0" y1="20" x2="100" y2="20" />
-        {#each chart.dithers as x, i (i)}<line class="dither-mark" x1={x} y1="0" x2={x} y2="40" />{/each}
-        {#each chart.ra as points, i (i)}<polyline class="ra" {points} />{/each}
-        {#each chart.dec as points, i (i)}<polyline class="dec" {points} />{/each}
-      </svg>
-      <div class="legend muted">
-        <span class="ra-key">— RA</span><span class="dec-key">— Dec</span>{#if chart.dithers.length}<span class="dither-key">┆ dither</span>{/if}<span>±{fmt(chart.limit, 1)}{unit}</span>
-        {#if !isCompact()}
-          <button class="link pop" onclick={() => ((guideFloat.layout.popped = !guideFloat.layout.popped), guideFloat.save())}
-            title="The graph in a small window that stays on screen whichever tab is showing">{guideFloat.layout.popped ? 'Close pop-out' : 'Pop out'}</button>
-        {/if}
+    {#if !isNova}
+      <div class="row">
+        {@render guideButtons()}
       </div>
-      {#if guider?.diagnosis}
-        <p class="diagnosis" class:warn={guider.diagnosis.axes.some((a) => a.verdict === 'chasing' || a.verdict === 'lagging')}>{guider.diagnosis.summary}</p>
-      {/if}
     {/if}
-
-    <div class="row">
-      <button disabled={guider?.settling} onclick={() => act(() => api.guide(false, settleOf(guider?.defaults)))}>{active ? 'Restart' : 'Guide'}</button>
-      <button class="danger" disabled={!active && !guider?.settling && !guider?.nova?.darkProgress} onclick={() => act(api.guiderStop)}>Stop</button>
-      <div class="spacer"></div>
-      <input class="mono dither" type="number" min="0.5" max="50" step="0.5" bind:value={ditherPixels} oninput={() => (ditherTouched = true)} aria-label="Dither amount (guide pixels)" />
-      <button class="secondary" disabled={guider?.state !== 'Guiding' || guider?.settling} onclick={() => act(() => api.dither(ditherPixels, settleOf(guider?.defaults)))}>
-        Dither
-      </button>
-    </div>
   {/if}
   {#if guideCamera}
-    <div class="guide-optics"><OpticsEditor defaultCamera={guideCamera} title="Guide scope" imaging={false} /></div>
+    <div><OpticsEditor defaultCamera={guideCamera} title="Guide scope" imaging={false} /></div>
   {/if}
 </Panel>
 
 <style>
-  .guide-optics {
-    margin-top: 10px;
-  }
   .segmented {
     display: flex;
     margin-bottom: 8px;
@@ -197,7 +192,9 @@
   }
   .open-tab {
     display: block;
-    margin: -2px 0 6px auto;
+    margin: 0 0 8px auto;
+    font-size: 12px;
+    color: var(--accent);
   }
   .segmented button {
     flex: 1;
@@ -248,11 +245,6 @@
   }
   .total {
     font-weight: 600;
-  }
-  .drift {
-    margin: 0 0 8px;
-    font-size: 12px;
-    color: var(--warn);
   }
   .graph {
     width: 100%;
@@ -312,17 +304,6 @@
     margin-left: auto;
     font-size: 11px;
     color: var(--accent);
-  }
-  .dither {
-    width: 60px;
-  }
-  .diagnosis {
-    margin: -4px 0 8px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .diagnosis.warn {
-    color: var(--warn);
   }
   .spacer {
     flex: 1;

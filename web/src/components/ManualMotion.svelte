@@ -136,7 +136,9 @@
   :global(:root[data-theme='night']) .stop {
     color: #000;
   }
+  /* The speed keeps the room its longest choice needs (720×, Max); the note beside it gives way and wraps. */
   .rate {
+    flex: none;
     display: grid;
     gap: 2px;
     font-size: 12px;
@@ -144,8 +146,11 @@
   }
   .rate select {
     color: var(--text);
+    min-width: 5.5em;
   }
   .note {
+    flex: 1 1 0;
+    min-width: 0;
     font-size: 11px;
     margin: 0;
   }

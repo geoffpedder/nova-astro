@@ -4,6 +4,7 @@
   import DevicePicker from './DevicePicker.svelte'
   import Panel from './Panel.svelte'
   import SiteEditor from './SiteEditor.svelte'
+  import Fold from './Fold.svelte'
   import ManualMotion from './ManualMotion.svelte'
   import MountConnection from './MountConnection.svelte'
   import MountModel from './MountModel.svelte'
@@ -26,6 +27,7 @@
 
   // The Targets tab's frame centre fills the boxes whenever it moves (a new target, or the frame dragged), so it can
   // be slewed to and centred from here too. Typing your own coordinates sticks until the frame moves again.
+  const parked = $derived(!!mount?.connected && mount.state === 'Parked')
   let fromTargets = $state<string | null>(null)
   let lastFrame = ''
   $effect(() => {
@@ -41,7 +43,6 @@
   })
 
   // From Stellarium: the object selected there fills in the target. Settings remembered per browser.
-  let showPort = $state(false)
   let fetching = $state(false)
   let picked = $state<PlanetariumTarget | null>(null)
   async function grabFromStellarium() {
@@ -78,6 +79,14 @@
     return hourAngle < 0 ? `meridian in ${span}` : `${span} past the meridian`
   }
 
+  // 05h33m57.3s → 05h 33m 57.3s; -05°24'24" → −05° 24′ 24″ (thin spaces, proper primes and minus).
+  const pretty = (text: string) =>
+    text
+      .replace(/^-/, '−')
+      .replace(/'/g, '′')
+      .replace(/"/g, '″')
+      .replace(/([hm°′])(?=\d)/g, '$1\u2009')
+
   function stateClass(state: string | undefined) {
     if (state === 'Tracking') return 'ok'
     if (state === 'Slewing' || state === 'Parking') return 'warn'
@@ -86,9 +95,9 @@
   }
 </script>
 
-<Panel id="mount" title="Mount" kind="mount">
+<Panel id="mount" title="Mount" kind="mount" compactBadge={false} follows={['targets', 'polar', 'sequence', 'webcam']}>
   {#snippet badge()}
-    {#if mount}<span class="badge {stateClass(mount.state)}">{mount.state}</span>{/if}
+    {#if mount?.connected}<span class="badge {stateClass(mount.state)}">{mount.state === 'Idle' ? 'Not tracking' : mount.state}</span>{/if}
   {/snippet}
 
   <DevicePicker kind="Mount" disabled={moving} />
@@ -97,23 +106,93 @@
   {#if !mount}
     <p class="muted">No mount.</p>
   {:else}
-    <div class="coords mono" title="JNow (what the mount uses): {mount.jNowRaText} {mount.jNowDecText}">
-      <span class="muted">RA</span><span>{mount.raText}</span>
-      <span class="muted">Dec</span><span>{mount.decText}</span>
-      <span></span><span class="muted epoch">J2000</span>
+    <div class="coords" title="J2000. The mount's own JNow: {mount.jNowRaText} {mount.jNowDecText}">
+      <span class="epoch">J2000</span>
+      <span class="label">RA</span>
+      <span class="label">Dec</span>
+      <span class="value mono">{pretty(mount.raText)}</span>
+      <span class="value mono">{pretty(mount.decText)}</span>
+      {#if centering?.running}
+        <!-- While centring, its progress takes the meridian line's place. -->
+        <p class="pier centring">
+          ⟳ Centring {centering.attempt}/{centering.maxAttempts}: {centering.message}{centering.errorArcmin != null && centering.errorArcmin >= 0.05
+            ? `, ${centering.errorArcmin.toFixed(1)}′ off`
+            : ''}
+        </p>
+      {:else if mount.connected && (mount.hourAngle != null || mount.sideOfPier)}
+        <p
+          class="pier muted"
+          class:due={mount.sideOfPier === 'West' && mount.hourAngle != null && mount.hourAngle > 0}
+          title="Pier side as the mount reports it. West while looking east of the meridian; still West after crossing it means a flip is due."
+        >
+          {#if mount.hourAngle != null}{meridianText(mount.hourAngle)}{/if}{#if mount.sideOfPier}{mount.hourAngle != null
+              ? ', '
+              : ''}pier {mount.sideOfPier}{/if}
+        </p>
+      {/if}
+      {#if fromTargets}
+        <p class="picked" title="The frame centre from the Targets tab">✦ {fromTargets} (Targets tab)</p>
+      {/if}
+      {#if picked}
+        <p class="picked">
+          ✦ {[picked.name, picked.type, picked.magnitude != null ? `mag ${picked.magnitude.toFixed(1)}` : null]
+            .filter(Boolean)
+            .join(', ')}
+        </p>
+      {/if}
     </div>
-    {#if mount.connected && (mount.hourAngle != null || mount.sideOfPier)}
-      <p
-        class="pier muted"
-        class:due={mount.sideOfPier === 'West' && mount.hourAngle != null && mount.hourAngle > 0}
-        title="Pier side as the mount reports it. West while looking east of the meridian; still West after crossing it means a flip is due."
-      >
-        {#if mount.hourAngle != null}{meridianText(mount.hourAngle)}{/if}{#if mount.sideOfPier}{mount.hourAngle != null
-            ? ', '
-            : ''}pier {mount.sideOfPier}{/if}
-      </p>
-    {/if}
 
+    <div class="parkable">
+      <div class="controls" inert={parked ? true : undefined}>
+        <ManualMotion />
+
+        <div class="inputs">
+          <label>RA <input class="mono" bind:value={ra} placeholder="hh:mm:ss" disabled={!ready} /></label>
+          <label>Dec <input class="mono" bind:value={dec} placeholder="±dd:mm:ss" disabled={!ready} /></label>
+        </div>
+
+        <div class="row actions">
+          <!-- Slew & center is the usual choice; plain Slew is for when plate solving can't help (no camera, cloud, daylight). -->
+          <button
+            disabled={!ready || moving || mount.state === 'Parked' || !cameraReady || !solver?.available || centering?.running || !!mountLock()}
+            title={mountLock() ?? (!solver?.available ? (solver?.problem ?? 'No plate solver') : !cameraReady ? 'Connect a camera to centre' : 'Slew, then plate solve and correct until centred')}
+            onclick={() => act(() => api.center(ra, dec))}>Slew & center</button
+          >
+          <button
+            class="secondary"
+            disabled={!ready || moving || mount.state === 'Parked' || !!mountLock()}
+            title={mountLock() ?? 'GoTo these coordinates, without plate solving'}
+            onclick={() => act(() => api.slew(ra, dec))}
+          >
+            Slew
+          </button>
+          <button class="danger" disabled={!ready} onclick={() => act(api.abortMount)}>Stop</button>
+          <div class="spacer"></div>
+          {#if mount.state === 'Parked'}
+            <button
+              class="secondary"
+              disabled={!ready || !!nova.status?.roof?.unparkBlocked}
+              title={nova.status?.roof?.unparkBlocked ?? undefined}
+              onclick={() => act(api.unpark)}>Unpark</button
+            >
+          {:else}
+            <button class="secondary" disabled={!ready || moving} onclick={() => act(api.park)}>Park</button>
+          {/if}
+        </div>
+      </div>
+      {#if parked}
+        <!-- Parked: the controls are frosted over, with Unpark where you're looking. -->
+        <div class="parked-cover">
+          <span class="lock" aria-hidden="true">🔒</span>
+          <strong>Mount parked</strong>
+          <span class="hint">{nova.status?.roof?.unparkBlocked ?? 'Unpark to slew or move by hand'}</span>
+          <button disabled={!ready || !!nova.status?.roof?.unparkBlocked} onclick={() => act(api.unpark)}>Unpark</button>
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  {#if mount}
     <!-- The mount in 3D, where it is now: here, or popped out into a window over every tab (not on a phone). -->
     <div class="model">
       <div class="model-head">
@@ -136,21 +215,18 @@
       {/if}
     </div>
 
-    <ManualMotion />
-
-    <div class="pick">
-      <button
+    <Fold id="mount-stellarium" title="Stellarium">
+      {#snippet summary()}
+        {#if nova.status?.stellarium}{nova.status.stellarium.clients > 0 ? `${nova.status.stellarium.clients} connected` : 'not connected'}{/if}
+      {/snippet}
+      <div class="stellarium">
+        <button
         class="secondary"
         disabled={!ready || fetching}
         title="Use the object selected in Stellarium on this PC (Remote Control plugin, port {stellariumSettings.port})"
         onclick={grabFromStellarium}>{fetching ? 'Asking…' : 'From Stellarium'}</button
       >
-      <button class="secondary gear" aria-expanded={showPort} title="Stellarium settings" onclick={() => (showPort = !showPort)}
-        >⚙</button
-      >
-    </div>
-    {#if showPort}
-      <div class="stellarium">
+
         <label>
           Remote Control port
           <input
@@ -174,81 +250,90 @@
             <input type="checkbox" bind:checked={stellariumSettings.mirror} onchange={saveStellariumSettings} /> Reverse
           </label>
         </div>
-      </div>
-    {/if}
-    {#if fromTargets}
-      <p class="picked" title="The frame centre from the Targets tab">✦ {fromTargets} (Targets tab)</p>
-    {/if}
-    {#if picked}
-      <p class="picked">
-        ✦ {[picked.name, picked.type, picked.magnitude != null ? `mag ${picked.magnitude.toFixed(1)}` : null]
-          .filter(Boolean)
-          .join(', ')}
-      </p>
-    {/if}
-
-    <div class="inputs">
-      <label>RA <input class="mono" bind:value={ra} placeholder="hh:mm:ss" disabled={!ready} /></label>
-      <label>Dec <input class="mono" bind:value={dec} placeholder="±dd:mm:ss" disabled={!ready} /></label>
-    </div>
-
-    <div class="row">
-      <button
-        disabled={!ready || moving || mount.state === 'Parked' || !!mountLock()}
-        title={mountLock() ?? 'GoTo these coordinates'}
-        onclick={() => act(() => api.slew(ra, dec))}
-      >
-        Slew
-      </button>
-      <button
-        class="secondary"
-        disabled={!ready || moving || mount.state === 'Parked' || !cameraReady || !solver?.available || centering?.running || !!mountLock()}
-        title={mountLock() ?? (!solver?.available ? (solver?.problem ?? 'No plate solver') : !cameraReady ? 'Connect a camera to centre' : 'Slew, then plate solve and correct until centred')}
-        onclick={() => act(() => api.center(ra, dec))}>Slew & center</button
-      >
-      <button class="danger" disabled={!ready} onclick={() => act(api.abortMount)}>Stop</button>
-      <div class="spacer"></div>
-      {#if mount.state === 'Parked'}
-        <button
-          class="secondary"
-          disabled={!ready || !!nova.status?.roof?.unparkBlocked}
-          title={nova.status?.roof?.unparkBlocked ?? undefined}
-          onclick={() => act(api.unpark)}>Unpark</button
+      {#if nova.status?.stellarium}
+        {@const link = nova.status.stellarium}
+        <p
+          class="link-state muted"
+          class:live={link.clients > 0}
+          title="In Stellarium: Telescope Control → add → External software or a remote computer, host {location.hostname}, port {link.port}. Ctrl+1 then slews here (and plate solves to centre)."
         >
-      {:else}
-        <button class="secondary" disabled={!ready || moving} onclick={() => act(api.park)}>Park</button>
+          Stellarium link on port {link.port}: {link.clients > 0 ? `${link.clients} connected` : 'not connected'}
+        </p>
       {/if}
-    </div>
-  {/if}
-
-  {#if nova.status?.stellarium}
-    {@const link = nova.status.stellarium}
-    <p
-      class="link muted"
-      class:live={link.clients > 0}
-      title="In Stellarium: Telescope Control → add → External software or a remote computer, host {location.hostname}, port {link.port}. Ctrl+1 then slews here (and plate solves to centre)."
-    >
-      Stellarium link on port {link.port}: {link.clients > 0 ? `${link.clients} connected` : 'not connected'}
-    </p>
-  {/if}
-
-  {#if centering}
-    <p class="centering mono" class:done={!centering.running && centering.message.startsWith('Centred')}>
-      {#if centering.running}⟳ Centring {centering.attempt}/{centering.maxAttempts}: {centering.message}{:else}{centering.message}{/if}
-      {#if centering.errorArcmin != null && centering.running}({centering.errorArcmin.toFixed(1)}′ off){/if}
-    </p>
+      {#if centering && !centering.running && centering.message}
+        <!-- The last centring's result stays here, out of the way; it's in the activity log too. -->
+        <p class="centering mono" class:done={centering.message.startsWith('Centred')}>Last centring: {centering.message}</p>
+      {/if}
+      </div>
+    </Fold>
   {/if}
 
   <SiteEditor />
 </Panel>
 
 <style>
-  .epoch {
-    font-size: 11px;
+  /* While parked, the controls sit under a frosted cover with Unpark on it. */
+  .parkable {
+    position: relative;
   }
-  .pier {
+  .parked-cover {
+    position: absolute;
+    inset: -4px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    border-radius: 6px;
+    background: rgb(20 20 24 / 0.55);
+    backdrop-filter: blur(3px) grayscale(0.6);
+  }
+  .parked-cover .lock {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .parked-cover strong {
+    font-size: 14px;
+  }
+  .parked-cover .hint {
+    font-size: 11px;
+    color: var(--muted);
+    max-width: 90%;
+  }
+  /* Slew, Slew & center, Stop and Park/Unpark on one line, even in a narrow panel. */
+  .actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .actions button {
+    padding: 5px 9px;
     font-size: 12px;
-    margin: -4px 0 10px;
+    white-space: nowrap;
+  }
+  .actions .spacer {
+    flex: 1 0 0;
+    min-width: 0;
+  }
+  .epoch {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+  /* The meridian and pier side, along the bottom of the position box. */
+  .pier {
+    grid-column: 1 / -1;
+    font-size: 11px;
+    margin: 5px 0 0;
+    padding-top: 5px;
+    border-top: 1px solid rgb(255 255 255 / 0.06);
+  }
+  .pier.centring {
+    color: var(--accent);
   }
   .pier.due {
     color: var(--warn);
@@ -256,7 +341,9 @@
   .model {
     display: grid;
     gap: 6px;
-    margin-bottom: 10px;
+    border-top: 1px solid var(--panel-border);
+    padding-top: 8px;
+    margin-top: 10px;
   }
   .model-head {
     display: flex;
@@ -304,38 +391,42 @@
   .centering.done {
     color: var(--ok);
   }
-  .link {
+  .link-state {
     font-size: 11px;
-    margin: 8px 0 0;
+    margin: 0;
   }
-  .link.live {
+  .link-state.live {
     color: var(--ok);
   }
+  /* A recessed readout: the position as a display, with its epoch in the corner. */
   .coords {
+    position: relative;
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 2px 12px;
-    font-size: 18px;
-    margin-bottom: 10px;
-  }
-  .pick {
-    display: flex;
-    gap: 6px;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+    padding: 8px 10px 7px;
     margin-bottom: 8px;
+    background: rgb(0 0 0 / 0.35);
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.6),
+      inset 0 0 0 1px rgb(255 255 255 / 0.04);
   }
-  .pick > button:first-child {
-    flex: 1;
+  .coords .label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
   }
-  .gear {
-    padding: 4px 8px;
+  .coords .value {
+    font-size: 15px;
+    white-space: nowrap;
   }
   .stellarium {
     display: grid;
     gap: 6px;
-    margin-bottom: 8px;
-    padding: 8px;
-    border: 1px solid var(--panel-border);
-    border-radius: var(--radius);
+    margin-top: 6px;
+    font-size: 12px;
   }
   .stellarium input[type='number'] {
     width: 100px;
@@ -350,10 +441,19 @@
     align-items: center;
     gap: 6px;
   }
+  /* The target waiting in the RA/Dec boxes below, at the bottom of the position box. */
   .picked {
-    margin: 0 0 8px;
-    font-size: 12px;
+    grid-column: 1 / -1;
+    margin: 5px 0 0;
+    padding-top: 5px;
+    border-top: 1px solid rgb(255 255 255 / 0.06);
+    font-size: 11px;
     color: var(--kind-mount);
+  }
+  .pier + .picked {
+    border-top: 0;
+    padding-top: 0;
+    margin-top: 2px;
   }
   .inputs {
     display: grid;

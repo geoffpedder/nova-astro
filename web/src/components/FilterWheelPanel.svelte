@@ -44,12 +44,10 @@
   }
 </script>
 
-<Panel id="filterwheel" title="Filter wheel" kind="filterwheel">
+<Panel id="filterwheel" title="Filter wheel" kind="filterwheel" compactBadge={false} follows={['image', 'sequence']}>
   {#snippet badge()}
     {#if wheel}
-      <span class="badge {moving ? 'warn' : ready ? 'ok' : 'muted'}">
-        {moving ? 'Moving' : ready ? (current ?? 'Ready') : 'Not connected'}
-      </span>
+      {#if ready}<span class="badge {moving ? 'warn' : 'ok'}">{moving ? 'Moving' : (current ?? 'Ready')}</span>{/if}
     {:else if away}
       <span class="badge muted">Away</span>
     {/if}
@@ -57,6 +55,18 @@
 
   <DevicePicker kind="FilterWheel" disabled={moving} />
 
+  {#if wheel && ready && !editing}
+    <div class="readout">
+      <div class="reading">
+        <span class="label">Filter</span>
+        <span class="big mono" class:warn={moving}>{moving ? 'Moving…' : (current ?? 'Unknown')}</span>
+      </div>
+      <div class="reading right">
+        <span class="label">Slot</span>
+        <span class="big mono">{wheel.position > 0 ? `${wheel.position} of ${shown.length}` : '–'}</span>
+      </div>
+    </div>
+  {/if}
   {#if wheel && !editing}
     <div class="filters">
       {#each shown as name, i (i)}
@@ -124,6 +134,43 @@
 </Panel>
 
 <style>
+  /* Status box, styled like the mount's position. */
+  .readout {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px 7px;
+    margin: 2px 0 8px;
+    background: rgb(0 0 0 / 0.35);
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.6),
+      inset 0 0 0 1px rgb(255 255 255 / 0.04);
+  }
+  .reading {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .reading.right {
+    text-align: right;
+    margin-left: auto;
+  }
+  .label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .big {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .big.warn {
+    color: var(--warn);
+  }
   /* Each button as wide as its name (Luminance, H_Alpha…), rows filled out evenly. */
   .filters {
     display: flex;

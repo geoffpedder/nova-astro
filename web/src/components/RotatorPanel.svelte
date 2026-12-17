@@ -13,12 +13,10 @@
   const nudge = (delta: number) => rotator && act(() => api.rotatorMove((((rotator.angle + delta) % 360) + 360) % 360))
 </script>
 
-<Panel id="rotator" title="Rotator" kind="rotator">
+<Panel id="rotator" title="Rotator" kind="rotator" compactBadge={false} follows={['image', 'targets', 'sequence']}>
   {#snippet badge()}
-    {#if rotator}
-      <span class="badge {moving ? 'warn' : ready ? 'ok' : 'muted'}">
-        {moving ? 'Moving' : ready ? 'Ready' : 'Not connected'}
-      </span>
+    {#if rotator && ready}
+      <span class="badge {moving ? 'warn' : 'muted'}" title="Angle">{moving ? 'Moving' : `${rotator.angle.toFixed(1)}°`}</span>
     {/if}
   {/snippet}
 
@@ -27,8 +25,11 @@
   {#if !rotator}
     <p class="muted">No rotator found.</p>
   {:else}
-    <div class="readout mono">
-      <span class="angle">{rotator.angle.toFixed(2)}°</span>
+    <div class="readout">
+      <div class="reading">
+        <span class="label">Angle</span>
+        <span class="angle mono">{rotator.angle.toFixed(2)}°</span>
+      </div>
       <svg viewBox="-12 -12 24 24" class="dial" aria-hidden="true">
         <circle r="10" />
         <line x1="0" y1="0" x2="0" y2="-9" style:transform="rotate({rotator.angle}deg)" />
@@ -66,18 +67,35 @@
 </Panel>
 
 <style>
+  /* A recessed readout, like the Mount panel's position: a small label over the figure, the dial on the right. */
   .readout {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding: 8px 10px 7px;
     margin-bottom: 8px;
+    background: rgb(0 0 0 / 0.35);
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.6),
+      inset 0 0 0 1px rgb(255 255 255 / 0.04);
+  }
+  .reading {
+    display: grid;
+  }
+  .label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
   }
   .angle {
-    font-size: 22px;
+    font-size: 15px;
+    white-space: nowrap;
   }
   .dial {
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
   }
   .dial circle {
     fill: none;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Info from './Info.svelte'
   import DriversDialog from './DriversDialog.svelte'
   import EquipmentProfiles from './EquipmentProfiles.svelte'
   import { reveal } from '../lib/reveal.svelte'
@@ -139,7 +140,7 @@
         </li>
       {/each}
     </ul>
-    {#if !connected}<p class="muted hint">Choose your camera and mount in their panels below, then press <b>Connect equipment</b>.</p>{/if}
+    {#if !connected}<p class="hint"><Info label="Getting started">Choose your camera and mount in their panels below, then press <b>Connect equipment</b>.</Info></p>{/if}
   {/if}
 </Panel>
 

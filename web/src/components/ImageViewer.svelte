@@ -12,6 +12,7 @@
   import FitsHeader from './FitsHeader.svelte'
   import ZoomableImage from './ZoomableImage.svelte'
   import HfrTrend from './HfrTrend.svelte'
+  import Fold from './Fold.svelte'
   import type { Annotations, StarOverlay } from '../lib/types'
   import { setOcularsRotation } from '../lib/stellarium'
   import { ocularsAngle, stellariumSettings } from '../lib/stellariumSettings.svelte'
@@ -623,6 +624,17 @@
   </div>
 
   {#if image && stats}
+    <!-- The frame's numbers fold away; the plate solve line below them always shows. -->
+    <div class="image-facts">
+    <Fold id="image-stats" title="Image stats">
+      {#snippet summary()}{[
+          `#${image.id}`,
+          `${image.durationSeconds} s`,
+          starInfo?.medianHfr != null ? `HFR ${starInfo.medianHfr.toFixed(2)} px` : 'no stars',
+          starInfo?.medianHfr != null ? `${starInfo.count} stars` : null,
+        ]
+          .filter(Boolean)
+          .join(', ')}{/snippet}
     <div class="stats mono">
       {#if image.openedFile}<span class="opened" title="Opened from your computer"><span class="emoji">📂</span> {image.openedFile}</span>{/if}
       <!-- Labelled numbers, spaced rather than strung together. -->
@@ -651,6 +663,9 @@
       <span class="fact"><span class="k">MAD</span>{fmt(stats.mad)}</span>
       <span class="fact"><span class="k">Min</span>{fmt(stats.min)}</span>
       <span class="fact"><span class="k">Max</span>{fmt(stats.max)}</span>
+    </div>
+    </Fold>
+    <div class="stats mono">
       <!-- Always its own line, even before the solve, so the image above doesn't jump as frames loop. -->
       <div class="solve-line">
       {#if solve?.solved}
@@ -683,6 +698,7 @@
       </div>
       {#if stellariumNote}<span class="muted">{stellariumNote}</span>{/if}
       {#if image.savedPath}<span class="muted path" title={image.savedPath}>{image.savedPath}</span>{/if}
+    </div>
     </div>
   {/if}
   {/if}
@@ -1010,6 +1026,12 @@
   }
   .empty {
     padding: 40px;
+  }
+  .image-facts {
+    margin-top: 2px;
+  }
+  .image-facts .stats {
+    margin-top: 0;
   }
   .stats {
     display: flex;

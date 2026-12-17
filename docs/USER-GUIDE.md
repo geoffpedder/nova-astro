@@ -139,6 +139,13 @@ On a tablet the panels slide out beside the icons, and Targets and Plan cover th
 in the US, 24-hour in most places), **12-hour** or **24-hour**. It's one setting on the mini PC, so every browser
 shows times the same way.
 
+**The panels follow the tab:** each equipment panel opens for the tabs it's used with and folds to one line for the
+others (the Mount for Targets, Polar alignment and Plan; the camera, filter wheel and focuser for Image and Plan; the
+Guider for Image and Plan, folding on the Guiding tab, which shows it all). Open or fold one by hand and that tab
+remembers it. A folded panel's header still shows what matters: the mount parked or tracking, the filter in use, the
+focuser's position, the rotator's angle, the camera's temperature while cooling. Whether a device is connected is the
+dot beside it in the Equipment list. Help text is behind a small **ⓘ**: tap it to read it.
+
 **Pop-outs:** the Webcam tab, the Image tab and the guiding graph (Guiding tab, or under the Guider panel's graph)
 each have **Pop out**, which keeps a small window of it on screen whichever tab is showing. Drag one by its title,
 resize it from its bottom-right corner; ⤢ opens its tab, ✕ or **Pop out** again closes it. Each browser remembers where
@@ -223,7 +230,12 @@ A mount only shows in the search while nothing else is connected to it: close ZW
 mini PC needs Bluetooth (most have it; a USB Bluetooth dongle works) and `nova setup` installs what NOVA needs for
 it (BlueZ and Python's Bleak). `nova doctor` checks it.
 
-**Site** (at the bottom of the Mount panel): add your observing sites by coordinates or on the offline
+**Settings** (at the bottom of the Mount panel, folded, with a one-line summary such as *Home, Sun 30°, settle 3 s*)
+holds what's set once: Sun protection, settle after slews and the site. Everything for Stellarium is in its own folded
+**Stellarium** section just above, showing whether Stellarium is linked. The summary shows
+*Sun off* in red while Sun protection is off.
+
+**Site** (in the Mount panel's Settings): add your observing sites by coordinates or on the offline
 world map. The active site, and the mini PC's clock, are sent to the mount whenever it connects. Sites show by name
 only (in the Site line, the setup guide and the activity log), so a screenshot doesn't give your location away; the
 coordinates show only while the Site section is open.
@@ -261,7 +273,7 @@ time zone, and times on the page show in the time zone of the phone, tablet or c
 PC's own time zone only decides when a night's folder of frames rolls over to the next date (noon, its time) and the
 times in guide logs. What must be right is the mini PC's clock: see *The mini PC's clock* under the Mini PC tab.
 
-**Settle after slews** (Mount panel, 3 s by default): after every GoTo (Slew, each centring attempt, a sequence's
+**Settle after slews** (the Mount panel's Settings, 3 s by default): after every GoTo (Slew, each centring attempt, a sequence's
 next target, a meridian flip) NOVA leaves the mount this long before it exposes, solves or moves on, so a mount
 still ringing from the slew doesn't trail the stars in a solve frame. The time counts from when the mount has
 actually stopped: drivers can report a slew finished a moment early, so NOVA first waits until the position it
@@ -273,8 +285,11 @@ for moving by hand. It can be switched off for testing indoors; the header then 
 
 ## Camera and optics
 
-The Camera panel sets the exposure, gain, offset, binning, frame type and cooling, and **Expose** takes a
-frame (saved as FITS when **Save FITS** is ticked, to `~/Pictures/Nova`). **Open ▾** in the Image tab opens a FITS
+The Camera panel has the exposure at the top, and **Expose** takes a frame (saved as FITS when **Save FITS** is
+ticked, to `~/Pictures/Nova`). Below it, **Cooling** (the sensor's temperature and cooler power, the target, the
+cooler and dew heater switches) and **Settings** (frame type, binning, gain or ISO, offset, and the gain and offset
+set on connect) are folded, each with a one-line summary.
+**Open ▾** in the Image tab opens a FITS
 file *from this computer*, or *from the mini PC*: its image folders (and a mounted USB drive), night by night, for a
 frame from an earlier run that hasn't been copied off yet. A colour file of three planes (a saved live stack, or a
 stack from another program) opens in colour too. The Image tab shows it stretched, in colour for colour cameras, with the
@@ -407,7 +422,7 @@ it and its catalog. It's new, so ASTAP stays the suggested choice.
 
 The Focuser panel moves the focuser in and out, goes to a position and saves named positions (presets).
 **Autofocus** runs a V-curve: it steps through focus, measures the stars' HFR at each point, fits the curve
-and finishes at the sharpest point. Its settings (⚙): the step size, the number of steps each side of focus,
+and finishes at the sharpest point. Its settings (under **Autofocus settings**): the step size, the number of steps each side of focus,
 the exposure, and the focuser's backlash. Sequences refocus by themselves (see below).
 
 **Backlash** (in the autofocus settings, for every focuser move): a focuser's gears have some slack, so the same
@@ -491,7 +506,7 @@ It isn't started again when the slew fails or is stopped. A guider that's only l
 was: press **Guide** to start it.
 
 NOVA also watches the Dec corrections. If after 5 minutes of guiding nearly all of them push the same way, the
-star is drifting, which is what polar error does: the Guider panel and the activity log say how fast, and the
+star is drifting, which is what polar error does: the Guiding tab and the activity log say how fast, and the
 least polar error that would cause it ("polar alignment at least 1.5° off"). Polar align again; no guide setting
 makes up for a large error.
 
@@ -506,16 +521,17 @@ NOVA can guide by itself, with no PHD2, no virtual screen and nothing to set up 
 default on a new install; PHD2 is still there (setup installs it) if you'd rather use it, and you can switch at any
 time.
 
-- **Profiles** (the list at the top): save the guide settings under a name (**Save as…**: camera, output, exposure,
+- **Camera and profile** (folded at the top, showing the guide camera) has the profile, camera, output and gain.
+  **Profiles**: save the guide settings under a name (**Save as…**: camera, output, exposure,
   gain, binning, darks and the algorithms), and switch between them, e.g. one per guide scope or for windy nights.
   Built in: *NOVA defaults*, *ZWO AM mount* (1.5 s, gain 60) and *Poor seeing* (3 s, gentler corrections); these set
   the exposure, gain and algorithms and keep the equipment. The list shows *Custom* once the settings were changed.
   With a ZWO AM mount (AM3, AM5) NOVA sets *ZWO AM mount* the first time it sees one, unless the settings were already
-  changed, and its dithers default to 2.5 guide pixels with settling within 0.7 px for 8 s (the Guider panel, the
-  Guiding tab and new sequences), as an AM's guide pixel is several imaging pixels.
+  changed, and its dithers default to 2.5 guide pixels with settling within 0.7 px for 8 s (the Guiding tab and new
+  sequences), as an AM's guide pixel is several imaging pixels.
 - **Camera**: the guide camera (*Automatic* takes the first camera that isn't the imaging camera). **Pulses to**: the
   mount (pulse guiding, as with the ZWO AM3/AM5), or a guide camera's ST4 port. **Exposure** (2 s is a good start)
-  and binning. **Gain**: set on the guide camera before every frame (its range shows beside it); empty leaves it as
+  binning and gain are under **Guide camera settings**, whose line shows them while it's folded. **Gain**: set on the guide camera before every frame (its range shows beside it); empty leaves it as
   the driver has it. Darks are taken at this gain too. **Auto** chooses the exposure itself, between a shortest and a
   longest (1–4 s to start with), to keep the guide star near a target SNR (20): a step longer when the star fades
   below it (thin cloud) or is lost, a step shorter when it's well above, at most every three frames so it doesn't hunt.
@@ -527,7 +543,8 @@ time.
 - **Calibrate** measures how guide pulses move the star, then carries straight on into guiding (press **Stop** to
   slew to your target unguided; a Slew or Centre with guiding on stops it and starts it again by itself). It measures: north until Dec backlash is taken up, west until the star has
   moved 25 pixels and back east, then north and back south. The summary shows each axis's direction and speed and how
-  far from square they are; over 10° is a warning to calibrate again. **Graph** (and the Guiding tab) draws it as PHD2
+  far from square they are, folded under **Calibration** (which shows when it was made); over 10° is a warning to
+  calibrate again, shown outside the fold. **Graph** (and the Guiding tab) draws it as PHD2
   does: where the star went after each West/East step (blue) and North/South step (red). Two straight lines crossing
   square is a good calibration; a bent or short Dec line usually means Dec backlash. **Guide** calibrates first when there's no
   calibration yet. A calibration is kept (in `guider.json`) for that camera, output and binning, adjusted for where
@@ -631,7 +648,8 @@ Dec, and with the scope near where you'll image.
 (offsets, the error on each axis, the pulses sent, the star's brightness and SNR), with dithers, settling, lost stars
 and settings changed mid-run. It's in PHD2's guide-log format, so the tools made for PHD2's logs can open it. One file
 per night, `NOVA_GuideLog_<night>.txt` in the night's image folder (on the USB drive when frames go there), so it's
-copied along with the night's frames. The Guiding tab lists the latest to download; **Guide log** in Guiding settings
+copied along with the night's frames. The Guiding tab lists the latest to download (under **Guide logs**, beside the
+frame); **Guide log** in Guiding settings
 turns it off.
 
 Set the **Guide scope** optics, so the RMS and the calibration are in arcseconds. The Dec drift warning works the
@@ -761,7 +779,7 @@ the night's folder under `Flats/<name>/`, as `Flat` and `Dark` frames.
 closes the cover, switches the light on and sets its brightness, dimming or brightening it as needed. For
 dark flats it switches the light off, then opens the cover again if it was open. Untick **Use the panel** in
 the Flats… dialog to do it by hand instead. The **Flat panel** box in the left column (**Flats** among the
-icons in the compact layout) switches the light, sets its brightness and opens or closes the cover. In a sequence, a closed cover is opened before each
+icons in the compact layout) switches the light, sets its brightness and opens or closes the cover; its **Flats wizard…** button opens the same Flats dialog. In a sequence, a closed cover is opened before each
 target, and closed when the sequence parks at the end.
 
 In a sequence, **Flats (before turning the camera, and at the end)** takes flats before the rotation helper
@@ -854,7 +872,7 @@ header) and a stretched PNG, in the night's `Stacked` folder (`<night>/<target>/
 
 Three ways to use [Stellarium](https://stellarium.org/) on the computer you browse from:
 
-- **From Stellarium** (Mount panel) takes the object selected in Stellarium: it fills the target boxes and frames
+- **From Stellarium** (the Mount panel's *Stellarium* section) takes the object selected in Stellarium: it fills the target boxes and frames
   it in the Targets tab (the yellow frame), ready to slew, centre or add to a sequence. Needs
   Stellarium's *Remote Control* plugin (port 8090), plus either *Enable CORS* there with NOVA's address as
   the origin, or Stellarium allowed through that computer's firewall.
@@ -862,14 +880,14 @@ Three ways to use [Stellarium](https://stellarium.org/) on the computer you brow
   doesn't on Windows, look in `%APPDATA%\Stellarium\log.txt` for *Cannot bind on port 8090: The address is
   protected*: Windows has set that port aside (Hyper-V, WSL and Docker reserve blocks of ports; `netsh interface
   ipv4 show excludedportrange protocol=tcp` lists them). Pick a port outside those ranges in the plugin's
-  settings, and the same port under the ⚙ next to *From Stellarium*.
+  settings, and the same port in the Mount panel's *Stellarium* section.
 - **NOVA as a telescope:** in Stellarium's *Telescope Control* plugin add a telescope → *External software or
   a remote computer*, host = the mini PC, port **10001**, coordinate system J2000. Stellarium's reticle
   follows the mount, and Ctrl+1 slews there and plate solves until centred. Settings in `/etc/nova/nova.env`:
   `Nova__StellariumPort` (0 = off), `Nova__StellariumGoto` (`Center` or `Slew`), `Nova__StellariumEquinox`
   (`J2000` or `JNow`, matching Stellarium).
-- **Camera angle in Oculars:** after a plate solve, *→ Stellarium* (or automatically, ticked under the ⚙ next
-  to *From Stellarium*) turns Stellarium's Oculars sensor frame to the camera's solved angle. Check once
+- **Camera angle in Oculars:** after a plate solve, *→ Stellarium* (or automatically, ticked in the Mount panel's
+  *Stellarium* section) turns Stellarium's Oculars sensor frame to the camera's solved angle. Check once
   against a real image and adjust *Angle offset* / *Reverse* if needed.
 
 ## Webcam

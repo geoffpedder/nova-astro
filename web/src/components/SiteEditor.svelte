@@ -4,7 +4,15 @@
   import { act, nova } from '../lib/state.svelte'
   import MapPicker from './MapPicker.svelte'
   import HorizonDialog from './HorizonDialog.svelte'
+  import Fold from './Fold.svelte'
+  import Info from './Info.svelte'
   import { reveal } from '../lib/reveal.svelte'
+  import type { Snippet } from 'svelte'
+
+  // The mount's set-once settings, folded away under Settings: Sun protection, settling, the site, and whatever the
+  // Mount panel adds (Stellarium's). Warnings that need doing something about stay outside, always seen.
+  let { children }: { children?: Snippet } = $props()
+  let settingsOpen = $state<boolean>()
 
   const NewSite = '\u0000new'
   const ClockTolerance = 60 // seconds
@@ -14,6 +22,7 @@
   $effect(() => {
     if (reveal.part !== 'site') return
     reveal.part = null
+    settingsOpen = true
     open = true
   })
   let editing = $state<string | null>(null)
@@ -130,6 +139,11 @@
   </p>
 {/if}
 
+<Fold id="mount-settings" title="Settings" bind:open={settingsOpen}>
+  {#snippet summary()}
+    {active ? active.name : 'no site'}, {#if sunOn}Sun {sunAvoidance}°{:else}<span class="bad">Sun off</span>{/if}, settle {settle} s
+  {/snippet}
+
 <div class="sun" class:off={!sunOn}>
   <label class="switch" title="Sun protection: NOVA refuses GoTos near the Sun while it's up, routes slews round it and halts moves heading into it">
     <input type="checkbox" role="switch" checked={sunOn} onchange={(e) => toggleSun(e.currentTarget.checked)} />
@@ -175,7 +189,7 @@
 
   {#if open}
     <label class="wide">
-      Site
+      <span>Site <Info>The site marked ✓ and the mini PC's time are sent to the mount whenever it connects.</Info></span>
       <select value={target ?? ''} onchange={(e) => choose(e.currentTarget.value)} title="Picking a site sends it to the mount">
         {#each sites as s (s.name)}
           <option value={s.name}>{s.name}{s.name === site?.active ? ' ✓' : ''}</option>
@@ -208,11 +222,11 @@
         </span>
       {/if}
     </div>
-    <p class="muted hint">The site marked ✓ and the mini PC's time are sent to the mount whenever it connects.</p>
-
-
   {/if}
 </div>
+
+{@render children?.()}
+</Fold>
 
 {#if showHorizon && existing}
   <HorizonDialog site={existing} onclose={() => (showHorizon = false)} />
@@ -360,10 +374,6 @@
     margin-left: auto;
   }
   .horizon-summary {
-    font-size: 11px;
-  }
-  .hint {
-    margin: 6px 0 0;
     font-size: 11px;
   }
   .warning {

@@ -7,6 +7,7 @@
   import { tick, untrack, type Snippet } from 'svelte'
   import { reveal } from '../lib/reveal.svelte'
   import { getPanelHost } from '../lib/panelHost'
+  import { mainView } from '../lib/inbox.svelte'
   import KindBadge from './KindBadge.svelte'
 
   let {
@@ -14,30 +15,46 @@
     title,
     kind,
     badge,
+    compactBadge = true,
+    follows,
     children,
   }: {
     /** Key for remembering collapsed state. */
     id: string
+    /**
+     * The tabs this panel is open for: it opens when one of them is shown and folds for the others. Opening or folding
+     * it by hand is remembered for that tab. Without it, the panel stays as it was left.
+     */
+    follows?: (typeof mainView)['view'][]
     title: string
     kind?: PanelKind
     /** Shown in the header even when collapsed, e.g. a status badge. */
     badge?: Snippet
+    /** Off for panels whose status box already says it: in the compact layout the badge is then left out. */
+    compactBadge?: boolean
     children: Snippet
   } = $props()
 
   // Inside a layout that holds panels in its own containers (the compact layout): no header or box of its own.
   const host = getPanelHost()
 
-  const storageKey = $derived(`nova.panel.${id}.collapsed`)
-  // A panel's id never changes, so reading the saved state once is enough.
+  // Folded or not: for a panel that follows the tabs, per tab (what you chose there, else whether it's one of its
+  // tabs); otherwise one state for all of them.
+  const storageKey = $derived(follows ? `nova.panel.${id}.${mainView.view}.collapsed` : `nova.panel.${id}.collapsed`)
   let collapsed = $state(untrack(() => !host && load()))
+  $effect(() => {
+    void storageKey
+    if (!host) collapsed = untrack(load)
+  })
 
   function load(): boolean {
     try {
-      return localStorage.getItem(storageKey) === '1'
+      const saved = localStorage.getItem(storageKey)
+      if (saved !== null) return saved === '1'
     } catch {
-      return false
+      // storage unavailable: the default
     }
+    return follows ? !follows.includes(mainView.view) : false
   }
 
   function toggle() {
@@ -76,7 +93,7 @@
 
 {#if host}
   <section bind:this={section} class="hosted" class:flash style:--kind={kind ? `var(--kind-${kind})` : undefined} aria-label={title}>
-    {#if badge}<div class="hosted-badge">{@render badge()}</div>{/if}
+    {#if badge && compactBadge}<div class="hosted-badge">{@render badge()}</div>{/if}
     {@render children()}
   </section>
 {:else}

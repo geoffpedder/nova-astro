@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FlatsDialog from './FlatsDialog.svelte'
   // A flat panel: its light (on/off, brightness) and, on a flip-flat, the cover over the telescope. The flats
   // wizard drives it by itself; this is for doing it by hand.
   import { api } from '../lib/api'
@@ -7,6 +8,10 @@
   import Panel from './Panel.svelte'
 
   const panel = $derived(nova.status?.flatPanel)
+  let wizardOpen = $state(false)
+  const sequenceRunning = $derived(nova.status?.sequencer?.running ?? false)
+  const cameraReady = $derived(!!nova.status?.camera?.connected)
+  const flatsRunning = $derived(!!nova.status?.flats?.running)
   const ready = $derived(panel?.connected ?? false)
   const busy = $derived(panel?.coverMoving ?? false)
   // The slider shows the panel's brightness, and what you're choosing while you drag.
@@ -18,20 +23,31 @@
   }
 </script>
 
-<Panel id="flatpanel" title="Flat panel" kind="flatpanel">
-  {#snippet badge()}
-    {#if panel}
-      <span class="badge {busy ? 'warn' : !ready ? 'muted' : panel.lightOn ? 'ok' : 'muted'}">
-        {busy ? 'Cover moving' : !ready ? 'Not connected' : panel.lightOn ? 'Lit' : 'Off'}
-      </span>
-    {/if}
-  {/snippet}
+<Panel id="flatpanel" title="Flat panel" kind="flatpanel" follows={['image', 'sequence']}>
+  <!-- No header badge: the status box below shows the light and cover, without shifting the layout. -->
 
   <DevicePicker kind="FlatPanel" disabled={busy} />
 
   {#if !panel}
     <p class="muted">No flat panel found.</p>
   {:else if ready}
+    <!-- The panel's state at a glance, in the same inset box as the mount's position. -->
+    <div class="readout">
+      {#if panel.hasCover}
+        <div class="reading">
+          <span class="label">Cover</span>
+          <span class="value-big mono" class:moving={busy}>{busy ? 'Moving…' : panel.coverClosed ? 'Closed' : 'Open'}</span>
+        </div>
+      {/if}
+      {#if panel.hasLight}
+        <div class="reading right">
+          <span class="label">Light</span>
+          <span class="value-big mono" class:lit={panel.lightOn}
+            >{panel.lightOn ? 'On' : 'Off'}{#if panel.lightOn && panel.brightness}<span class="of">{Math.round(panel.brightness.value)}</span>{/if}</span
+          >
+        </div>
+      {/if}
+    </div>
     {#if panel.hasLight}
       <div class="row">
         <label class="check">
@@ -60,7 +76,7 @@
     {/if}
     {#if panel.hasCover}
       <div class="row">
-        <span class="muted">Cover {busy ? 'moving…' : panel.coverClosed ? 'closed' : 'open'}</span>
+        <span>Cover</span>
         <span class="spacer"></span>
         <button class="secondary" disabled={busy || panel.coverClosed === true} onclick={() => act(() => api.flatPanelCover(true))}
           title="Close the cover over the telescope">Close</button
@@ -70,11 +86,66 @@
         >
       </div>
     {/if}
-    <p class="muted hint">The flats wizard switches it on and off, sets the brightness and closes the cover by itself.</p>
+    <!-- The flats wizard drives the panel by itself (light, brightness, cover). -->
+    <button
+      class="wizard"
+      disabled={sequenceRunning || !cameraReady || flatsRunning}
+      title={sequenceRunning
+        ? 'The sequence takes its own flats (At the end)'
+        : !cameraReady
+          ? 'Connect a camera first'
+          : 'Take flats now: NOVA switches the panel on, sets its brightness and closes the cover by itself'}
+      onclick={() => (wizardOpen = true)}>Flats wizard…</button
+    >
   {/if}
 </Panel>
 
+{#if wizardOpen}
+  <FlatsDialog name="" onclose={() => (wizardOpen = false)} />
+{/if}
+
 <style>
+  .readout {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px 7px;
+    margin-top: 2px;
+    background: rgb(0 0 0 / 0.35);
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.6),
+      inset 0 0 0 1px rgb(255 255 255 / 0.04);
+  }
+  .reading {
+    display: grid;
+    gap: 2px;
+  }
+  .reading.right {
+    text-align: right;
+    margin-left: auto;
+  }
+  .label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .value-big {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .value-big.lit {
+    color: var(--accent);
+  }
+  .value-big.moving {
+    color: var(--warn);
+  }
+  .of {
+    margin-left: 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
   .row {
     display: flex;
     align-items: center;
@@ -97,8 +168,8 @@
     align-items: center;
     gap: 6px;
   }
-  .hint {
-    font-size: 11px;
-    margin: 8px 0 0;
+  .wizard {
+    width: 100%;
+    margin-top: 10px;
   }
 </style>

@@ -141,6 +141,8 @@
   const camera = $derived(status?.camera)
   const cooler = $derived(camera?.controls?.cooler)
   const guider = $derived(status?.guider)
+  const mountStateClass = (state: string | undefined) =>
+    state === 'Tracking' ? 'ok' : state === 'Slewing' || state === 'Parking' ? 'warn' : state === 'Error' ? 'danger' : 'muted'
   const guideUnit = $derived(guider?.stats?.units === 'arcsec' ? '″' : ' px')
 
   type RailItem = { id: string; label: string; icon: IconName; kind?: string; dot: 'ok' | 'warn' | 'off' | 'danger' | null; open: () => void; on: boolean }
@@ -306,6 +308,10 @@
           <button class="link" onclick={() => showView('guiding')}>Guide frame and graph</button>
         {:else if side === 'guider' && guider?.screenPort}
           <button class="link" onclick={() => showView('phd2')}>PHD2's window</button>
+        {/if}
+        {#if side === 'mount' && status?.mount?.connected}
+          <!-- The mount's state isn't in its status box, so it sits here, by the close button. -->
+          <span class="badge {mountStateClass(status.mount.state)}">{status.mount.state === 'Idle' ? 'Not tracking' : status.mount.state}</span>
         {/if}
         <button class="icon-btn" onclick={() => (sheet = null)} aria-label="Close"><Icon name="close" size={20} /></button>
       </header>

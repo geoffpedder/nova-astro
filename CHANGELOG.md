@@ -4,6 +4,12 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **Your own INDI server:** `nova setup --own-indi [HOST:PORT]` makes NOVA use an INDI server you already run (your own
+  build or systemd unit, or another computer) and switches NOVA's own off for good: updates and `nova restart` leave
+  INDI alone, Drivers… points you to your server, and `nova doctor` checks it answers. `--nova-indi` switches back.
+
 ### Changed
 
 - **A tidier sidebar:** the equipment panels open for the tabs they're used with and fold to one line for the others

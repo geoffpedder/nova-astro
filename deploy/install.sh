@@ -11,7 +11,10 @@ if [ ! -x "$SRC/Nova.Server" ] && [ ! -f "$SRC/Nova.Server" ]; then
   echo "No Nova.Server in $SRC. Run deploy/publish.sh first." >&2
   exit 1
 fi
-if ! command -v indiserver >/dev/null; then
+# Your own INDI server (Nova__IndiExternal=true, set by "nova setup --own-indi") needs no indiserver here.
+own_indi=no
+grep -qsiE '^Nova__IndiExternal=(true|1|yes)[[:space:]]*$' /etc/nova/nova.env && own_indi=yes
+if [ "$own_indi" = no ] && ! command -v indiserver >/dev/null; then
   echo "indiserver not found. Install INDI first: setup.sh does it (or on Arch: sudo pacman -S libindi)." >&2
   exit 1
 fi
@@ -53,7 +56,7 @@ install -m 644 "$HERE"/icewm/* /opt/nova/icewm/
 # The maintenance scripts and the "nova" command (nova update, nova doctor, ...), so they work without a copy of the
 # source. install(1) replaces files rather than writing into them, so a running "nova update" isn't disturbed.
 install -d /opt/nova/scripts
-for script in update.sh doctor.sh setup.sh uninstall.sh; do
+for script in update.sh doctor.sh setup.sh uninstall.sh indi-units.sh; do
   install -m 755 "$HERE/$script" "/opt/nova/scripts/$script"
 done
 install -D -m 755 "$HERE/nova" /usr/local/bin/nova
@@ -103,9 +106,13 @@ fi
 
 install -m 644 "$HERE/nova-mdns.timer" /etc/systemd/system/nova-mdns.timer
 systemctl daemon-reload
-systemctl enable indiserver.service nova.service
+systemctl enable nova.service
 if systemctl list-unit-files avahi-daemon.service >/dev/null 2>&1; then systemctl enable --now nova-mdns.timer >/dev/null 2>&1 || true; fi
-systemctl restart indiserver.service nova.service
+# NOVA's own INDI server, or none when your own runs the drivers (nova.env's Nova__IndiExternal).
+bash "$HERE/indi-units.sh"
+[ "$own_indi" = no ] && systemctl restart indiserver.service
+systemctl restart nova.service
+[ "$own_indi" = yes ] && echo "INDI: your own server, at $(sed -n 's/^Nova__IndiHost=//p' /etc/nova/nova.env | tail -1):$(sed -n 's/^Nova__IndiPort=//p' /etc/nova/nova.env | tail -1) (NOVA's is off)"
 
 # Headless PHD2 (optional): runs on a virtual display, viewable in the browser on port 6080.
 if command -v phd2 >/dev/null && command -v Xvfb >/dev/null; then

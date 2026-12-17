@@ -34,6 +34,10 @@ phd2_units() {
 
 version() { cat /opt/nova/VERSION 2>/dev/null || echo "built here (no release version)"; }
 
+# NOVA's own INDI server, unless your own runs the drivers (nova setup --own-indi): then it's left off.
+indi_unit=indiserver
+grep -qsiE '^Nova__IndiExternal=(true|1|yes)[[:space:]]*$' /etc/nova/nova.env && indi_unit=""
+
 command="${1:-help}"
 [ $# -gt 0 ] && shift
 case "$command" in
@@ -44,9 +48,10 @@ case "$command" in
   version|--version|-v) version ;;
   status)
     echo "NOVA $(version)"
-    wanted=" indiserver nova $(phd2_units | tr '\n' ' ')"
+    wanted=" $indi_unit nova $(phd2_units | tr '\n' ' ')"
     stopped=no
-    for unit in indiserver nova nova-display nova-wm phd2 nova-screen; do
+    [ -z "$indi_unit" ] && echo "  INDI          your own server ($(sed -n 's/^Nova__IndiHost=//p' /etc/nova/nova.env | tail -1):$(sed -n 's/^Nova__IndiPort=//p' /etc/nova/nova.env | tail -1))"
+    for unit in $indi_unit nova nova-display nova-wm phd2 nova-screen; do
       systemctl cat "$unit" >/dev/null 2>&1 || continue
       state="$(systemctl is-active "$unit" 2>/dev/null || true)"
       if [ "$state" != active ]; then
@@ -67,10 +72,10 @@ case "$command" in
     unit="${1:-nova}"
     exec journalctl -u "$unit" -n 50 -f ;;
   restart)
-    sudo systemctl restart indiserver nova
+    sudo systemctl restart $indi_unit nova
     # PHD2's screen picks up a password change (its own page on port 6080 closes or opens to match).
     systemctl is-active --quiet nova-screen && sudo systemctl restart nova-screen
-    echo "Restarted INDI and NOVA." ;;
+    if [ -n "$indi_unit" ]; then echo "Restarted INDI and NOVA."; else echo "Restarted NOVA (your own INDI server is left as it is)."; fi ;;
   stop)
     boot=no
     case "${1:-}" in
@@ -79,7 +84,7 @@ case "$command" in
       *) echo "nova stop takes only --boot (leave them stopped when the computer starts)" >&2; exit 1 ;;
     esac
     units=""
-    for unit in phd2 nova-screen nova-wm nova-display indiserver nova; do
+    for unit in phd2 nova-screen nova-wm nova-display $indi_unit nova; do
       if systemctl cat "$unit" >/dev/null 2>&1; then units="$units $unit"; fi
     done
     [ -n "$units" ] || { echo "NOVA's services aren't installed." >&2; exit 1; }
@@ -98,7 +103,7 @@ case "$command" in
     else echo "Stopped NOVA, INDI and PHD2. They start again with the computer, or with: nova start   (nova stop --boot keeps them stopped)"; fi ;;
   start)
     systemctl cat nova >/dev/null 2>&1 || { echo "NOVA's services aren't installed." >&2; exit 1; }
-    units="indiserver nova $(phd2_units | tr '\n' ' ')"
+    units="$indi_unit nova $(phd2_units | tr '\n' ' ')"
     # shellcheck disable=SC2086
     sudo systemctl enable $units >/dev/null 2>&1 || true
     # shellcheck disable=SC2086

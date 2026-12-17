@@ -9,6 +9,8 @@
 #   --brands zwo,qhy,...        on Arch, the equipment makers whose drivers to install (others get them all)
 #   --build                     builds NOVA from a copy of the source instead of downloading a release
 #   --release-file nova-….tar.gz  installs that downloaded release instead (no internet needed for NOVA itself)
+#   --own-indi [HOST:PORT]      use your own INDI server (default localhost:7624): NOVA's own is switched off
+#   --nova-indi                 back to NOVA's own INDI server
 # Works on Arch (and Omarchy, EndeavourOS, Manjaro), Debian 13, Raspberry Pi OS (64-bit, trixie) and Ubuntu 26.04.
 # On Debian, Raspberry Pi OS and Ubuntu, INDI built by hand (see docs/INSTALL.md) is noticed and left as it is.
 # Run it as yourself (not with sudo): it asks for sudo when it needs it. Safe to run again: it only adds what's missing.
@@ -25,6 +27,8 @@ solver_choice=""
 catalog_choice=""
 phd2_choice=""
 brands_choice=""
+indi_choice=""
+indi_address=""
 while [ $# -gt 0 ]; do
   arg="$1"; shift
   case "$arg" in
@@ -36,7 +40,11 @@ while [ $# -gt 0 ]; do
     --catalog) catalog_choice="${1:-}"; shift || true ;;
     --no-phd2) phd2_choice=no ;;
     --brands) brands_choice="${1:-}"; shift || true ;;
-    -h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --own-indi)
+      indi_choice=own
+      if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then indi_address="$1"; shift; fi ;;
+    --nova-indi) indi_choice=nova ;;
+    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
 done
@@ -49,6 +57,20 @@ case "$solver_choice" in ""|astap|asterion) ;; *) echo "--solver takes astap or 
 case "$catalog_choice" in ""|tycho2|gaia-500) ;; *) echo "--catalog takes tycho2 or gaia-500" >&2; exit 1 ;; esac
 [ -n "$catalog_choice" ] && [ -z "$solver_choice" ] && solver_choice=asterion
 [ -n "$database_choice" ] && [ "$solver_choice" = asterion ] && { echo "--database is for ASTAP, not Asterion (that's --catalog)" >&2; exit 1; }
+# Your own INDI server: HOST:PORT (or just HOST), localhost:7624 by default.
+indi_host=localhost
+indi_port=7624
+if [ -n "$indi_address" ]; then
+  indi_host="${indi_address%%:*}"
+  [ "$indi_address" != "$indi_host" ] && indi_port="${indi_address##*:}"
+  [[ "$indi_port" =~ ^[0-9]+$ ]] && [ -n "$indi_host" ] || { echo "--own-indi takes HOST:PORT, e.g. localhost:7624" >&2; exit 1; }
+fi
+# Only the INDI server asked about (--own-indi or --nova-indi) where NOVA is installed: just that.
+indi_only=no
+if [ -x /opt/nova/Nova.Server ] && [ -n "$indi_choice" ] && [ -z "$solver_choice$catalog_choice$database_choice$brands_choice$release_file$phd2_choice" ] \
+  && [ "$build" = no ]; then
+  indi_only=yes
+fi
 # Only the plate solver asked about (--solver, --catalog or --database) where NOVA is installed: just that, leaving
 # the packages, drivers, PHD2 and NOVA itself alone.
 solver_only=no
@@ -71,6 +93,52 @@ ask() {
   if [ "$2" = y ]; then read -r -p "$1 [Y/n] " reply </dev/tty || reply=""; else read -r -p "$1 [y/N] " reply </dev/tty || reply=""; fi
   [[ "${reply:-$2}" =~ ^[Yy] ]]
 }
+
+# NOVA's own INDI server, or yours (--own-indi / --nova-indi): nova.env says which, and indi-units.sh puts NOVA's
+# indiserver.service on or off to match. NOVA restarts to connect to the one chosen.
+switch_indi() {
+  [ -n "$indi_choice" ] && [ -f /etc/nova/nova.env ] || return 0
+  local units="$HERE/indi-units.sh"
+  [ -f "$units" ] || units=/opt/nova/scripts/indi-units.sh
+  set_env() {
+    if grep -q "^$1=" /etc/nova/nova.env; then sudo sed -i "s|^$1=.*|$1=$2|" /etc/nova/nova.env
+    else echo "$1=$2" | sudo tee -a /etc/nova/nova.env >/dev/null; fi
+  }
+  if [ "$indi_choice" = own ]; then
+    say "INDI: your own server, at $indi_host:$indi_port"
+    set_env Nova__IndiExternal true
+    set_env Nova__IndiHost "$indi_host"
+    set_env Nova__IndiPort "$indi_port"
+    sudo bash "$units"
+    echo "NOVA's own INDI server is stopped and won't start with the computer. Your server chooses the drivers."
+    (exec 3<>"/dev/tcp/$indi_host/$indi_port") 2>/dev/null \
+      || echo "Nothing answers at $indi_host:$indi_port yet: NOVA connects once your INDI server is running."
+  else
+    say "INDI: NOVA's own server"
+    sudo sed -i '/^Nova__IndiExternal=/d' /etc/nova/nova.env
+    set_env Nova__IndiHost localhost
+    set_env Nova__IndiPort 7624
+    if ! has indiserver; then
+      echo "There's no indiserver on this computer: run nova setup to install INDI, then nova restart." >&2
+    fi
+    echo "Stop your own INDI server first if it uses port 7624, or the two will compete for it."
+    sudo bash "$units"
+  fi
+  sudo systemctl try-restart nova
+}
+
+if [ "$indi_only" = yes ]; then
+  if [ "$indi_choice" = own ]; then
+    echo "NOVA will use your INDI server at $indi_host:$indi_port, and switch its own off (it won't start with the computer)."
+    echo "Equipment → Drivers… then has nothing to choose: your server runs the drivers. Nothing else changes."
+  else
+    echo "NOVA will start its own INDI server again (port 7624), with the drivers chosen in Equipment → Drivers…"
+  fi
+  ask "Go ahead?" y || { echo "Nothing changed."; exit 0; }
+  switch_indi
+  [ -f "$HERE/doctor.sh" ] && { say "Checking everything"; bash "$HERE/doctor.sh" || true; }
+  exit 0
+fi
 
 # --- Which system is this? ---
 . /etc/os-release
@@ -540,6 +608,7 @@ if [ "$solver_only" = yes ]; then
   install_solver
   [ -n "$database" ] && install_astap_database
   point_nova_at_solver
+  switch_indi
   if [ -f "$HERE/doctor.sh" ]; then
     say "Checking everything"
     bash "$HERE/doctor.sh" || true
@@ -599,6 +668,7 @@ else
 fi
 
 point_nova_at_solver
+switch_indi
 
 if [ -f "$HERE/doctor.sh" ]; then
   say "Checking everything"
@@ -610,7 +680,8 @@ if [ "$family" = arch ] && [ ! -d /usr/share/GSC ]; then
   echo "built by hand: see \"GSC by hand\" in docs/INSTALL.md."
 fi
 say "Done. Open http://$(uname -n).local:5000 from any computer on this network."
-echo "Choose your equipment's drivers in NOVA: Equipment → Drivers…"
+if [ "$indi_choice" = own ]; then echo "NOVA uses your own INDI server ($indi_host:$indi_port): choose the drivers there."
+else echo "Choose your equipment's drivers in NOVA: Equipment → Drivers…"; fi
 echo "From now on: nova update (newest release), nova doctor (checks everything), nova setup (adds drivers), nova help"
 [ "$phd2" = yes ] && echo "PHD2 needs one-time setup on its screen (NOVA's Guiding tab): its equipment, and Tools → Enable Server."
 exit 0

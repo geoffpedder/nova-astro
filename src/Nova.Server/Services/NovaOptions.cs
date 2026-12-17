@@ -7,6 +7,11 @@ public sealed class NovaOptions
     public string Backend { get; set; } = "Simulator";
     public string IndiHost { get; set; } = "localhost";
     public int IndiPort { get; set; } = 7624;
+    /// <summary>
+    /// The INDI server is the user's own (nova setup --own-indi), not NOVA's indiserver.service: NOVA connects to it
+    /// but leaves its drivers alone, so Equipment → Drivers… has nothing to choose.
+    /// </summary>
+    public bool IndiExternal { get; set; }
     /// <summary>indiserver's control pipe for starting/stopping drivers (created by deploy/indiserver-start.sh).</summary>
     public string IndiControlFifo { get; set; } = "/run/nova-indi/control";
     /// <summary>The drivers indiserver.service starts (INDI_DRIVERS), chosen in Equipment → Drivers….</summary>

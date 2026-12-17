@@ -154,6 +154,7 @@ deploy/setup.sh                  # as yourself, not with sudo
 | `--solver astap\|asterion` | the plate solver; later, `nova setup --solver asterion` (or `astap`) switches between them |
 | `--catalog tycho2\|gaia-500` | Asterion's star catalog; later, `nova setup --catalog gaia-500` adds another |
 | `--no-phd2` | leave guiding out |
+| `--own-indi [HOST:PORT]` | use [your own INDI server](#your-own-indi-server) (`localhost:7624` if not given); `--nova-indi` switches back |
 | `--release-file nova-….tar.gz` | install that downloaded release instead of fetching the latest |
 | `--build` | build NOVA from the source instead of downloading a release (needs the .NET 10 SDK and Node) |
 
@@ -349,6 +350,23 @@ PKGBUILD's download tends to fail halfway) and set the PKGBUILD's `source` to th
 rejects the old C, so build with `make CC="gcc -std=gnu89 -fpermissive -I."` (the `-I.` finds `gsc.h`, which
 sits in the archive's `src/` folder), then `makepkg -Cfsi`. It installs to /usr/share/GSC, where
 `indiserver.service` points INDI. On Debian and Ubuntu it's simply `sudo apt install gsc`.
+
+## Your own INDI server
+
+If you already run INDI your own way (your own systemd unit, a build from INDI's git repositories, or INDI on
+another computer), NOVA can use that server instead of starting its own:
+
+```bash
+nova setup --own-indi                 # your server on this computer, port 7624
+nova setup --own-indi indipc:7624     # or on another computer
+```
+
+NOVA's own `indiserver` service is then stopped and stays off: updates, `nova restart`, `nova start` and
+`nova stop` leave INDI alone, and NOVA no longer starts it. Your server chooses the drivers, so **Equipment →
+Drivers…** has nothing to choose. `nova doctor` checks that your server answers. Everything else (plate solving,
+PHD2, NOVA's guider) works as usual. To go back to NOVA's own server: `nova setup --nova-indi`.
+
+The setting is `Nova__IndiExternal=true` in `/etc/nova/nova.env`, with `Nova__IndiHost` and `Nova__IndiPort`.
 
 ## Building INDI yourself (Debian, Raspberry Pi OS, Ubuntu)
 

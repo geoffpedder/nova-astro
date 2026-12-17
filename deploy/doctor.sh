@@ -39,6 +39,20 @@ else
   fi
 fi
 
+# Your own INDI server (nova setup --own-indi): NOVA only needs to reach it; its drivers are yours to manage.
+own_indi=no
+indi_built=no
+grep -qsiE '^Nova__IndiExternal=(true|1|yes)[[:space:]]*$' /etc/nova/nova.env && own_indi=yes
+indi_host="$(sed -n 's/^Nova__IndiHost=//p' /etc/nova/nova.env 2>/dev/null | tail -1)"; indi_host="${indi_host:-localhost}"
+indi_port="$(sed -n 's/^Nova__IndiPort=//p' /etc/nova/nova.env 2>/dev/null | tail -1)"; indi_port="${indi_port:-7624}"
+if [ "$own_indi" = yes ]; then
+section "INDI (your own server)"
+if (exec 3<>"/dev/tcp/$indi_host/$indi_port") 2>/dev/null; then pass "your INDI server answers at $indi_host:$indi_port"
+else fail "nothing answers at $indi_host:$indi_port" "start your INDI server (or set Nova__IndiHost / Nova__IndiPort in /etc/nova/nova.env, then: nova restart)"; fi
+if systemctl is-enabled --quiet indiserver 2>/dev/null || systemctl is-active --quiet indiserver 2>/dev/null; then
+  fail "NOVA's own indiserver is on too, and competes for the port" "$setup --own-indi"
+fi
+else
 section "INDI"
 # INDI built by hand (docs/INSTALL.md: Building INDI yourself): an indiserver no package owns. Its drivers are built too.
 indi_built=no
@@ -100,6 +114,7 @@ if [ -f /etc/nova/indi.env ] && [ -n "$nova_user" ]; then
 fi
 if pacman -Q libindi-asi-git >/dev/null 2>&1 || pacman -Q libindi-asi >/dev/null 2>&1; then
   pass "ZWO drivers package: $(pacman -Q libindi-asi-git 2>/dev/null || pacman -Q libindi-asi)"
+fi
 fi
 
 section "GSC star catalog (stars for INDI's CCD Simulator; optional with real cameras)"
@@ -306,7 +321,8 @@ if [ -n "${nova_user:-}" ] && id -nG "$nova_user" 2>/dev/null | grep -qwE "syste
 else note "NOVA can't read the kernel log: it won't spot USB devices being reset, and the diagnostics zip has no logs" "$reinstall"; fi
 
 section "Services"
-units="indiserver nova"
+units="nova"
+[ "$own_indi" = no ] && units="indiserver nova"
 [ "$phd2" = yes ] && units="$units nova-display nova-wm phd2 nova-screen"
 for unit in $units; do
   if ! systemctl cat "$unit" >/dev/null 2>&1; then fail "$unit.service not installed" "$reinstall"; continue; fi
@@ -321,6 +337,7 @@ section "Listening ports"
 # Something answers on the port (bash's /dev/tcp, so no ss or netstat needed).
 listens() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 ports="5000:NOVA web|7624:INDI|10001:Stellarium telescope link"
+[ "$own_indi" = yes ] && ports="5000:NOVA web|10001:Stellarium telescope link"
 [ "$phd2" = yes ] && ports="$ports|4400:PHD2 event server|5999:PHD2 screen sharing (x11vnc, for NOVA's PHD2 tab)|6080:PHD2 screen (noVNC)"
 IFS='|' read -ra entries <<<"$ports"
 for entry in "${entries[@]}"; do

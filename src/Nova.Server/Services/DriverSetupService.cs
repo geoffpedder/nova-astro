@@ -34,12 +34,16 @@ public sealed partial class DriverSetupService(EquipmentService equipment, IOpti
 
     private string EnvFile => _options.IndiEnvFile;
 
-    /// <summary>Only for INDI on this machine: the simulator backend has no drivers.</summary>
-    public bool Applicable => _options.Backend.Equals("indi", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Only for NOVA's own INDI server: the simulator has no drivers, and your own server chooses its own.</summary>
+    public bool Applicable => _options.Backend.Equals("indi", StringComparison.OrdinalIgnoreCase) && !_options.IndiExternal;
+
+    private string NotApplicable => _options.IndiExternal
+        ? $"Your own INDI server ({_options.IndiHost}:{_options.IndiPort}) runs the drivers: choose them there. (nova setup --nova-indi switches back to NOVA's.)"
+        : "NOVA is using its own simulator, not INDI";
 
     public DriverSetup Setup()
     {
-        if (!Applicable) return new DriverSetup(false, false, EnvFile, false, "NOVA is using its own simulator, not INDI", []);
+        if (!Applicable) return new DriverSetup(false, false, EnvFile, false, NotApplicable, []);
         var catalog = Catalog();
         var selected = SelectedDrivers(out var problem);
         var running = Running();
@@ -69,7 +73,7 @@ public sealed partial class DriverSetupService(EquipmentService equipment, IOpti
     /// <summary>Saves the chosen drivers and starts or stops them now when indiserver allows it.</summary>
     public async Task<DriverChange> ApplyAsync(IReadOnlyList<string> drivers, CancellationToken ct)
     {
-        if (!Applicable) throw new InvalidOperationException("NOVA is using its own simulator, not INDI");
+        if (!Applicable) throw new InvalidOperationException(NotApplicable);
         var wanted = drivers.Select(d => d.Trim()).Where(d => d.Length > 0).Distinct().ToList();
         if (wanted.FirstOrDefault(d => !DriverName().IsMatch(d)) is { } bad) throw new ArgumentException($"'{bad}' isn't an INDI driver name");
 

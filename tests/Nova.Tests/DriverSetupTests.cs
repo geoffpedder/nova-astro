@@ -14,6 +14,31 @@ public class DriverSetupTests : IDisposable
     }
 
     [Fact]
+    public async Task YourOwnIndiServerChoosesItsOwnDrivers()
+    {
+        var env = Path.Combine(_root, "indi.env");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(env, "INDI_DRIVERS=\"indi_lx200am5\"\n");
+        var options = Opts.Create(new NovaOptions
+        {
+            Backend = "Indi", IndiExternal = true, IndiHost = "observatory", IndiPort = 7625,
+            ConfigDirectory = Path.Combine(_root, "config"), IndiEnvFile = env, IndiDriversFolder = _root, IndiBinFolders = [_root],
+        });
+        var log = new ActivityLog(new NullHubContext(), NullLogger<ActivityLog>.Instance);
+        var setup = new DriverSetupService(new EquipmentService(options, log), options, log);
+
+        Assert.False(setup.Applicable);
+        var shown = setup.Setup();
+        Assert.False(shown.Applicable);
+        Assert.Empty(shown.Drivers);
+        Assert.Contains("observatory:7625", shown.Problem);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => setup.ApplyAsync(["indi_asi_ccd"], CancellationToken.None));
+        Assert.Contains("your own INDI server", refused.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("INDI_DRIVERS=\"indi_lx200am5\"\n", File.ReadAllText(env)); // NOVA's list left alone
+        Assert.False(await setup.RestartAsync("indi_lx200am5", "test", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task ListsInstalledDriversByNameAndSavesTheChoice()
     {
         var share = Directory.CreateDirectory(Path.Combine(_root, "share")).FullName;

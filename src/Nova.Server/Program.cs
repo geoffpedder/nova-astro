@@ -99,6 +99,8 @@ builder.Services.AddSingleton<LiveStackService>();
 builder.Services.AddSingleton<FileBrowserService>();
 builder.Services.AddSingleton<ObservatoryService>();
 builder.Services.AddHostedService<UsbHealthService>();
+builder.Services.AddSingleton<DriverCrashWatch>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DriverCrashWatch>());
 builder.Services.AddHostedService<SerialPortWatcher>();
 builder.Services.AddHostedService<UsbCameraWatcher>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<StorageService>());

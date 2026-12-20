@@ -4,6 +4,11 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **Crashed drivers:** when an INDI driver crashes over and over and INDI stops restarting it, NOVA says so in the
+  Activity log and marks it **crashed** in Drivers…, instead of its camera or mount just not showing up.
+
 ## [0.5.1] - 2026-12-17
 
 ### Added

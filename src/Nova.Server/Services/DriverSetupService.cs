@@ -11,9 +11,10 @@ namespace Nova.Server.Services;
 /// <param name="Selected">Listed in indi.env, so indiserver starts it.</param>
 /// <param name="Devices">Devices it's serving now (a running driver with nothing plugged in has none).</param>
 /// <param name="Package">For a selected driver that isn't installed: the package that probably provides it.</param>
+/// <param name="Crashed">INDI gave up on it after it crashed over and over; ↻ starts it again.</param>
 public sealed record DriverEntry(
     string Exec, IReadOnlyList<string> Labels, string? Manufacturer, string Group, bool Installed, bool Selected,
-    IReadOnlyList<string> Devices, string? Package);
+    IReadOnlyList<string> Devices, string? Package, bool Crashed = false);
 
 /// <param name="LiveControl">Drivers can be started and stopped now (indiserver's control pipe); otherwise a restart applies changes.</param>
 /// <param name="Writable">NOVA can save the list (install.sh gives it the file).</param>
@@ -27,7 +28,8 @@ public sealed record DriverChange(IReadOnlyList<string> Started, IReadOnlyList<s
 /// them, from its driver XML files), what's chosen in /etc/nova/indi.env and what's running; saves the choice there
 /// (for the next start) and starts or stops drivers straight away through indiserver's control pipe.
 /// </summary>
-public sealed partial class DriverSetupService(EquipmentService equipment, IOptions<NovaOptions> options, ActivityLog log)
+public sealed partial class DriverSetupService(EquipmentService equipment, IOptions<NovaOptions> options, ActivityLog log,
+    DriverCrashWatch? crashes = null)
 {
     private readonly NovaOptions _options = options.Value;
     private readonly SemaphoreSlim _applying = new(1, 1);
@@ -67,7 +69,8 @@ public sealed partial class DriverSetupService(EquipmentService equipment, IOpti
         var installed = IsInstalled(exec);
         var isSelected = selected.Contains(exec);
         return new DriverEntry(exec, labels, manufacturer, group, installed, isSelected,
-            running.TryGetValue(exec, out var devices) ? devices : [], isSelected && !installed ? PackageFor(exec) : null);
+            running.TryGetValue(exec, out var devices) ? devices : [], isSelected && !installed ? PackageFor(exec) : null,
+            crashes?.HasCrashed(exec) == true);
     }
 
     /// <summary>Saves the chosen drivers and starts or stops them now when indiserver allows it.</summary>

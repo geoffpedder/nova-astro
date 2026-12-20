@@ -164,6 +164,8 @@
             <span class="state">
               {#if !d.installed}
                 <span class="bad" title="Install it, or untick it">not installed{#if d.package}: {d.package}{/if}</span>
+              {:else if d.crashed && !d.devices.length}
+                <span class="bad" title="It crashed over and over, so INDI stopped restarting it: a fault in the driver. ↻ starts it again; if it keeps crashing, look for it in INDI's issues">crashed</span>
               {:else if d.devices.length}
                 <span class="ok" title={d.devices.join(', ')}>running: {d.devices.join(', ')}</span>
               {:else if d.selected}

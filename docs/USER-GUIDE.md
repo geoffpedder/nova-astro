@@ -164,7 +164,9 @@ the ones you've ticked, or those with a device connected right now. Tick the one
 NOVA saves the choice and starts and stops drivers straight away (stopping one disconnects its devices). A
 ticked driver that isn't installed shows the package that provides it. **↻** restarts a ticked driver, so it
 looks for its devices again: for a device switched on or plugged in after its driver started, as many drivers
-only look when they start. Its devices disconnect and reconnect by themselves.
+only look when they start. Its devices disconnect and reconnect by themselves. A driver marked **crashed** kept
+crashing until INDI stopped restarting it, so its devices are gone; the Activity log says so too. That's a fault in
+the driver: **↻** starts it again, and if it keeps crashing, look for it in INDI's issues.
 
 The devices the drivers find appear in the Equipment panel. Pick which camera, mount, focuser and so on to use
 in their own panels (automatic picks the first one found), then press **Connect equipment**, which also

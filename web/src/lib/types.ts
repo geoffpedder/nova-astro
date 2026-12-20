@@ -1299,6 +1299,8 @@ export interface DriverEntry {
   selected: boolean
   devices: string[]
   package: string | null
+  /** INDI gave up on it after it crashed over and over; ↻ starts it again. */
+  crashed: boolean
 }
 
 export interface DriverSetup {

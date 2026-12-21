@@ -151,7 +151,14 @@ public sealed class TerminalService : IAsyncDisposable
     private static string? FindTtyd() =>
         new[] { "/usr/bin/ttyd", "/usr/local/bin/ttyd", "/bin/ttyd" }.FirstOrDefault(File.Exists);
 
-    /// <summary>ttyd on the socket: writable, a login shell in the home folder, nothing else.</summary>
+    /// <summary>
+    /// Printed (dimmed) when the terminal opens, then the login shell. The shell is the mini PC's own user with no login
+    /// of its own, so the only password it asks for is sudo's: the Linux one, which people mistake for NOVA's.
+    /// </summary>
+    public const string Welcome =
+        """printf '\033[2mA shell as %s on %s. sudo asks for the Linux password of %s, not your NOVA password.\033[0m\n' "$(id -un)" "$(uname -n)" "$(id -un)"; exec bash -l""";
+
+    /// <summary>ttyd on the socket: writable, the welcome line then a login shell in the home folder, nothing else.</summary>
     private ITerminalProcess StartTtyd(string socket)
     {
         var info = new ProcessStartInfo(TtydPath!)
@@ -166,7 +173,7 @@ public sealed class TerminalService : IAsyncDisposable
                      "--interface", socket, "--base-path", "/terminal", "--writable",
                      "-t", "fontSize=13", "-t", "disableLeaveAlert=true", "-t", "titleFixed=NOVA terminal",
                      "-t", """theme={"background":"#141414","foreground":"#d8d8d8","cursor":"#5e9fcf"}""",
-                     "bash", "-l",
+                     "bash", "-c", Welcome,
                  })
             info.ArgumentList.Add(a);
         var process = Process.Start(info) ?? throw new InvalidOperationException("ttyd didn't start");

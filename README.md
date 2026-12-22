@@ -7,7 +7,7 @@ network, with nothing to install there. It's inspired by [N.I.N.A.](https://nigh
 
 Website: [nova-astro.app](https://nova-astro.app)
 
-![NOVA's Image tab showing a plate-solved 300 s frame of M 31 with named stars, its image history, and the mount in 3D](docs/images/desktop-image.webp)
+![NOVA's Image tab showing a plate-solved 300 s frame of M 31 with named stars, its image history and the Mount panel](docs/images/desktop-image.webp)
 
 ## What it does
 
@@ -44,7 +44,7 @@ Website: [nova-astro.app](https://nova-astro.app)
 <table>
   <tr>
     <td width="33%"><a href="docs/images/desktop-targets-now.webp"><img src="docs/images/desktop-targets-now.webp" alt="The Targets tab: the sky chart with survey imagery, the camera's frame on M 31 and the altitude chart for the night"></a></td>
-    <td width="33%"><a href="docs/images/desktop-targets-time-menu.webp"><img src="docs/images/desktop-targets-time-menu.webp" alt="The Targets tab in its planning view: the Time menu open, the sky shown at 00:43 tonight, a dashed border round the chart"></a></td>
+    <td width="33%"><a href="docs/images/desktop-targets-time-menu.webp"><img src="docs/images/desktop-targets-time-menu.webp" alt="The Targets tab in its planning view: the Time menu open, the sky shown at 00:56 tonight, a dashed border round the chart"></a></td>
     <td width="33%"><a href="docs/images/desktop-targets-sky.webp"><img src="docs/images/desktop-targets-sky.webp" alt="The Targets tab zoomed out to the whole sky, with tonight's list of targets down the side"></a></td>
   </tr>
   <tr>
@@ -63,7 +63,7 @@ Website: [nova-astro.app](https://nova-astro.app)
     <td><b>Pop-outs:</b> the mount in 3D and the guiding graph in small windows over any tab.</td>
   </tr>
   <tr>
-    <td width="33%"><a href="docs/images/desktop-guiding.webp"><img src="docs/images/desktop-guiding.webp" alt="The Guiding tab: the guide star, the graph at about 1 arcsecond RMS, and the calibration"></a></td>
+    <td width="33%"><a href="docs/images/desktop-guiding.webp"><img src="docs/images/desktop-guiding.webp" alt="The Guiding tab: the guide star, the graph at about 0.4 arcseconds RMS, and the calibration"></a></td>
     <td width="33%"><a href="docs/images/desktop-polar.webp"><img src="docs/images/desktop-polar.webp" alt="The Polar alignment tab part way through adjusting: the error in altitude and azimuth, and a target to bring the dot into"></a></td>
     <td width="33%"><a href="docs/images/desktop-autofocus.webp"><img src="docs/images/desktop-autofocus.webp" alt="The Focuser panel after an autofocus run, with its V-curve"></a></td>
   </tr>

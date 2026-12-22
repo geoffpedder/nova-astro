@@ -402,7 +402,7 @@ Utility → **Erase** → *ExFAT*. Formatting erases the drive.
 
 ## Plate solving
 
-![The Image tab: a solved frame of M 31 with named stars, the image history and the mount in 3D](images/desktop-image.webp)
+![The Image tab: a solved frame of M 31 with named stars, the image history and the Mount panel](images/desktop-image.webp)
 
 NOVA plate solves with [ASTAP](https://www.hnsky.org/astap.htm) and its star database in /opt/astap.
 **Solve** in the Image tab solves the frame on screen, using the mount's position as a hint, then offers

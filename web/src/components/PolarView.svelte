@@ -163,7 +163,7 @@
     {/if}
     <button class="secondary" disabled={running} aria-expanded={editing} onclick={editSettings}>⚙ Settings</button>
     {#if run}
-      <span class="badge {running ? 'warn' : run.phase === 'Done' ? 'ok' : run.phase === 'Failed' ? 'danger' : 'muted'}">{run.phase}</span>
+      <span class="badge {running ? 'info' : run.phase === 'Done' ? 'ok' : run.phase === 'Failed' ? 'danger' : 'muted'}">{run.phase}</span>
     {/if}
   </div>
 
@@ -403,7 +403,7 @@
   .settings label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .checks {
@@ -446,14 +446,14 @@
   .hint,
   .message {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .message.bad {
     color: var(--danger);
   }
   .warning {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--warn);
   }
   .steps {
@@ -468,7 +468,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .step.now {
@@ -503,7 +503,7 @@
     grid-template-columns: 22px 1fr auto;
     align-items: baseline;
     gap: 6px;
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
   .arrow {
     font-size: 18px;
@@ -512,7 +512,7 @@
     font-size: 15px;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .chart {
     width: 100%;
@@ -537,7 +537,7 @@
   .ring-label,
   .label {
     fill: var(--muted);
-    font-size: 10px;
+    font-size: var(--fs-tiny);
   }
   .trail {
     fill: none;

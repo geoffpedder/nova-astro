@@ -147,7 +147,7 @@
     align-items: baseline;
     gap: 6px;
     width: 100%;
-    font-size: 13px;
+    font-size: var(--fs-body);
     font-weight: 600;
   }
   .toggle:focus-visible {
@@ -155,7 +155,7 @@
     outline-offset: 2px;
   }
   .chevron {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     transition: transform 0.15s;
   }
   .chevron.closed {
@@ -163,7 +163,7 @@
   }
   .summary {
     font-weight: 400;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-left: auto;
     text-align: right;
     overflow: hidden;
@@ -173,7 +173,7 @@
   label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label select {
@@ -189,7 +189,7 @@
     padding: 0;
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .contents li {
     display: grid;
@@ -198,7 +198,7 @@
   }
   .drivers {
     overflow-wrap: anywhere;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .actions {
     margin-top: 8px;
@@ -211,14 +211,14 @@
   }
   .small {
     padding: 2px 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .note {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-left: 6px;
   }
   .hint {
     margin: 6px 0 0;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
 </style>

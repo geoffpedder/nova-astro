@@ -16,7 +16,7 @@
 <Panel id="rotator" title="Rotator" kind="rotator" compactBadge={false} follows={['image', 'targets', 'sequence']}>
   {#snippet badge()}
     {#if rotator && ready}
-      <span class="badge {moving ? 'warn' : 'muted'}" title="Angle">{moving ? 'Moving' : `${rotator.angle.toFixed(1)}°`}</span>
+      <span class="badge {moving ? 'info' : 'muted'}" title="Angle">{moving ? 'Moving' : `${rotator.angle.toFixed(1)}°`}</span>
     {/if}
   {/snippet}
 
@@ -61,7 +61,7 @@
         Go to
       </button>
       <div class="spacer"></div>
-      <button class="danger" disabled={!ready} onclick={() => act(api.rotatorHalt)}>Halt</button>
+      <button class="danger" class:quiet={!moving} disabled={!ready} onclick={() => act(api.rotatorHalt)}>Halt</button>
     </div>
   {/if}
 </Panel>
@@ -75,7 +75,7 @@
     padding: 8px 10px 7px;
     margin-bottom: 8px;
     background: rgb(0 0 0 / 0.35);
-    border-radius: 6px;
+    border-radius: var(--radius);
     box-shadow:
       inset 0 1px 3px rgb(0 0 0 / 0.6),
       inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -84,7 +84,7 @@
     display: grid;
   }
   .label {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -113,7 +113,7 @@
   }
   .nudges button {
     flex: 1;
-    padding: 6px 0;
+    padding: 5px 0;
   }
   .target {
     width: 90px;

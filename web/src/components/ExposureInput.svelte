@@ -144,7 +144,7 @@
     all: unset;
     padding: 5px 0;
     text-align: center;
-    border-radius: 4px;
+    border-radius: var(--radius);
     background: var(--input);
     color: var(--text);
     font: 12px var(--font-mono);
@@ -161,7 +161,7 @@
   }
   .label,
   .hint {
-    font-size: 11px;
+    font-size: var(--fs-small);
     padding: 0 2px;
   }
 </style>

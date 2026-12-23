@@ -95,12 +95,12 @@
   }
   p {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   label {
     display: grid;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label input {
@@ -110,7 +110,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: var(--fs-body);
     color: var(--text);
   }
   .grid {

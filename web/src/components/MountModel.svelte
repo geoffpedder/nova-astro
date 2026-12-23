@@ -166,7 +166,7 @@
     left: 8px;
     top: 6px;
     z-index: 1;
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
     pointer-events: none;
   }

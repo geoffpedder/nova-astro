@@ -30,7 +30,7 @@
     all: unset;
     cursor: pointer;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--fs-body);
     line-height: 1;
     padding: 0 2px;
     display: inline-flex;
@@ -44,16 +44,16 @@
   .icon:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius);
   }
   .label {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .note {
     display: block;
     margin: 6px 0 4px;
     padding: 8px 10px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     line-height: 1.45;
     font-weight: normal;
     color: var(--text);

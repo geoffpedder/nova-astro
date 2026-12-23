@@ -1476,7 +1476,7 @@
   .hud span {
     background: rgba(0, 0, 0, 0.55);
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius);
   }
   :global(:root[data-theme='night']) .hud {
     color: #ff5050;

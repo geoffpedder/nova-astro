@@ -59,7 +59,7 @@
     align-items: baseline;
     gap: 6px;
     width: 100%;
-    font-size: 13px;
+    font-size: var(--fs-body);
     font-weight: 600;
   }
   .toggle:focus-visible {
@@ -67,7 +67,7 @@
     outline-offset: 2px;
   }
   .chevron {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     transition: transform 0.15s;
   }
   .chevron.closed {
@@ -80,7 +80,7 @@
   }
   .summary {
     font-weight: normal;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-left: auto;
     text-align: right;
     min-width: 0;

@@ -106,7 +106,7 @@
     font-weight: 600;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .search {
     width: 100%;
@@ -121,7 +121,7 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   th {
     position: sticky;

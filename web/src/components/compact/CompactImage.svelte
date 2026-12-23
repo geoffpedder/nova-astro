@@ -143,7 +143,7 @@
     display: grid;
     place-items: center;
     color: var(--muted);
-    font-size: 14px;
+    font-size: var(--fs-body);
     padding: 24px;
     text-align: center;
   }
@@ -171,7 +171,7 @@
     -webkit-backdrop-filter: blur(10px);
     border: 1px solid var(--glass-line);
     border-radius: 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .info {
     left: 12px;
@@ -196,7 +196,7 @@
   .k {
     font-family: var(--font);
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin-right: 5px;
   }
   .warn {
@@ -204,7 +204,7 @@
   }
   .solved {
     color: var(--ok);
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .tools {
     right: 12px;
@@ -222,9 +222,9 @@
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     cursor: pointer;
   }
   .tools .label {
@@ -263,9 +263,9 @@
   .stack-actions button {
     all: unset;
     padding: 6px 12px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     cursor: pointer;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .stack-actions button:hover {
     background: rgb(255 255 255 / 0.08);
@@ -285,7 +285,7 @@
     -webkit-backdrop-filter: blur(10px);
     border: 1px solid var(--glass-line);
     border-radius: 8px;
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
     box-sizing: border-box;
   }
@@ -316,7 +316,7 @@
     padding: 6px 12px;
     border-radius: 999px;
     background: var(--glass);
-    font-size: 13px;
+    font-size: var(--fs-body);
     pointer-events: none;
     animation: appear 0.15s ease-out 0.4s both;
   }

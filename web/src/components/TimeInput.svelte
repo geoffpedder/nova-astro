@@ -188,7 +188,7 @@
     box-sizing: border-box;
   }
   .label {
-    font-size: 11px;
+    font-size: var(--fs-small);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     margin: 6px 0 4px;
@@ -207,7 +207,7 @@
   .halves button {
     padding: 4px 0;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .grid button.on,
   .halves button.on {

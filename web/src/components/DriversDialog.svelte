@@ -239,8 +239,8 @@
     color: var(--muted);
     background: transparent;
     border: 1px solid var(--panel-border);
-    padding: 4px 8px;
-    font-size: 12px;
+    padding: 5px 8px;
+    font-size: var(--fs-label);
   }
   .segmented button:first-child {
     border-radius: var(--radius) 0 0 var(--radius);
@@ -253,7 +253,7 @@
     border-color: var(--accent);
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 0;
   }
   .list {
@@ -266,7 +266,7 @@
   }
   h4 {
     margin: 10px 0 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--muted);
@@ -283,7 +283,7 @@
   .restart {
     padding: 1px 0;
     width: 28px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .driver:hover {
     background: var(--input);
@@ -294,13 +294,13 @@
     min-width: 0;
   }
   .name {
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .exec {
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .state {
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-align: right;
     max-width: 220px;
     overflow: hidden;
@@ -314,7 +314,7 @@
     color: var(--danger);
   }
   .result {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .spacer {
     flex: 1;

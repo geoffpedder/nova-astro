@@ -116,7 +116,7 @@
     flex: 1;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .close {
     background: none;

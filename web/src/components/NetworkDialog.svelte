@@ -178,7 +178,7 @@
     margin: 0;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .connections {
     display: grid;
@@ -194,13 +194,13 @@
     gap: 8px;
   }
   legend {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 0 4px;
   }
   label {
     display: grid;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   label.check {
     display: flex;

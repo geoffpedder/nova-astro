@@ -213,7 +213,7 @@
     align-items: baseline;
     gap: 4px 10px;
     margin-bottom: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .version .label {
     color: var(--muted);
@@ -228,7 +228,7 @@
     margin-bottom: 2px;
   }
   .small-button {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 2px 10px;
   }
   .bad {
@@ -262,7 +262,7 @@
     filter: grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(0.8);
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 0;
   }
   .rows {
@@ -270,7 +270,7 @@
     grid-template-columns: auto minmax(60px, 160px) 1fr auto auto;
     gap: 4px 10px;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   /* The driver server takes the end of the CPU line; the other lines run on under it. */
   .drivers-label {
@@ -291,7 +291,7 @@
   .bar {
     height: 6px;
     background: var(--input);
-    border-radius: 3px;
+    border-radius: var(--radius);
     overflow: hidden;
   }
   .bar > span {

@@ -6,19 +6,31 @@
   --panel-border: #161616;
   --header: #1a1a1a;
   --text: #dcdcdc;
-  --muted: #a2a2a2;
+  --muted: #b3b3b3;
+  /* What the colours mean, everywhere: brass is the main action and what's chosen; green is connected or going well;
+     blue is busy (moving, exposing, solving); orange wants a look; red stops things or has gone wrong; grey is off.
+     A colour never says it alone: there's a word, a shape or a tooltip with it. */
   /* Observatory brass: brass, oxidised copper, enamel red, slate and ink blue, rather than a UI kit's stock colours. */
   --accent: #c9a45c;
   --accent-text: #1b1508;
   --ok: #7aa58a;
-  --warn: #d39a4a;
+  --info: #84a9cc;
+  --warn: #e08b4f;
   --danger: #c2554a;
   /* Guiding's two axes, in every graph. */
   --ra: #7f9db8;
   --dec: #c47a5a;
   --input: #151515;
   --button: #292929;
-  --radius: 3px;
+  --radius: 4px;
+  /* Text sizes: chart ticks and tiny labels, section labels and badges, labels and secondary text, everything else. */
+  --fs-tiny: 11px;
+  --fs-small: 12px;
+  --fs-label: 13px;
+  --fs-body: 14px;
+  /* Heights of buttons and fields: normal, and small ones in rows and toolbars. */
+  --control: 32px;
+  --control-small: 26px;
   /* The panels' cut top-right corner, and the line along it. */
   --cut: 14px;
   --cut-line: #3a3a3a;
@@ -45,10 +57,11 @@
   --button: #0d0000;
   --cut-line: #2a0000;
   --text: #d02020;
-  --muted: #7a1010;
+  --muted: #931616;
   --accent: #b01010;
   --accent-text: #000;
   --ok: #d02020;
+  --info: #b81c1c;
   --warn: #d02020;
   --danger: #ff3030;
   --input: #050000;
@@ -191,7 +204,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 13.5px/1.5 var(--font);
+  font: var(--fs-body)/1.5 var(--font);
+  font-variant-numeric: tabular-nums; /* numbers that change don't jitter, and columns line up */
   letter-spacing: -0.005em;
 }
 
@@ -211,9 +225,10 @@ select {
 button {
   background: var(--accent);
   color: var(--accent-text);
-  border: 0;
+  border: 1px solid transparent; /* as wide as a secondary one's, so they're the same height */
   border-radius: var(--radius);
-  padding: 6px 12px;
+  padding: 5px 12px;
+  line-height: 20px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -225,6 +240,21 @@ button.secondary {
 button.danger {
   background: var(--danger);
   color: #000;
+}
+/* Stop buttons while there's nothing to stop: there, but not shouting. */
+button.danger.quiet {
+  background: var(--button);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+/* Chosen, in a row of choices or as a pressed button: brass text and edge, and a little brass behind it. */
+.segmented button.on,
+.modes button.on,
+button.secondary.on {
+  background: color-mix(in srgb, var(--accent) 16%, var(--button)) !important;
+}
+button.small {
+  padding: 2px 9px;
 }
 button:disabled {
   opacity: 0.4;
@@ -238,13 +268,18 @@ select {
   border-radius: var(--radius);
   padding: 5px 8px;
   min-width: 0;
+  line-height: 20px;
+}
+select {
+  height: var(--control);
+  padding-block: 0;
 }
 
 .panel {
   position: relative;
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  border-radius: 2px;
+  border-radius: var(--radius);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
   padding: 12px 14px;
 }
@@ -293,11 +328,11 @@ select {
 }
 .panel h2 {
   margin: 0 0 10px;
-  min-height: 22px;
+  min-height: 24px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 500;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--muted);
   display: flex;
@@ -322,16 +357,20 @@ code {
 }
 
 .badge {
-  font-size: 11px;
+  font-size: var(--fs-small);
+  line-height: 18px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  padding: 2px 8px;
+  padding: 1px 8px;
   border-radius: 999px;
   border: 1px solid currentColor;
   text-transform: none;
 }
 .badge.ok {
   color: var(--ok);
+}
+.badge.info {
+  color: var(--info);
 }
 .badge.warn {
   color: var(--warn);
@@ -349,7 +388,7 @@ label.switch {
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 label.switch input {
   position: absolute;

@@ -28,7 +28,7 @@
     border: 1px solid var(--danger);
     border-radius: var(--radius);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
-    font-size: 13px;
+    font-size: var(--fs-body);
     line-height: 1.4;
   }
   .message {

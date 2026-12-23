@@ -44,7 +44,7 @@
   }
   svg {
     background: var(--input);
-    border-radius: 4px;
+    border-radius: var(--radius);
   }
   polyline {
     fill: none;

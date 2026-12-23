@@ -103,7 +103,7 @@
   )
 
   const stateClass = (s: string | undefined) =>
-    s === 'Running' ? 'warn' : s === 'Done' ? 'ok' : s === 'Skipped' || s === 'Stopped' ? 'danger' : 'muted'
+    s === 'Running' ? 'info' : s === 'Done' ? 'ok' : s === 'Skipped' || s === 'Stopped' ? 'danger' : 'muted'
 </script>
 
 <section class="card" class:current>
@@ -340,7 +340,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    font-size: 12px;
+    font-size: var(--fs-label);
     background: var(--input);
     color: var(--muted);
     flex: none;
@@ -353,7 +353,7 @@
   }
   .note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .grid {
     display: grid;
@@ -381,7 +381,7 @@
   label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label input,
@@ -392,11 +392,11 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
     color: var(--text);
   }
   h4 {
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--muted);
@@ -423,17 +423,17 @@
     gap: 6px;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   th {
     text-align: left;
     font-weight: normal;
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
     padding: 2px 4px;
   }

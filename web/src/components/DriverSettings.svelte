@@ -238,7 +238,7 @@
     font-size: 16px;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .error {
     color: var(--danger);
@@ -318,7 +318,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .preset {
     display: flex;
@@ -344,7 +344,7 @@
   .value,
   .el {
     overflow-wrap: anywhere;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .fields input {
     width: 100%;

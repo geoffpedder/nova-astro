@@ -135,7 +135,7 @@
     border-bottom: 1px solid var(--panel-border);
   }
   .title {
-    font-size: 12px;
+    font-size: var(--fs-label);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -151,7 +151,7 @@
     cursor: pointer;
     padding: 0 5px;
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .icon:hover {
     color: var(--accent);

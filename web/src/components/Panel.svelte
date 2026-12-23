@@ -136,12 +136,12 @@
   .toggle:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius);
   }
   .chevron {
     display: inline-block;
     transition: transform 0.15s;
-    font-size: 10px;
+    font-size: var(--fs-tiny);
   }
   .collapsed .chevron {
     transform: rotate(-90deg);

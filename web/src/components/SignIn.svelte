@@ -66,15 +66,15 @@
     color: var(--accent);
   }
   label {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .bad {
     color: var(--danger);
     margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .hint {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 4px 0 0;
   }
 </style>

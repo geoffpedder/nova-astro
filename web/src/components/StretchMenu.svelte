@@ -144,7 +144,7 @@
     display: grid;
     gap: 10px;
     padding: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   label {
     display: grid;
@@ -160,7 +160,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   canvas {
     display: block;
@@ -175,7 +175,7 @@
     display: flex;
     justify-content: space-between;
     margin-top: -6px;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .top {
     display: flex;
@@ -187,6 +187,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
 </style>

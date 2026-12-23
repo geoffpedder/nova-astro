@@ -142,10 +142,10 @@
   const cooler = $derived(camera?.controls?.cooler)
   const guider = $derived(status?.guider)
   const mountStateClass = (state: string | undefined) =>
-    state === 'Tracking' ? 'ok' : state === 'Slewing' || state === 'Parking' ? 'warn' : state === 'Error' ? 'danger' : 'muted'
+    state === 'Tracking' ? 'ok' : state === 'Slewing' || state === 'Parking' ? 'info' : state === 'Error' ? 'danger' : 'muted'
   const guideUnit = $derived(guider?.stats?.units === 'arcsec' ? '″' : ' px')
 
-  type RailItem = { id: string; label: string; icon: IconName; kind?: string; dot: 'ok' | 'warn' | 'off' | 'danger' | null; open: () => void; on: boolean }
+  type RailItem = { id: string; label: string; icon: IconName; kind?: string; dot: 'ok' | 'info' | 'warn' | 'off' | 'danger' | null; open: () => void; on: boolean }
   const dotOf = (connected: boolean | undefined, problem = false) => (problem ? 'danger' : connected ? 'ok' : 'off')
   const rail = $derived.by<RailItem[]>(() => {
     const items: RailItem[] = [
@@ -174,13 +174,13 @@
         label: 'Guide',
         icon: 'guider',
         kind: 'guider',
-        dot: guider?.state === 'LostLock' ? 'danger' : guider?.state === 'Guiding' ? 'ok' : guider?.connected ? 'warn' : 'off',
+        dot: guider?.state === 'LostLock' ? 'danger' : guider?.state === 'Guiding' ? 'ok' : guider?.connected ? 'info' : 'off',
         open: () => openSheet('guider'),
         on: sheet === 'guider',
       })
     items.push(
-      { id: 'sequence', label: 'Plan', icon: 'plan', dot: session.sequencer?.running ? 'warn' : null, open: () => showView('sequence'), on: view === 'sequence' },
-      { id: 'polar', label: 'Polar', icon: 'polar', dot: status?.polarAlignment?.running ? 'warn' : null, open: () => showView('polar'), on: view === 'polar' },
+      { id: 'sequence', label: 'Plan', icon: 'plan', dot: session.sequencer?.running ? 'info' : null, open: () => showView('sequence'), on: view === 'sequence' },
+      { id: 'polar', label: 'Polar', icon: 'polar', dot: status?.polarAlignment?.running ? 'info' : null, open: () => showView('polar'), on: view === 'polar' },
       { id: 'webcam', label: 'Webcam', icon: 'webcam', dot: null, open: () => showView('webcam'), on: view === 'webcam' },
       { id: 'minipc', label: 'Mini PC', icon: 'minipc', dot: null, open: () => showView('minipc'), on: view === 'minipc' },
       { id: 'activity', label: 'Activity', icon: 'log', dot: session.unseenProblem ? 'warn' : null, open: () => showView('activity'), on: view === 'activity' },
@@ -438,7 +438,7 @@
     padding: 5px 6px 5px 10px;
     border-radius: 999px;
     background: rgb(0 0 0 / 0.35);
-    font-size: 12px;
+    font-size: var(--fs-label);
     min-width: 0;
     cursor: pointer;
     flex: 0 1 auto;
@@ -466,7 +466,7 @@
     display: flex;
     gap: 2px;
     padding: 3px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: rgb(0 0 0 / 0.35);
     flex: none;
   }
@@ -479,8 +479,8 @@
     min-width: 64px;
     padding: 6px 12px;
     text-align: center;
-    border-radius: 4px;
-    font-size: 13px;
+    border-radius: var(--radius);
+    font-size: var(--fs-body);
     color: var(--muted);
     cursor: pointer;
   }
@@ -530,7 +530,7 @@
     border-radius: 999px;
     border: 1px solid var(--warn);
     color: var(--warn);
-    font-size: 12px;
+    font-size: var(--fs-label);
     cursor: pointer;
     white-space: nowrap;
   }
@@ -540,7 +540,7 @@
     height: 36px;
     display: grid;
     place-items: center;
-    border-radius: 6px;
+    border-radius: var(--radius);
     color: var(--muted);
     cursor: pointer;
     flex: none;
@@ -600,7 +600,7 @@
     gap: 3px;
     border-radius: 8px;
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     cursor: pointer;
     flex: none;
   }
@@ -616,7 +616,7 @@
     top: 10px;
     bottom: 10px;
     width: 3px;
-    border-radius: 2px;
+    border-radius: var(--radius);
     background: var(--kind, var(--accent));
   }
   .state {
@@ -631,6 +631,13 @@
   }
   .state.ok {
     background: var(--ok);
+  }
+  .state.off {
+    background: none;
+    border: 1.5px solid var(--muted); /* a ring: not connected */
+  }
+  .state.info {
+    background: var(--info);
   }
   .state.warn {
     background: var(--warn);
@@ -713,7 +720,7 @@
     background: var(--glass);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    font-size: 13px;
+    font-size: var(--fs-body);
     white-space: nowrap;
     pointer-events: none;
   }
@@ -801,7 +808,7 @@
   .link {
     all: unset;
     color: var(--accent);
-    font-size: 12px;
+    font-size: var(--fs-label);
     cursor: pointer;
   }
   .sheet-body {
@@ -853,7 +860,7 @@
       padding-left: 8px;
       gap: 4px;
       letter-spacing: 0.06em;
-      font-size: 12px;
+      font-size: var(--fs-label);
     }
     /* No room on a phone for the logo's name or the profile's: the star, and the profile's dot and arrow (its name is
        at the top of the Equipment sheet it opens). Neither shrinks under its contents, so nothing overlaps. */
@@ -868,7 +875,7 @@
     .tabs button {
       min-width: 0;
       padding: 5px 10px;
-      font-size: 12px;
+      font-size: var(--fs-label);
     }
     /* No room for the icons on a phone. */
     .tabs button :global(.icon) {
@@ -920,7 +927,7 @@
       padding: 7px 0 5px;
       gap: 2px;
       font-size: 9px;
-      border-radius: 6px;
+      border-radius: var(--radius);
     }
     .rail button.on::before {
       left: 8px;
@@ -970,7 +977,7 @@
       display: block;
       width: 40px;
       height: 4px;
-      border-radius: 2px;
+      border-radius: var(--radius);
       background: var(--cut-line);
       margin: 8px auto 0;
     }

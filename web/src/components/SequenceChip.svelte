@@ -77,7 +77,7 @@
     all: unset;
     cursor: pointer;
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: var(--fs-small);
     line-height: 1;
     padding: 4px 7px;
     border-left: 1px solid var(--panel-border);

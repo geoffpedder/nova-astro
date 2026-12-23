@@ -261,8 +261,8 @@
     display: block;
     width: 100%;
     padding: 6px 8px;
-    border-radius: 4px;
-    font-size: 13px;
+    border-radius: var(--radius);
+    font-size: var(--fs-body);
     cursor: pointer;
   }
   .item:hover:not(:disabled),
@@ -274,11 +274,11 @@
     cursor: default;
   }
   .hint {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 6px 8px 2px;
   }
   .menu-title {
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     padding: 4px 8px;
@@ -290,7 +290,7 @@
   }
   .tick {
     width: 10px;
-    font-size: 9px;
+    font-size: var(--fs-tiny);
     color: var(--accent);
   }
   /* Opened from the compact layout's bars, the menu can be taller than the space: it scrolls. */
@@ -329,13 +329,13 @@
     margin: 0;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   label.check {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .actions {
     display: flex;

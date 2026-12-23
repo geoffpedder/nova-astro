@@ -133,20 +133,20 @@
 <style>
   .hint,
   .message {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 6px 0;
   }
   .bad {
     color: var(--danger);
   }
   .results {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 0 0 6px;
     padding-left: 16px;
   }
   table {
     width: 100%;
-    font-size: 12px;
+    font-size: var(--fs-label);
     border-collapse: collapse;
     margin: 6px 0;
   }
@@ -162,7 +162,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 6px 0;
   }
   .row {
@@ -178,7 +178,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .passes input {
     width: 3.5em;

@@ -129,7 +129,7 @@
     color: var(--danger);
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .numbers {
     display: flex;
@@ -145,7 +145,7 @@
     grid-template-columns: 110px 1fr;
     align-items: center;
     gap: 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   progress {
     width: 100%;

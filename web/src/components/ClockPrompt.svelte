@@ -137,7 +137,7 @@
     margin: 0;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .buttons {
     display: flex;

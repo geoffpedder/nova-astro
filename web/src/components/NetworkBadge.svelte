@@ -60,7 +60,7 @@ Click for the Wi-Fi hotspot`} onclick={() => (open = true)}>
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     white-space: nowrap;
     min-width: 0;
     overflow: hidden;

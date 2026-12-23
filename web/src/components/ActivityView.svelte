@@ -51,7 +51,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   ol {
     list-style: none;
@@ -59,7 +59,7 @@
     padding: 0;
     overflow-y: auto;
     flex: 1;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   li {
     padding: 1px 0;

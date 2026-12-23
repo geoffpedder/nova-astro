@@ -166,7 +166,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
+    font-size: var(--fs-small);
     border: 1px solid var(--panel-border);
     color: var(--muted);
   }
@@ -186,15 +186,15 @@
   }
   .optional {
     font-weight: 400;
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin-left: 6px;
   }
   .detail {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-top: 2px;
   }
   h3 {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 14px 0 8px;
   }
   .bad {
@@ -214,9 +214,9 @@
     cursor: copy;
     display: block;
     margin-top: 4px;
-    font-size: 11px;
+    font-size: var(--fs-small);
     padding: 4px 6px;
-    border-radius: 3px;
+    border-radius: var(--radius);
     background: var(--bg);
     overflow-wrap: anywhere;
     user-select: all;
@@ -228,7 +228,7 @@
     margin-left: 8px;
   }
   .hint {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 8px 0 0;
   }
   .footer {
@@ -236,7 +236,7 @@
     align-items: center;
     gap: 8px;
     margin-top: 14px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .footer span {
     flex: 1;

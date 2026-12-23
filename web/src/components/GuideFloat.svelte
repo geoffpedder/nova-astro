@@ -44,7 +44,7 @@
   .rms {
     display: flex;
     gap: 12px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .chart {
     flex: 1;

@@ -131,7 +131,7 @@
   .stop {
     background: var(--danger);
     color: #fff;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   :global(:root[data-theme='night']) .stop {
     color: #000;
@@ -141,7 +141,7 @@
     flex: none;
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .rate select {
@@ -151,7 +151,7 @@
   .note {
     flex: 1 1 0;
     min-width: 0;
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 0;
   }
   .lock {

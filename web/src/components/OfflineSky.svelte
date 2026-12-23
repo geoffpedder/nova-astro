@@ -130,7 +130,7 @@
     margin: 0;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .bad {
     color: var(--danger);
@@ -145,7 +145,7 @@
   .bar {
     height: 6px;
     background: var(--input);
-    border-radius: 3px;
+    border-radius: var(--radius);
     overflow: hidden;
   }
   .bar div {

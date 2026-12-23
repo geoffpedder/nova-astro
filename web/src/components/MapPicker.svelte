@@ -458,7 +458,7 @@
     width: 100%;
     box-sizing: border-box;
     padding: 4px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius);
     cursor: pointer;
     font-size: 13px;
   }

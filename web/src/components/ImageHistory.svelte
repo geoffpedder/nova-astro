@@ -119,7 +119,7 @@
     flex-direction: column;
     gap: 6px;
     min-height: 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   /* Tucked away: it slides in over the picture's right side. */
   .history.drawer {
@@ -161,14 +161,14 @@
     gap: 6px;
   }
   .title {
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--muted);
   }
   .head select {
     padding: 1px 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .modes {
     display: flex;
@@ -176,7 +176,7 @@
   .modes button {
     flex: 1;
     padding: 2px 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     border-radius: 0;
     background: var(--input);
     color: var(--muted);
@@ -194,7 +194,7 @@
   }
   .hint {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .list {
     display: flex;
@@ -233,13 +233,13 @@
     aspect-ratio: 4 / 3;
     object-fit: contain;
     background: #000;
-    border-radius: 4px;
+    border-radius: var(--radius);
     display: block;
   }
   .meta {
     display: flex;
     flex-direction: column;
-    font-size: 11px;
+    font-size: var(--fs-small);
     line-height: 1.35;
   }
   .meta .line {
@@ -258,7 +258,7 @@
     flex: 1;
   }
   .badge {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     padding: 0 5px;
     border-radius: 999px;
     border: 1px solid var(--panel-border);
@@ -278,12 +278,12 @@
   }
   .tiny {
     padding: 0 5px;
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     line-height: 16px;
     background: none;
     border: 1px solid var(--panel-border);
     color: var(--muted);
-    border-radius: 4px;
+    border-radius: var(--radius);
   }
   .pin {
     filter: grayscale(1);

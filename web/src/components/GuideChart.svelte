@@ -38,7 +38,7 @@
     min-width: 0;
     height: clamp(100px, 20vh, 180px);
     background: var(--input);
-    border-radius: 4px;
+    border-radius: var(--radius);
   }
   .graph.fill {
     height: 100%;

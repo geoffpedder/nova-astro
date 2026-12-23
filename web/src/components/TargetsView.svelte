@@ -1021,7 +1021,7 @@
     color: var(--warn);
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .plan-when {
     font-weight: 600;
@@ -1031,7 +1031,7 @@
   }
   .plan-back {
     padding: 3px 10px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .canvas.planning::after {
     content: '';
@@ -1143,7 +1143,7 @@
     background: color-mix(in srgb, var(--panel) 92%, transparent);
     backdrop-filter: blur(4px);
     border: 1px solid var(--panel-border);
-    border-radius: 2px;
+    border-radius: var(--radius);
     clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
     padding: 8px 10px;
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
@@ -1178,7 +1178,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .collapse {
     background: none;
@@ -1225,7 +1225,7 @@
     margin: auto -10px -8px 0; /* at the bottom, however tall the panel is made */
   }
   .reset-boxes {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .panel-toggle.on {
     color: var(--accent);
@@ -1260,14 +1260,14 @@
     border-color: var(--accent);
   }
   .name {
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .common {
     margin-left: 6px;
     font-weight: 400;
   }
   .meta {
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .tonight-head {
     display: flex;
@@ -1279,7 +1279,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px 10px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     align-items: center;
   }
   .filters input {
@@ -1297,7 +1297,7 @@
     color: var(--muted);
     padding: 2px 10px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .chip.on {
     border-color: var(--accent);
@@ -1339,7 +1339,7 @@
   .toolbar button,
   .toolbar select {
     padding: 3px 9px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     background: rgb(22 22 22 / 0.85);
   }
   /* Sized for the chosen sky, not the longest choice, so the toolbar fits on one line on a tablet. */
@@ -1405,7 +1405,7 @@
     gap: 6px;
     padding: 8px 10px;
     min-width: 160px;
-    font-size: 13px;
+    font-size: var(--fs-body);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
   }
   .layers-menu hr {
@@ -1425,7 +1425,7 @@
     display: flex;
     gap: 5px;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--fs-label);
     background: rgb(22 22 22 / 0.85);
     padding: 3px 8px;
     border-radius: var(--radius);
@@ -1441,7 +1441,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .controls label {
     display: flex;
@@ -1483,7 +1483,7 @@
     gap: 6px;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .bad {
     color: var(--danger);

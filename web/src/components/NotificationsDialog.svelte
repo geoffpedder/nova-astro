@@ -155,12 +155,12 @@
     margin: 0;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   label {
     display: grid;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   label.check {
     display: flex;
@@ -175,7 +175,7 @@
     gap: 6px;
   }
   legend {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 0 4px;
   }
   .minutes {
@@ -194,10 +194,10 @@
   }
   .bad {
     color: var(--danger);
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .ok {
     color: var(--ok);
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
 </style>

@@ -67,7 +67,7 @@
 <Panel id="camera" title="Camera" kind="camera" compactBadge={false} follows={['image', 'sequence', 'polar']}>
   {#snippet badge()}
     {#if camera?.connected && (busy || camera.state !== 'Idle')}
-      <span class="badge {busy ? 'warn' : camera.state === 'Error' ? 'danger' : 'muted'}">
+      <span class="badge {busy ? 'info' : camera.state === 'Error' ? 'danger' : 'muted'}">
         {exposure?.state ?? camera.state}
       </span>
     {:else if camera?.connected && controls?.cooler?.on && controls.cooler.temperature != null}
@@ -255,7 +255,7 @@
     flex-wrap: wrap;
     gap: 4px 10px;
     align-items: baseline;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: -2px 0 8px;
   }
   .link {
@@ -267,7 +267,7 @@
   label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label input,
@@ -296,7 +296,7 @@
     gap: 12px;
     padding: 8px 10px 7px;
     background: rgb(0 0 0 / 0.35);
-    border-radius: 6px;
+    border-radius: var(--radius);
     box-shadow:
       inset 0 1px 3px rgb(0 0 0 / 0.6),
       inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -309,7 +309,7 @@
     justify-items: end;
   }
   .label {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -320,19 +320,19 @@
   }
   .to {
     margin-left: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .power {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .meter {
     width: 48px;
     height: 4px;
-    border-radius: 2px;
+    border-radius: var(--radius);
     background: var(--input);
     overflow: hidden;
   }
@@ -346,7 +346,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .target {
     width: 70px;
@@ -389,7 +389,7 @@
     position: relative;
     display: block;
     text-align: center;
-    font-size: 12px;
+    font-size: var(--fs-label);
     line-height: 20px;
   }
 </style>

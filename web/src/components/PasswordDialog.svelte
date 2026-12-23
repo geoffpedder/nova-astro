@@ -106,7 +106,7 @@
     margin: 0;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   form {
     display: grid;
@@ -115,11 +115,11 @@
   label {
     display: grid;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .bad {
     color: var(--danger);
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .row {
     display: flex;

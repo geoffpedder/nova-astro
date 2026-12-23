@@ -44,22 +44,22 @@
   const sequencer = $derived(session.sequencer)
 
   // The pages of the main area, with the same icons as the compact layout. A dot: something there wants a look.
-  type Page = { view: typeof mainView.view; label: string; icon: IconName; title?: string; dot?: boolean }
+  type Page = { view: typeof mainView.view; label: string; icon: IconName; title?: string; dot?: 'info' | 'warn' | false }
   const pages = $derived.by<Page[]>(() => {
     const guider = nova.status?.guider
     const list: Page[] = [
       { view: 'image', label: 'Image', icon: 'image' },
-      { view: 'sequence', label: 'Plan', icon: 'plan', title: "The night's sequence", dot: !!sequencer?.running },
+      { view: 'sequence', label: 'Plan', icon: 'plan', title: "The night's sequence", dot: sequencer?.running && 'info' },
       { view: 'targets', label: 'Targets', icon: 'targets', title: 'Find and frame targets' },
-      { view: 'polar', label: 'Polar alignment', icon: 'polar', dot: !!nova.status?.polarAlignment?.running },
+      { view: 'polar', label: 'Polar alignment', icon: 'polar', dot: nova.status?.polarAlignment?.running && 'info' },
     ]
     if (guider?.screenPort) list.push({ view: 'phd2', label: 'PHD2', icon: 'guider', title: "PHD2's own window" })
     if (guider?.backend === 'nova')
-      list.push({ view: 'guiding', label: 'Guiding', icon: 'guider', title: "NOVA's guider: the guide frame, its stars and the graph", dot: guider.state === 'LostLock' })
+      list.push({ view: 'guiding', label: 'Guiding', icon: 'guider', title: "NOVA's guider: the guide frame, its stars and the graph", dot: guider.state === 'LostLock' && 'warn' })
     list.push(
       { view: 'webcam', label: 'Webcam', icon: 'webcam', title: 'The webcam on the mini PC: watch the rig from indoors' },
       { view: 'minipc', label: 'Mini PC', icon: 'minipc', title: "The mini PC: its health, a terminal, diagnostics, and the files in its image folders" },
-      { view: 'activity', label: 'Activity', icon: 'log', title: 'Everything NOVA has done and reported', dot: session.unseenProblem },
+      { view: 'activity', label: 'Activity', icon: 'log', title: 'Everything NOVA has done and reported', dot: session.unseenProblem && 'warn' },
     )
     return list
   })
@@ -144,7 +144,7 @@
         <button class:active={mainView.view === page.view} aria-current={mainView.view === page.view ? 'page' : undefined} title={page.title} onclick={() => (mainView.view = page.view)}>
           <Icon name={page.icon} size={17} />
           <span>{page.label}</span>
-          {#if page.dot}<span class="dot"></span>{/if}
+          {#if page.dot}<span class="dot {page.dot}" title={page.dot === 'info' ? 'Running' : 'Something here wants a look'}></span>{/if}
         </button>
       {/each}
     </nav>
@@ -193,7 +193,7 @@
     color: var(--accent);
   }
   .version {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin-left: -6px;
   }
   .update-link {
@@ -224,7 +224,7 @@
   }
   main {
     display: grid;
-    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
     gap: 12px;
     padding: 12px 16px;
     min-height: 0;
@@ -250,8 +250,8 @@
     z-index: 30;
     top: 0;
     bottom: 0;
-    left: -384px;
-    width: 384px;
+    left: -404px;
+    width: 404px;
     box-sizing: border-box;
     padding: 12px 6px 12px 16px;
     background: var(--bg);
@@ -267,7 +267,7 @@
   }
   @starting-style {
     aside.drawer.open {
-      left: -384px;
+      left: -404px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -281,7 +281,7 @@
     justify-content: space-between;
     flex: none;
     margin-bottom: -4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .content {
@@ -304,7 +304,7 @@
     display: flex;
     gap: 2px;
     padding: 3px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--input);
     border: 1px solid var(--panel-border);
     overflow-x: auto;
@@ -319,7 +319,7 @@
     border: none;
     color: var(--muted);
     padding: 6px 14px;
-    border-radius: 4px;
+    border-radius: var(--radius);
     white-space: nowrap;
   }
   .tabs button:hover {
@@ -341,6 +341,9 @@
     border-radius: 50%;
     background: var(--warn);
     margin-left: -2px;
+  }
+  .dot.info {
+    background: var(--info);
   }
   @media (max-width: 800px) {
     header {

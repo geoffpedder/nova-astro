@@ -57,7 +57,7 @@
   }
   p {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .actions {
     display: flex;

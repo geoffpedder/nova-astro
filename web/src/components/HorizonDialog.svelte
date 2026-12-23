@@ -442,7 +442,7 @@
     flex: 1;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   p {
     margin: 0;
@@ -460,7 +460,7 @@
   }
   .axis {
     fill: var(--muted);
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .level {
     stroke: var(--muted);
@@ -555,7 +555,7 @@
   table {
     border-collapse: collapse;
     width: 100%;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   th {
     text-align: left;
@@ -586,7 +586,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .keep input {
     width: 4.5em;

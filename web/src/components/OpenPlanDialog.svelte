@@ -80,7 +80,7 @@
   }
   p {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .plans {
     display: grid;
@@ -113,11 +113,11 @@
   }
   .now {
     font-weight: 400;
-    font-size: 12px;
+    font-size: var(--fs-label);
     white-space: nowrap;
   }
   .about {
-    font-size: 12px;
+    font-size: var(--fs-label);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

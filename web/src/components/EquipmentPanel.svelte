@@ -148,16 +148,16 @@
   .rename {
     flex: 1;
     min-width: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
     padding: 2px 6px;
   }
   .small {
     padding: 2px 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .real {
     display: block;
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     line-height: 1.2;
   }
   .connect {
@@ -180,7 +180,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 6px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--panel) 88%, var(--kind) 12%);
   }
   /* The name takes the room it needs first; a long list of what the device does ("Camera, Filter wheel, Guider")
@@ -194,7 +194,7 @@
     flex: 0 1 auto;
     min-width: 0;
     text-align: right;
-    font-size: 12px;
+    font-size: var(--fs-small);
     color: color-mix(in srgb, var(--kind) 70%, var(--text) 30%);
   }
   .dot {
@@ -202,18 +202,19 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--muted);
+    border: 1.5px solid var(--muted); /* a ring: not connected; filled: connected */
   }
   .dot.on {
+    border-color: var(--ok);
     background: var(--ok);
   }
   .gear {
     padding: 0 7px;
-    font-size: 14px;
+    font-size: var(--fs-body);
     line-height: 22px;
   }
   .hint {
     margin: 10px 0 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
 </style>

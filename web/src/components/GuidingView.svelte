@@ -51,7 +51,7 @@
   const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
 
   const badgeClass = $derived(
-    guider?.settling ? 'warn' : phase === 'Guiding' ? 'ok' : phase === 'LostLock' ? 'danger' : running ? 'warn' : 'muted',
+    guider?.settling ? 'info' : phase === 'Guiding' ? 'ok' : phase === 'LostLock' ? 'danger' : running ? 'info' : 'muted',
   )
 
   // The guide frame, swapped in only once the next has loaded, so it doesn't flash blank every frame.
@@ -355,7 +355,7 @@
     margin: 0;
   }
   .activity {
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .toolbar {
     display: flex;
@@ -374,8 +374,8 @@
     color: var(--muted);
     background: transparent;
     border: 1px solid var(--panel-border);
-    padding: 3px 8px;
-    font-size: 12px;
+    padding: 5px 8px;
+    font-size: var(--fs-label);
   }
   .segmented button:first-child {
     border-radius: var(--radius) 0 0 var(--radius);
@@ -391,7 +391,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .field input {
     width: 64px;
@@ -458,7 +458,7 @@
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 1px 8px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .total {
     font-weight: 600;
@@ -466,10 +466,10 @@
   .calibration {
     display: flex;
     flex-direction: column;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 0;
   }
   .assist {
@@ -477,12 +477,12 @@
     gap: 4px;
   }
   .assist select {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .assistant-result {
     display: flex;
     flex-direction: column;
-    font-size: 12px;
+    font-size: var(--fs-label);
     border: 1px solid var(--panel-border);
     border-radius: var(--radius);
     padding: 6px 8px;
@@ -499,12 +499,12 @@
   .assistant-result .apply {
     align-self: flex-start;
     margin-top: 4px;
-    font-size: 11px;
+    font-size: var(--fs-small);
     padding: 1px 10px;
   }
   .diagnosis {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .pec {
     color: var(--muted);
@@ -526,7 +526,7 @@
   }
   .drift {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .ref {
     fill: none;
@@ -568,10 +568,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 12px;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .legend button {
-    font-size: 11px;
+    font-size: var(--fs-small);
     padding: 2px 8px;
   }
   .legend button.on {

@@ -64,7 +64,7 @@
     }
   })
   const stateClass = $derived(
-    bt?.state === 'Connected' ? 'ok' : bt?.state === 'Error' || bt?.state === 'Choose' ? 'danger' : bt?.state === 'Idle' ? '' : 'warn',
+    bt?.state === 'Connected' ? 'ok' : bt?.state === 'Error' || bt?.state === 'Choose' ? 'danger' : bt?.state === 'Idle' ? '' : 'info',
   )
 </script>
 
@@ -135,7 +135,7 @@
     margin-top: 8px;
   }
   .label {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .segmented {
     display: flex;
@@ -147,8 +147,8 @@
     color: var(--muted);
     background: transparent;
     border: 1px solid var(--panel-border);
-    padding: 3px 8px;
-    font-size: 12px;
+    padding: 5px 8px;
+    font-size: var(--fs-label);
   }
   .segmented button:first-child {
     border-radius: var(--radius) 0 0 var(--radius);
@@ -165,7 +165,7 @@
     align-items: center;
     gap: 8px;
     margin-top: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
     min-width: 0;
   }
   .link .state {
@@ -174,7 +174,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .dot {
     flex: none;
@@ -186,8 +186,8 @@
   .dot.ok {
     background: var(--ok);
   }
-  .dot.warn {
-    background: var(--warn);
+  .dot.info {
+    background: var(--info);
   }
   .dot.danger {
     background: var(--danger);
@@ -207,7 +207,7 @@
     align-items: center;
     gap: 8px;
     text-align: left;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .found.current {
     border-color: var(--accent);
@@ -230,7 +230,7 @@
     gap: 6px;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 0;
   }
   button.small {

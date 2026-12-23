@@ -28,10 +28,10 @@
   let busy = $state(false)
 
   const badgeClass = (state: string | undefined, settling: boolean | undefined) => {
-    if (settling) return 'warn'
+    if (settling) return 'info'
     if (state === 'Guiding') return 'ok'
     if (state === 'LostLock') return 'danger'
-    if (state === 'Calibrating' || state === 'Looping' || state === 'Selected') return 'warn'
+    if (state === 'Calibrating' || state === 'Looping' || state === 'Selected') return 'info'
     return 'muted'
   }
 
@@ -193,7 +193,7 @@
   .open-tab {
     display: block;
     margin: 0 0 8px auto;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--accent);
   }
   .segmented button {
@@ -202,8 +202,8 @@
     color: var(--muted);
     background: transparent;
     border: 1px solid var(--panel-border);
-    padding: 4px 8px;
-    font-size: 12px;
+    padding: 5px 8px;
+    font-size: var(--fs-label);
   }
   .segmented button:first-child {
     border-radius: var(--radius) 0 0 var(--radius);
@@ -220,7 +220,7 @@
   }
   .host,
   .screen {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .screen {
     color: var(--kind);
@@ -234,13 +234,13 @@
   }
   .hint {
     margin: 0 0 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .stats {
     display: grid;
     grid-template-columns: auto 1fr 1fr 1fr;
     gap: 2px 8px;
-    font-size: 13px;
+    font-size: var(--fs-body);
     margin-bottom: 8px;
   }
   .total {
@@ -250,7 +250,7 @@
     width: 100%;
     height: 70px;
     background: var(--input);
-    border-radius: 4px;
+    border-radius: var(--radius);
   }
   .settle-band {
     fill: var(--warn);
@@ -297,12 +297,12 @@
   .legend {
     display: flex;
     gap: 12px;
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 2px 0 8px;
   }
   .legend .pop {
     margin-left: auto;
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--accent);
   }
   .spacer {

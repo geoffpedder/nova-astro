@@ -134,7 +134,7 @@
   }
   .summary {
     font-weight: 400;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-left: auto;
     text-align: right;
     overflow: hidden;
@@ -155,8 +155,8 @@
     color: var(--muted);
     background: transparent;
     border: 1px solid var(--panel-border);
-    padding: 4px 8px;
-    font-size: 12px;
+    padding: 5px 8px;
+    font-size: var(--fs-label);
   }
   .segmented button:first-child {
     border-radius: var(--radius) 0 0 var(--radius);
@@ -170,13 +170,13 @@
   }
   .warning {
     margin: 6px 0 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--warn);
   }
   label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label select {
@@ -192,7 +192,7 @@
     justify-content: space-between;
     gap: 8px;
     margin-top: 8px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .copy {
     display: flex;
@@ -206,7 +206,7 @@
   }
   .hint {
     margin: 6px 0 0;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .path {
     overflow: hidden;
@@ -214,13 +214,13 @@
     white-space: nowrap;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 2px 8px;
   }
   .bar {
     height: 4px;
     background: var(--input);
-    border-radius: 2px;
+    border-radius: var(--radius);
     margin-top: 4px;
     overflow: hidden;
   }

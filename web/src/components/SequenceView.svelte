@@ -366,7 +366,7 @@
   {#if status}
     <section class="progress {status.state.toLowerCase()}">
       <div class="progress-head">
-        <span class="badge {status.state === 'Running' ? 'warn' : status.state === 'Done' ? 'ok' : status.state === 'Paused' ? 'muted' : 'danger'}">
+        <span class="badge {status.state === 'Running' ? 'info' : status.state === 'Done' ? 'ok' : status.state === 'Paused' ? 'muted' : 'danger'}">
           {status.state}{status.pauseRequested && status.state === 'Running' ? ' (pausing after this frame)' : ''}
         </span>
         <b>{status.sequenceName}</b>
@@ -695,7 +695,7 @@
     display: block;
     width: 100%;
     padding: 7px 10px;
-    border-radius: 4px;
+    border-radius: var(--radius);
     cursor: pointer;
   }
   .item:hover:not(:disabled),
@@ -741,12 +741,12 @@
     flex-wrap: wrap;
   }
   .step {
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .bar {
     height: 6px;
     background: var(--input);
-    border-radius: 3px;
+    border-radius: var(--radius);
     overflow: hidden;
   }
   .exposure {
@@ -790,7 +790,7 @@
     display: flex;
     gap: 14px;
     flex-wrap: wrap;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .bad {
     color: var(--danger);
@@ -814,7 +814,7 @@
     display: contents;
   }
   section h3 {
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--muted);
@@ -837,7 +837,7 @@
   label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label input {
@@ -847,7 +847,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
     color: var(--text);
   }
   .night-end {
@@ -855,7 +855,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-bottom: 8px;
   }
   .night-end :global(.time-wrap) {
@@ -898,7 +898,7 @@
     gap: 6px;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .row-buttons {
     white-space: nowrap;

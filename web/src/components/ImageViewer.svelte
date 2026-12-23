@@ -755,7 +755,7 @@
   .zoom-level {
     min-width: 30px;
     text-align: center;
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .body {
@@ -783,7 +783,7 @@
     gap: 6px;
     width: 26px;
     padding: 8px 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
     background: var(--input);
     color: var(--muted);
     border: 1px solid var(--panel-border);
@@ -823,9 +823,9 @@
     position: absolute;
     left: 6px;
     bottom: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius);
     background: rgb(0 0 0 / 0.6);
     pointer-events: none;
   }
@@ -849,7 +849,7 @@
   }
   .compare {
     margin-top: 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     border-collapse: collapse;
   }
   .compare th,
@@ -876,7 +876,7 @@
     border-radius: var(--radius);
     background: rgb(0 0 0 / 0.65);
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--fs-body);
     pointer-events: none;
     /* Only when it takes a moment: a quick load doesn't flash it. */
     animation: appear 0.15s ease-out 0.35s both;
@@ -910,9 +910,9 @@
     align-items: stretch;
   }
   .shoot-group :global(.seconds) {
-    width: 4.2em;
+    width: 3.8em;
     padding: 2px 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     border-radius: var(--radius) 0 0 var(--radius);
     border-right: none;
     text-align: right;
@@ -921,7 +921,7 @@
     display: flex;
     align-items: center;
     padding: 0 6px 0 3px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     background: var(--input);
     border: 1px solid var(--panel-border);
     border-left: none;
@@ -943,20 +943,20 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 16px;
+    gap: 8px 9px;
     margin-bottom: 8px;
   }
   /* File and the view controls stay together at the right, also when they wrap to a second row. */
   .right {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 9px;
     margin-left: auto;
   }
   .group {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
   }
   .icon {
     display: inline-flex;
@@ -996,7 +996,7 @@
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
   }
   .menu-title {
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     padding: 4px 6px;
@@ -1009,8 +1009,8 @@
     gap: 8px;
     width: 100%;
     padding: 5px 6px;
-    border-radius: 4px;
-    font-size: 13px;
+    border-radius: var(--radius);
+    font-size: var(--fs-body);
     cursor: pointer;
   }
   .item:hover,
@@ -1019,27 +1019,27 @@
   }
   .item .check {
     width: 10px;
-    font-size: 9px;
+    font-size: var(--fs-tiny);
     color: var(--accent);
   }
   .note {
     margin-left: auto;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .menu-hint {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 6px 6px 2px;
   }
   .check {
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     cursor: pointer;
   }
   .live {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .segmented {
@@ -1075,7 +1075,7 @@
     flex-wrap: wrap;
     gap: 4px 18px;
     margin-top: 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .fact {
     display: inline-flex;
@@ -1084,7 +1084,7 @@
   }
   .fact .k {
     font-family: system-ui, sans-serif;
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .hfr {
@@ -1158,7 +1158,7 @@
   }
   .name small {
     opacity: 0.75;
-    font-size: 9px;
+    font-size: var(--fs-tiny);
   }
   .opened {
     color: var(--accent);
@@ -1179,7 +1179,7 @@
     max-width: 100%;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 2px 8px;
     text-transform: none;
     letter-spacing: 0;

@@ -158,7 +158,7 @@
   }
   p {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .notes {
     flex: 1;
@@ -174,7 +174,7 @@
   .notes h4 {
     margin: 6px 0 0;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 500;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -201,7 +201,7 @@
   }
   code {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .updating {
     display: flex;
@@ -230,7 +230,7 @@
   .how {
     display: grid;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .command {
     display: flex;
@@ -240,13 +240,13 @@
   .command code {
     flex: 1;
     padding: 6px 10px;
-    font-size: 14px;
+    font-size: var(--fs-body);
     background: var(--input);
     border: 1px solid var(--panel-border);
     user-select: all;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 4px 10px;
   }
   .actions {
@@ -255,7 +255,7 @@
     gap: 8px;
   }
   .actions a {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .spacer {
     flex: 1;

@@ -247,7 +247,7 @@
     flex-wrap: wrap;
     gap: 6px 10px;
     margin-top: 10px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .sun .inline {
     display: flex;
@@ -259,7 +259,7 @@
     padding: 2px 6px;
   }
   .sun .state {
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .switch {
     display: inline-flex;
@@ -318,7 +318,7 @@
     align-items: baseline;
     gap: 6px;
     width: 100%;
-    font-size: 13px;
+    font-size: var(--fs-body);
     font-weight: 600;
   }
   .toggle:focus-visible {
@@ -326,7 +326,7 @@
     outline-offset: 2px;
   }
   .chevron {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     transition: transform 0.15s;
   }
   .chevron.closed {
@@ -334,14 +334,14 @@
   }
   .summary {
     font-weight: 400;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-left: auto;
     text-align: right;
   }
   label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label input,
@@ -364,7 +364,7 @@
   }
   .readout {
     margin: 6px 0 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .actions {
     margin-top: 8px;
@@ -374,11 +374,11 @@
     margin-left: auto;
   }
   .horizon-summary {
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .warning {
     margin: 8px 0 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--warn);
   }
   .link {

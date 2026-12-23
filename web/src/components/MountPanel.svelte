@@ -89,7 +89,7 @@
 
   function stateClass(state: string | undefined) {
     if (state === 'Tracking') return 'ok'
-    if (state === 'Slewing' || state === 'Parking') return 'warn'
+    if (state === 'Slewing' || state === 'Parking') return 'info'
     if (state === 'Error') return 'danger'
     return 'muted'
   }
@@ -183,7 +183,7 @@
       {#if parked}
         <!-- Parked: the controls are frosted over, with Unpark where you're looking. -->
         <div class="parked-cover">
-          <span class="lock" aria-hidden="true">🔒</span>
+          <span class="lock emoji" aria-hidden="true">🔒</span>
           <strong>Mount parked</strong>
           <span class="hint">{nova.status?.roof?.unparkBlocked ?? 'Unpark to slew or move by hand'}</span>
           <button disabled={!ready || !!nova.status?.roof?.unparkBlocked} onclick={() => act(api.unpark)}>Unpark</button>
@@ -286,7 +286,7 @@
     justify-content: center;
     gap: 6px;
     text-align: center;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: rgb(20 20 24 / 0.55);
     backdrop-filter: blur(3px) grayscale(0.6);
   }
@@ -295,10 +295,10 @@
     line-height: 1;
   }
   .parked-cover strong {
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
   .parked-cover .hint {
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
     max-width: 90%;
   }
@@ -309,7 +309,7 @@
   }
   .actions button {
     padding: 5px 9px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     white-space: nowrap;
   }
   .actions .spacer {
@@ -320,14 +320,14 @@
     position: absolute;
     top: 6px;
     right: 8px;
-    font-size: 9px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     letter-spacing: 0.1em;
   }
   /* The meridian and pier side, along the bottom of the position box. */
   .pier {
     grid-column: 1 / -1;
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 5px 0 0;
     padding-top: 5px;
     border-top: 1px solid rgb(255 255 255 / 0.06);
@@ -357,7 +357,7 @@
     align-items: baseline;
     gap: 6px;
     flex: 1;
-    font-size: 13px;
+    font-size: var(--fs-body);
     font-weight: 600;
   }
   .toggle:focus-visible {
@@ -365,7 +365,7 @@
     outline-offset: 2px;
   }
   .chevron {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     transition: transform 0.15s;
   }
   .chevron.closed {
@@ -374,25 +374,25 @@
   .link {
     all: unset;
     cursor: pointer;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--accent);
   }
   .link:hover {
     text-decoration: underline;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 0;
   }
   .centering {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 8px 0 0;
   }
   .centering.done {
     color: var(--ok);
   }
   .link-state {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 0;
   }
   .link-state.live {
@@ -407,13 +407,13 @@
     padding: 8px 10px 7px;
     margin-bottom: 8px;
     background: rgb(0 0 0 / 0.35);
-    border-radius: 6px;
+    border-radius: var(--radius);
     box-shadow:
       inset 0 1px 3px rgb(0 0 0 / 0.6),
       inset 0 0 0 1px rgb(255 255 255 / 0.04);
   }
   .coords .label {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -426,7 +426,7 @@
     display: grid;
     gap: 6px;
     margin-top: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .stellarium input[type='number'] {
     width: 100px;
@@ -447,7 +447,7 @@
     margin: 5px 0 0;
     padding-top: 5px;
     border-top: 1px solid rgb(255 255 255 / 0.06);
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--kind-mount);
   }
   .pier + .picked {
@@ -464,7 +464,7 @@
   label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label input {

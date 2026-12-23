@@ -112,7 +112,7 @@
     padding: 8px 10px 7px;
     margin-top: 2px;
     background: rgb(0 0 0 / 0.35);
-    border-radius: 6px;
+    border-radius: var(--radius);
     box-shadow:
       inset 0 1px 3px rgb(0 0 0 / 0.6),
       inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -126,7 +126,7 @@
     margin-left: auto;
   }
   .label {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -143,7 +143,7 @@
   }
   .of {
     margin-left: 6px;
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .row {

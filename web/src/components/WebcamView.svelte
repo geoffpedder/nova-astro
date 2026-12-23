@@ -219,7 +219,7 @@
     flex: 1;
   }
   .head select {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .body {
     flex: 1;
@@ -238,11 +238,11 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .controls h4 {
     margin: 6px 0 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--muted);
@@ -258,7 +258,7 @@
   }
   .control select {
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .slider {
     display: flex;
@@ -277,7 +277,7 @@
   .reset {
     align-self: flex-start;
     margin-top: 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   button.on {
     color: var(--accent);
@@ -311,7 +311,7 @@
     text-align: center;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 0;
   }
   .warn {

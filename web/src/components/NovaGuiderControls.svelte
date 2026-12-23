@@ -404,7 +404,7 @@
     grid-template-columns: auto 1fr;
     gap: 4px 8px;
     align-items: center;
-    font-size: 13px;
+    font-size: var(--fs-body);
     margin-bottom: 8px;
   }
   .grid select {
@@ -434,7 +434,7 @@
     margin: 0;
   }
   .small-label {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .head {
     font-weight: 600;
@@ -462,7 +462,7 @@
   }
   .activity {
     margin: 0 0 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-align: center;
   }
   .row {
@@ -472,14 +472,14 @@
     display: flex;
     flex-wrap: wrap;
     gap: 2px 10px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-bottom: 6px;
   }
   .calibration .muted {
     flex-basis: 100%;
   }
   .clear {
-    font-size: 11px;
+    font-size: var(--fs-small);
     padding: 1px 8px;
   }
   .profiles {
@@ -497,7 +497,7 @@
     min-width: 0;
   }
   .small-btn {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 3px 8px;
     flex-shrink: 0;
   }
@@ -512,7 +512,7 @@
     margin-bottom: 6px;
   }
   .chip {
-    font-size: 11px;
+    font-size: var(--fs-small);
     padding: 2px 8px;
     color: var(--muted);
     background: transparent;
@@ -536,7 +536,7 @@
     color: var(--warn);
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin: 0 0 8px;
   }
   /* Folded sections look like the Mount panel's: a divider, a small chevron, the summary on the right. */
@@ -551,7 +551,7 @@
     display: flex;
     align-items: baseline;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--fs-body);
     font-weight: 600;
     margin-bottom: 6px;
     white-space: nowrap;
@@ -561,7 +561,7 @@
   }
   .settings summary::before {
     content: '▾';
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     transform: rotate(-90deg);
     transition: transform 0.15s;
   }
@@ -577,7 +577,7 @@
   }
   .summary-note {
     margin-left: auto;
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 400;
     min-width: 0;
     overflow: hidden;
@@ -595,7 +595,7 @@
     flex: 1 1 0;
     min-width: 0;
     padding: 5px 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     white-space: nowrap;
   }
 

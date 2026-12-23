@@ -172,7 +172,7 @@
     height: 24px;
     display: grid;
     place-items: center;
-    border-radius: 6px;
+    border-radius: var(--radius);
     color: var(--muted);
     cursor: pointer;
     flex: none;
@@ -182,7 +182,7 @@
     box-sizing: border-box;
     width: 100%;
     padding: 6px 4px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: rgb(0 0 0 / 0.3);
     text-align: center;
     cursor: pointer;
@@ -194,13 +194,13 @@
   }
   .param .k {
     display: block;
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
   .param .v {
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 500;
   }
   .shutter {
@@ -252,11 +252,11 @@
   .shutter.busy .core {
     width: 28px;
     height: 28px;
-    border-radius: 5px;
+    border-radius: var(--radius);
     background: var(--danger);
   }
   .time {
-    font-size: 12px;
+    font-size: var(--fs-label);
     min-height: 1.4em;
     text-align: center;
   }
@@ -269,9 +269,9 @@
     all: unset;
     flex: 1;
     padding: 6px 0;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: rgb(0 0 0 / 0.3);
-    font-size: 11px;
+    font-size: var(--fs-small);
     color: var(--muted);
     text-align: center;
     cursor: pointer;
@@ -292,7 +292,7 @@
     width: 100%;
     aspect-ratio: 3 / 2;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: var(--radius);
     display: block;
     background: #000;
   }
@@ -340,7 +340,7 @@
     display: grid;
     gap: 1px;
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     cursor: pointer;
   }
   .shoot-menu > button:hover,
@@ -352,7 +352,7 @@
   }
   .shoot-menu small {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
   .presets {
     display: grid;
@@ -369,7 +369,7 @@
     all: unset;
     padding: 8px 0;
     text-align: center;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--input);
     font: 13px var(--font-mono);
     cursor: pointer;
@@ -384,7 +384,7 @@
     justify-content: space-between;
     gap: 8px;
     padding: 6px 4px 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .custom input {
@@ -451,10 +451,10 @@
     }
     .param .k {
       display: inline;
-      font-size: 9px;
+      font-size: var(--fs-tiny);
     }
     .param .v {
-      font-size: 13px;
+      font-size: var(--fs-body);
     }
     .param.extra {
       display: none;

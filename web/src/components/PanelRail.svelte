@@ -86,7 +86,7 @@
     flex: none;
     width: 32px;
     height: 32px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     color: var(--muted);
     cursor: pointer;
   }

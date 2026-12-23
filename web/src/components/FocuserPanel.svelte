@@ -87,7 +87,7 @@
 <Panel id="focuser" title="Focuser" kind="focuser" compactBadge={false} follows={['image', 'sequence']}>
   {#snippet badge()}
     {#if focuser && ready}
-      <span class="badge {moving ? 'warn' : 'muted'}" title="Position">{moving ? 'Moving' : focuser.position.toLocaleString()}</span>
+      <span class="badge {moving ? 'info' : 'muted'}" title="Position">{moving ? 'Moving' : focuser.position.toLocaleString()}</span>
     {/if}
   {/snippet}
 
@@ -146,7 +146,7 @@
     {/if}
 
     <div class="row steps">
-      <button disabled={!ready || moving} onclick={() => move(-1)} title="Move in by {step} steps">◀ In</button>
+      <button class="secondary" disabled={!ready || moving} onclick={() => move(-1)} title="Move in by {step} steps">◀ In</button>
       <select
         value={step}
         onchange={(e) => setStep(Number(e.currentTarget.value))}
@@ -155,7 +155,7 @@
       >
         {#each stepSizes as s (s)}<option value={s}>{s} steps</option>{/each}
       </select>
-      <button disabled={!ready || moving} onclick={() => move(1)} title="Move out by {step} steps">Out ▶</button>
+      <button class="secondary" disabled={!ready || moving} onclick={() => move(1)} title="Move out by {step} steps">Out ▶</button>
     </div>
 
     <div class="row">
@@ -178,7 +178,7 @@
         >
       {/if}
       <div class="spacer"></div>
-      <button class="danger" disabled={!ready} onclick={() => act(api.focuserHalt)}>Halt</button>
+      <button class="danger" class:quiet={!moving} disabled={!ready} onclick={() => act(api.focuserHalt)}>Halt</button>
     </div>
 
     {#if focuser.canMoveAbsolute && af}
@@ -279,7 +279,7 @@
     padding: 8px 10px 7px;
     margin-bottom: 10px;
     background: rgb(0 0 0 / 0.35);
-    border-radius: 6px;
+    border-radius: var(--radius);
     box-shadow:
       inset 0 1px 3px rgb(0 0 0 / 0.6),
       inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -292,7 +292,7 @@
     text-align: right;
   }
   .label {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -303,7 +303,7 @@
   }
   .of {
     margin-left: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .steps {
@@ -333,8 +333,8 @@
     align-items: center;
     gap: 6px;
     padding: 2px 4px;
-    border-radius: 4px;
-    font-size: 13px;
+    border-radius: var(--radius);
+    font-size: var(--fs-body);
   }
   .preset.here {
     background: var(--input);
@@ -348,7 +348,7 @@
     white-space: nowrap;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 2px 8px;
   }
   .icon {
@@ -379,7 +379,7 @@
   .af-settings label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .af-settings input {
@@ -388,7 +388,7 @@
   }
   .af-message {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .af-message.ok {
     color: var(--ok);
@@ -398,6 +398,6 @@
   }
   .fit {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
 </style>

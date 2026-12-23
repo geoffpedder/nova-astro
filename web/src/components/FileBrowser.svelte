@@ -285,7 +285,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     cursor: pointer;
   }
@@ -299,8 +299,8 @@
     color: var(--muted);
     background: transparent;
     border: 1px solid var(--panel-border);
-    padding: 4px 8px;
-    font-size: 12px;
+    padding: 5px 8px;
+    font-size: var(--fs-label);
   }
   .segmented button:first-child {
     border-radius: var(--radius) 0 0 var(--radius);
@@ -317,7 +317,7 @@
     flex-wrap: wrap;
     gap: 4px;
     align-items: baseline;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .link {
     all: unset;
@@ -342,8 +342,8 @@
     gap: 8px;
     width: 100%;
     padding: 5px 6px;
-    border-radius: 4px;
-    font-size: 13px;
+    border-radius: var(--radius);
+    font-size: var(--fs-body);
     cursor: pointer;
   }
   .entry.row {
@@ -384,7 +384,7 @@
     width: 66px;
     height: 46px;
     object-fit: cover;
-    border-radius: 3px;
+    border-radius: var(--radius);
     background: #000;
     flex: none;
     display: block;
@@ -400,7 +400,7 @@
     white-space: nowrap;
   }
   .meta {
-    font-size: 11px;
+    font-size: var(--fs-small);
     white-space: nowrap;
   }
   .actions {
@@ -409,7 +409,7 @@
     flex: none;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 2px 8px;
   }
   .icon-only {
@@ -436,16 +436,16 @@
   }
   .summary {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .empty {
     margin: 8px;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .error {
     margin: 0;
     color: var(--danger);
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .warn {
     color: var(--warn);
@@ -474,7 +474,7 @@
   }
   .dialog p {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   .dialog form {
     display: grid;
@@ -483,7 +483,7 @@
   .pw {
     display: grid;
     gap: 4px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .buttons {

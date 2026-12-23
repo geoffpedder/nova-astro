@@ -25,7 +25,7 @@
     Unknown: 'Neither open nor closed',
   }
   const roofClass = (state: RoofState) =>
-    state === 'Open' ? 'ok' : state === 'Error' ? 'danger' : state === 'Opening' || state === 'Closing' || state === 'Unknown' ? 'warn' : 'muted'
+    state === 'Open' ? 'ok' : state === 'Error' ? 'danger' : state === 'Opening' || state === 'Closing' ? 'info' : state === 'Unknown' ? 'warn' : 'muted'
   const safetyClass = (safety: WeatherSafety) =>
     safety === 'Safe' ? 'ok' : safety === 'Warning' ? 'warn' : safety === 'Unsafe' ? 'danger' : 'muted'
   const safetyWords: Record<WeatherSafety, string> = { Safe: 'Safe', Warning: 'Warning', Unsafe: 'Unsafe', Unknown: 'No reading' }
@@ -141,7 +141,7 @@
     padding: 8px 10px 7px;
     margin: 2px 0 8px;
     background: rgb(0 0 0 / 0.35);
-    border-radius: 6px;
+    border-radius: var(--radius);
     box-shadow:
       inset 0 1px 3px rgb(0 0 0 / 0.6),
       inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -156,7 +156,7 @@
     margin-left: auto;
   }
   .label {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -170,6 +170,9 @@
   .big.ok {
     color: var(--ok);
   }
+  .big.info {
+    color: var(--info);
+  }
   .big.warn {
     color: var(--warn);
   }
@@ -181,7 +184,7 @@
   }
   h4 {
     margin: 10px 0 6px;
-    font-size: 11px;
+    font-size: var(--fs-small);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -200,7 +203,7 @@
     flex: 1;
   }
   .why {
-    font-size: 12px;
+    font-size: var(--fs-label);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -210,7 +213,7 @@
     width: 100%;
     margin-top: 6px;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .readings td {
     padding: 2px 0;
@@ -230,6 +233,9 @@
   .dot.ok {
     background: var(--ok);
   }
+  .dot.info {
+    background: var(--info);
+  }
   .dot.warn {
     background: var(--warn);
   }
@@ -237,7 +243,7 @@
     background: var(--danger);
   }
   .hint {
-    font-size: 11px;
+    font-size: var(--fs-small);
     margin: 8px 0 0;
   }
 </style>

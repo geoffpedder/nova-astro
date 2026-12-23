@@ -53,7 +53,7 @@
     width: 100%;
     aspect-ratio: 1;
     background: var(--input);
-    border-radius: 4px;
+    border-radius: var(--radius);
     display: block;
   }
   .zero {

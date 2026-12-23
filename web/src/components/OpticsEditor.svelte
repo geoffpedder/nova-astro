@@ -281,7 +281,7 @@
     align-items: baseline;
     gap: 6px;
     width: 100%;
-    font-size: 13px;
+    font-size: var(--fs-body);
     font-weight: 600;
     white-space: nowrap;
   }
@@ -290,7 +290,7 @@
     outline-offset: 2px;
   }
   .chevron {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     transition: transform 0.15s;
   }
   .chevron.closed {
@@ -298,7 +298,7 @@
   }
   .summary {
     font-weight: 400;
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-left: auto;
     text-align: right;
     min-width: 0;
@@ -308,7 +308,7 @@
   label {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   label input,
@@ -335,23 +335,23 @@
     all: unset;
     cursor: pointer;
     text-decoration: underline;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .sub {
     margin: 14px 0 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 600;
   }
   .derived {
     margin: 6px 0 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .actions {
     margin-top: 8px;
   }
   .hint {
     margin: 6px 0 0;
-    font-size: 11px;
+    font-size: var(--fs-small);
   }
 </style>

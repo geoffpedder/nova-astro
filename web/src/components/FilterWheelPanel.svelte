@@ -47,7 +47,7 @@
 <Panel id="filterwheel" title="Filter wheel" kind="filterwheel" compactBadge={false} follows={['image', 'sequence']}>
   {#snippet badge()}
     {#if wheel}
-      {#if ready}<span class="badge {moving ? 'warn' : 'ok'}">{moving ? 'Moving' : (current ?? 'Ready')}</span>{/if}
+      {#if ready}<span class="badge {moving ? 'info' : 'ok'}">{moving ? 'Moving' : (current ?? 'Ready')}</span>{/if}
     {:else if away}
       <span class="badge muted">Away</span>
     {/if}
@@ -59,7 +59,7 @@
     <div class="readout">
       <div class="reading">
         <span class="label">Filter</span>
-        <span class="big mono" class:warn={moving}>{moving ? 'Moving…' : (current ?? 'Unknown')}</span>
+        <span class="big mono" class:info={moving}>{moving ? 'Moving…' : (current ?? 'Unknown')}</span>
       </div>
       <div class="reading right">
         <span class="label">Slot</span>
@@ -73,6 +73,7 @@
         <button
           class="filter"
           class:active={wheel.position === i + 1}
+          aria-pressed={wheel.position === i + 1}
           disabled={!ready || moving}
           onclick={() => act(() => api.filterMove(i + 1))}
           title="{name}, slot {i + 1}"
@@ -142,7 +143,7 @@
     padding: 8px 10px 7px;
     margin: 2px 0 8px;
     background: rgb(0 0 0 / 0.35);
-    border-radius: 6px;
+    border-radius: var(--radius);
     box-shadow:
       inset 0 1px 3px rgb(0 0 0 / 0.6),
       inset 0 0 0 1px rgb(255 255 255 / 0.04);
@@ -157,7 +158,7 @@
     margin-left: auto;
   }
   .label {
-    font-size: 10px;
+    font-size: var(--fs-tiny);
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -168,8 +169,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .big.warn {
-    color: var(--warn);
+  .big.info {
+    color: var(--info);
   }
   /* Each button as wide as its name (Luminance, H_Alpha…), rows filled out evenly. */
   .filters {
@@ -188,23 +189,23 @@
     color: var(--text);
     border: 1px solid var(--panel-border);
     font-weight: 500;
-    padding: 6px 8px;
+    padding: 5px 8px;
     text-align: center;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
   span.filter {
     color: var(--muted);
   }
   .filter.active {
-    background: var(--kind);
-    border-color: var(--kind);
-    color: #04140d;
-    font-weight: 700;
+    background: color-mix(in srgb, var(--accent) 16%, var(--button));
+    border-color: var(--accent);
+    color: var(--accent);
+    opacity: 1;
   }
   .wheel-name {
     display: grid;
     gap: 2px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     margin-bottom: 8px;
   }
@@ -231,7 +232,7 @@
     box-sizing: border-box;
   }
   .slot {
-    font-size: 11px;
+    font-size: var(--fs-small);
     width: 1.5em;
     text-align: right;
   }
@@ -246,18 +247,18 @@
   }
   .small {
     padding: 3px 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .link {
     all: unset;
     cursor: pointer;
     text-decoration: underline;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .hint {
     margin: 8px 0 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .bad {
     color: var(--danger);

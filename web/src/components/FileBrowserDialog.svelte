@@ -50,7 +50,7 @@
     margin: 0;
   }
   .small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     padding: 2px 8px;
   }
 </style>

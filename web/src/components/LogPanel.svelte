@@ -27,7 +27,7 @@
     gap: 12px;
     min-width: 0;
     cursor: pointer;
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .log:focus-visible {
     outline: 2px solid var(--accent);
@@ -36,7 +36,7 @@
   .label {
     flex: none;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 500;
     letter-spacing: 0.16em;
     text-transform: uppercase;

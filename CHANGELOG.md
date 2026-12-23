@@ -26,6 +26,11 @@ What changed in each release. The newest is first. A release's section here beco
 - **A tidier Image tab:** the toolbar is grouped (take, look, solve, file, view) and shorter: opening, the FITS header
   and the download are in **File ▾**, colour and preview resolution in **⚙**. The heading above it is gone, so the
   picture gets that space.
+- **Easier to read:** text is a little larger, secondary text is lighter, and buttons, fields and corners are the same
+  size throughout.
+- **Colours that always mean the same:** gold is the main action and what's chosen, green is connected or going well,
+  blue is busy, orange wants a look, red stops or has failed, and grey is off. A device that isn't connected has a
+  ring instead of a filled dot.
 
 ## [0.5.1] - 2026-12-17
 

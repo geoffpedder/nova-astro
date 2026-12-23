@@ -9,6 +9,7 @@
   import { isAutoTone, preview, previewModes as modes, previewSizes as sizes, previewSrc, setPreviewMode, setPreviewSize, stackSrc } from '../lib/preview.svelte'
   import { liveStack, span } from '../lib/liveStack.svelte'
   import { frameBase, liveStretch, stackBase } from '../lib/liveStretch.svelte'
+  import { historyDrawer } from '../lib/layout.svelte'
   import StretchMenu from './StretchMenu.svelte'
   import ImageHistory from './ImageHistory.svelte'
   import FitsHeader from './FitsHeader.svelte'
@@ -34,16 +35,6 @@
     // An image that's dropped out of the history: back to following the latest.
     if (viewing != null && history && !entries.some((e) => e.info.id === viewing)) viewing = null
   })
-  // The history column can be hidden to give the image the room; remembered per browser.
-  let historyOpen = $state(load('nova.historyOpen') !== '0')
-  function setHistoryOpen(open: boolean) {
-    historyOpen = open
-    try {
-      localStorage.setItem('nova.historyOpen', open ? '1' : '0')
-    } catch {
-      // ignore
-    }
-  }
   let compare = $state<CompareMode>('single')
   let pair = $state<[number | null, number | null]>([null, null])
   function setCompare(next: CompareMode) {
@@ -535,7 +526,7 @@
     </div>
   </div>
 
-  <div class="body" class:collapsed={!historyOpen}>
+  <div class="body" class:tucked={!historyDrawer.pinned}>
   <div class="main">
   {#if comparing && pairA && pairB}
     {@const label = (h: typeof pairA, which: string) => `${which}: ${time(h.info.capturedUtc)}, ${h.info.durationSeconds} s`}
@@ -730,9 +721,7 @@
   {/if}
   {/if}
   </div>
-  {#if historyOpen}
   <ImageHistory
-    oncollapse={() => setHistoryOpen(false)}
     images={entries}
     size={history?.size ?? 5}
     latestId={nova.image?.id ?? null}
@@ -743,8 +732,8 @@
     onmode={setCompare}
     onpair={(p) => (pair = p)}
   />
-  {:else}
-    <button class="history-tab" onclick={() => setHistoryOpen(true)} title="Show the image history" aria-label="Show the image history">
+  {#if !historyDrawer.pinned}
+    <button class="history-tab" class:new={viewing != null && nova.image != null && viewing !== nova.image.id} {@attach historyDrawer.strip} onclick={() => historyDrawer.show()} title="The image history" aria-label="Show the image history">
       ⟨ <span>History{#if entries.length} ({entries.length}){/if}</span>
     </button>
   {/if}
@@ -782,8 +771,10 @@
     min-height: 0;
     min-width: 0;
   }
-  .body.collapsed {
+  .body.tucked {
+    position: relative;
     grid-template-columns: minmax(0, 1fr) auto;
+    overflow-x: clip; /* the history waits past the edge */
   }
   .history-tab {
     display: flex;
@@ -797,6 +788,10 @@
     color: var(--muted);
     border: 1px solid var(--panel-border);
     border-radius: var(--radius);
+  }
+  .history-tab.new {
+    color: var(--accent);
+    border-color: var(--accent);
   }
   .history-tab span {
     writing-mode: vertical-rl;

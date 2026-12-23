@@ -79,8 +79,13 @@ a sequence. Open NOVA from as many browsers as you like; they all show the same 
 as its own app, filling the screen without Safari's bars. That's steadier than Safari's **Full screen**, which a
 swipe down (easy to make by accident while using NOVA) closes.
 
-**On a tablet in the desktop layout:** **◂ Hide panels** (top of the panel column) folds the column away to a strip down the left edge;
-click the strip to bring it back. Each browser remembers its own layout. Pinch with two fingers to zoom the image and the
+**More room in the desktop layout:** the pin at the top of the panel column lets it tuck away to a strip of icons down
+the left edge. Point at the strip (or tap it) and the panels slide in over the page, then away again when you move off
+them, press elsewhere or press Esc; an icon goes straight to its panel, and gets a dot when a device has dropped out or
+the guide star is lost. The pin keeps them open again. The Image tab's history has the same pin. Each browser remembers
+its own layout.
+
+**On a tablet:** pinch with two fingers to zoom the image and the
 Targets tab's sky chart. To open NOVA like an app, add it to the home screen (Safari: Share → Add to Home Screen); it
 gets NOVA's star icon.
 
@@ -854,8 +859,8 @@ an older image, new frames don't take over: the newest shows **new**; click it t
 
 **Side** shows two images side by side, zoomed and moved together. **Blink** switches between them in the
 same place: the quickest way to see focus, tracking or cloud. Both show a table of what changed: stars, HFR,
-FWHM, background and noise, and, when both are solved, how far the pointing and rotation moved. ⟩ hides the
-column so the image gets the room.
+FWHM, background and noise, and, when both are solved, how far the pointing and rotation moved. The pin tucks
+the history away to a strip at the right, so the image gets the room; point at the strip (or tap it) to slide it in.
 
 **File ▾** opens a FITS file *from this computer* (the one you're browsing from) or *from the mini PC* (its image
 folders, or a mounted USB drive), to solve it, look at its stars or match framing to it.

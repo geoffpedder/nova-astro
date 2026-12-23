@@ -4,6 +4,8 @@
   // compare side by side or blinking.
   import { api } from '../lib/api'
   import { act } from '../lib/state.svelte'
+  import { historyDrawer } from '../lib/layout.svelte'
+  import PinButton from './PinButton.svelte'
   import type { CompareMode, HistoryImage } from '../lib/types'
 
   let {
@@ -16,7 +18,6 @@
     onview,
     onmode,
     onpair,
-    oncollapse,
   }: {
     /** Newest first. */
     images: HistoryImage[]
@@ -31,8 +32,6 @@
     onview: (id: number | null) => void
     onmode: (mode: CompareMode) => void
     onpair: (pair: [number | null, number | null]) => void
-    /** Hide the column, to give the image the room. */
-    oncollapse: () => void
   } = $props()
 
   const time = (utc: string) => clockTime(utc)
@@ -46,7 +45,7 @@
   }
 </script>
 
-<aside class="history" aria-label="Image history">
+<aside class="history" class:drawer={!historyDrawer.pinned} class:open={historyDrawer.open} aria-label="Image history" {@attach historyDrawer.column}>
   <div class="head">
     <span class="title">History</span>
     <select
@@ -57,7 +56,7 @@
     >
       {#each Array.from({ length: 18 }, (_, i) => i + 3) as n (n)}<option value={n}>{n}</option>{/each}
     </select>
-    <button class="collapse" onclick={oncollapse} title="Hide the history (the image gets the room)" aria-label="Hide the history">⟩</button>
+    <PinButton drawer={historyDrawer} what="the history" />
   </div>
   <div class="modes" role="group" aria-label="Compare">
     <button class:on={mode === 'single'} onclick={() => onmode('single')} title="One image at a time">One</button>
@@ -122,6 +121,39 @@
     min-height: 0;
     font-size: 12px;
   }
+  /* Tucked away: it slides in over the picture's right side. */
+  .history.drawer {
+    display: none;
+    position: absolute;
+    z-index: 15;
+    top: 0;
+    bottom: 0;
+    right: -190px;
+    width: 190px;
+    box-sizing: border-box;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    box-shadow: -10px 0 30px rgb(0 0 0 / 0.6);
+    transition:
+      right 0.2s ease-out,
+      display 0.2s allow-discrete;
+  }
+  .history.drawer.open {
+    display: flex;
+    right: 0;
+  }
+  @starting-style {
+    .history.drawer.open {
+      right: -190px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .history.drawer {
+      transition: none;
+    }
+  }
   .head {
     display: flex;
     align-items: center;
@@ -133,14 +165,6 @@
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--muted);
-  }
-  .collapse {
-    background: none;
-    border: none;
-    color: var(--muted);
-    padding: 0 4px;
-    font-size: 14px;
-    cursor: pointer;
   }
   .head select {
     padding: 1px 4px;

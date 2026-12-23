@@ -20,6 +20,9 @@ What changed in each release. The newest is first. A release's section here beco
 
 - **Terminal:** a line at the top says which user the shell is and that `sudo` wants that user's Linux password, not
   the NOVA password.
+- **Panels and image history that tuck away:** a pin at the top of each replaces hiding them. Unpinned, they wait as a
+  strip at the edge and slide in over the page when you point at it (or tap it), so the picture never moves. The
+  panels' strip has an icon for each panel, with a dot when a device drops out or the guide star is lost.
 - **A tidier Image tab:** the toolbar is grouped (take, look, solve, file, view) and shorter: opening, the FITS header
   and the download are in **File ▾**, colour and preview resolution in **⚙**. The heading above it is gone, so the
   picture gets that space.

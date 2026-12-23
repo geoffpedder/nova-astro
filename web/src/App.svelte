@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import { nova } from './lib/state.svelte'
   import EquipmentPanel from './components/EquipmentPanel.svelte'
   import MountPanel from './components/MountPanel.svelte'
@@ -28,7 +29,9 @@
   import NovaStar from './components/NovaStar.svelte'
   import { mainView } from './lib/inbox.svelte'
   import SetupGuide from './components/SetupGuide.svelte'
-  import { layout, setPanels } from './lib/layout.svelte'
+  import { panelsDrawer } from './lib/layout.svelte'
+  import PanelRail from './components/PanelRail.svelte'
+  import PinButton from './components/PinButton.svelte'
   import ActivityView from './components/ActivityView.svelte'
   import MiniPcView from './components/MiniPcView.svelte'
   import { reveal } from './lib/reveal.svelte'
@@ -61,15 +64,17 @@
     return list
   })
 
-  // Something points at a panel (the setup guide's buttons): the panel column has to be open to show it.
-  $effect(() => {
-    if (reveal.panel && !layout.panels) setPanels(true)
+  // Something points at a panel (the setup guide's buttons): the panel column has to be there to show it. Before the
+  // panel itself hears of it, which scrolls it into view.
+  $effect.pre(() => {
+    if (reveal.panel) panelsDrawer.show()
   })
 
-  function openGuide() {
-    setPanels(true)
+  async function openGuide() {
+    panelsDrawer.show()
     setupGuide.open = true
     refreshSetup()
+    await tick() // tucked-away panels can't be scrolled until they're there
     document.querySelector('aside')?.scrollTo({ top: 0, behavior: 'smooth' })
   }
 </script>
@@ -118,14 +123,10 @@
   <PowerMenu />
 </header>
 
-<main class:panels-folded={!layout.panels}>
-  {#if !layout.panels}
-    <button class="panels-strip" onclick={() => setPanels(true)} title="Show the equipment panels" aria-label="Show the equipment panels">
-      <span aria-hidden="true">▸</span><span class="strip-label">Equipment</span>
-    </button>
-  {/if}
-  <aside class:hidden={!layout.panels}>
-    <button class="fold-panels" onclick={() => setPanels(false)} title="Fold the panels away, for more room">◂ Hide panels</button>
+<main class:tucked={!panelsDrawer.pinned}>
+  {#if !panelsDrawer.pinned}<PanelRail />{/if}
+  <aside class:drawer={!panelsDrawer.pinned} class:open={panelsDrawer.open} {@attach panelsDrawer.column}>
+    <div class="column-head"><span>Panels</span><PinButton drawer={panelsDrawer} what="the panels" /></div>
     {#if session.showGuide}<SetupGuide />{/if}
     <EquipmentPanel />
     <MountPanel />
@@ -237,50 +238,51 @@
     /* Room for the scrollbar kept whether it's there or not, so folding panels away doesn't widen the column. */
     scrollbar-gutter: stable;
   }
-  /* Folded: the panels stay mounted (their state and timers carry on), just out of sight. */
-  aside.hidden {
+  main.tucked {
+    position: relative;
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+  /* Tucked away: the panels stay mounted (their state and timers carry on), just out of sight, and slide in over the
+     page. By their position, not a transform, which would trap the pop-ups that open from them. */
+  aside.drawer {
     display: none;
-  }
-  main.panels-folded {
-    grid-template-columns: 28px minmax(0, 1fr);
-  }
-  .panels-strip {
-    all: unset;
+    position: absolute;
+    z-index: 30;
+    top: 0;
+    bottom: 0;
+    left: -384px;
+    width: 384px;
     box-sizing: border-box;
-    cursor: pointer;
+    padding: 12px 6px 12px 16px;
+    background: var(--bg);
+    border-right: 1px solid var(--panel-border);
+    box-shadow: 12px 0 36px rgb(0 0 0 / 0.6);
+    transition:
+      left 0.2s ease-out,
+      display 0.2s allow-discrete;
+  }
+  aside.drawer.open {
     display: flex;
-    flex-direction: column;
+    left: 0;
+  }
+  @starting-style {
+    aside.drawer.open {
+      left: -384px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    aside.drawer {
+      transition: none;
+    }
+  }
+  .column-head {
+    display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 0;
-    border: 1px solid var(--panel-border);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .panels-strip:hover,
-  .panels-strip:focus-visible {
-    color: var(--text);
-    border-color: var(--accent);
-  }
-  .strip-label {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-  .fold-panels {
-    all: unset;
-    cursor: pointer;
-    align-self: flex-end;
+    justify-content: space-between;
+    flex: none;
+    margin-bottom: -4px;
     font-size: 12px;
     color: var(--muted);
-    margin-bottom: -6px;
-  }
-  .fold-panels:hover,
-  .fold-panels:focus-visible {
-    color: var(--text);
   }
   .content {
     display: grid;
@@ -357,17 +359,16 @@
     .content {
       grid-template-rows: auto 70vh auto;
     }
-    main.panels-folded {
+    main.tucked {
       grid-template-columns: 1fr;
     }
-    .panels-strip {
-      flex-direction: row;
-      justify-content: center;
-      padding: 8px;
-    }
-    .strip-label {
-      writing-mode: horizontal-tb;
-      transform: none;
+    aside.drawer {
+      position: static;
+      width: auto;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+      transition: none;
     }
   }
 </style>

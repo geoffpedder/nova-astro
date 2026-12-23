@@ -1,6 +1,7 @@
 import type { ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings, HorizonPoint, HorizonLabel } from './types'
 
 import { signedOut } from './auth.svelte'
+import { download } from './download'
 
 /** When guiding counts as settled (after Guide or a dither). */
 export interface Settle {
@@ -222,6 +223,15 @@ export const api = {
   sequenceSkipTarget: () => post('/api/sequence/skip-target'),
   sequenceAbort: () => post('/api/sequence/abort'),
   sequenceSave: (sequence: Sequence) => post('/api/sequences', sequence),
+  /** Reads a plan file: checked, but neither saved nor started. */
+  sequenceParse: (text: string) => postFor<Sequence>('/api/sequences/parse', { text }),
+  /** Saves a plan as a file on this computer. */
+  sequenceDownload: (sequence: Sequence) =>
+    download('/api/sequences/export', 'plan.nova-plan.json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sequence),
+    }),
   sequenceDelete: (name: string) => post('/api/sequences/delete', { name }),
   sequenceLoad: async (name: string): Promise<Sequence> => {
     const response = await fetch(`/api/sequences/${encodeURIComponent(name)}`)

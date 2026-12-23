@@ -3,7 +3,7 @@
   import { api } from '../lib/api'
   import { imageFloat } from '../lib/floats.svelte'
   import { liveStack } from '../lib/liveStack.svelte'
-  import { previewSrc } from '../lib/preview.svelte'
+  import { previewSrc, stackSrc } from '../lib/preview.svelte'
   import { mainView } from '../lib/inbox.svelte'
   import { nova } from '../lib/state.svelte'
   import FloatWindow from './FloatWindow.svelte'
@@ -18,7 +18,7 @@
 
   // Shown as the Image tab shows it (its colour and stretch choices, lib/preview).
   const src = $derived.by(() => {
-    if (visible && showingStack && stack) return api.liveStackUrl(stack, layout.width > 480 ? 1600 : 800)
+    if (visible && showingStack && stack) return stackSrc(stack, layout.width > 480 ? 1600 : 800)
     if (!visible || !image) return null
     return previewSrc(image, layout.width > 480 ? 1600 : 800)
   })

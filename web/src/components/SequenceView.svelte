@@ -9,6 +9,7 @@
   import type { Sequence, SequenceRow, SequenceTargetPlan } from '../lib/types'
   import SequenceTargetCard from './SequenceTargetCard.svelte'
   import FlatsDialog from './FlatsDialog.svelte'
+  import OpenPlanDialog from './OpenPlanDialog.svelte'
 
   let flatsOpen = $state(false)
 
@@ -182,13 +183,12 @@
   }
 
   // Saved sequences
-  let selected = $state('')
   async function open(name: string) {
     if (!name) return
     await act(async () => {
       plan = withDefaults(await api.sequenceLoad(name))
+      uploadNote = null
     })
-    selected = ''
   }
   const outgoing = (): Sequence => ({
     ...$state.snapshot(plan),
@@ -197,14 +197,69 @@
     rows: [],
     order: 'ByRow',
   })
-  const save = () => act(() => api.sequenceSave(outgoing()))
+
+  // Plans as files, to make on one computer and use on another.
+  let fileMenu = $state(false)
+  let openDialog = $state(false)
+  let fileInput = $state<HTMLInputElement | null>(null)
+  let uploadNote = $state<string | null>(null)
+  const downloadPlan = () => act(() => api.sequenceDownload(outgoing()))
+  async function uploadPlan(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    uploadNote = null
+    await act(async () => {
+      if (file.size > 1_000_000) throw new Error("That isn't a NOVA plan file")
+      const read = withDefaults(await api.sequenceParse(await file.text()))
+      const names = (read.targets ?? []).map((t) => t.target?.name).filter(Boolean).join(', ')
+      const something = plan.name || targets.some((t) => t.target?.name || t.target?.ra)
+      if (
+        something &&
+        !(await ask(`Replace the plan on screen with ${read.name ? `'${read.name}'` : file.name}?`, {
+          message: `${names ? `It has ${names}. ` : ''}Changes you haven't saved are lost.`,
+          confirm: 'Replace',
+        }))
+      )
+        return
+      if (running) throw new Error('A sequence is running')
+      read.name ||= read.targets?.[0]?.target?.name || 'Sequence'
+      const notes: string[] = []
+      // Saving writes over a plan of the same name, so an uploaded one gets a name of its own.
+      const taken = new Set((info?.saved ?? []).map((n) => n.toLowerCase()))
+      if (taken.has(read.name.toLowerCase())) {
+        const was = read.name
+        let n = 2
+        while (taken.has(`${was} (${n})`.toLowerCase())) n++
+        read.name = `${was} (${n})`
+        notes.push(`Saved as '${read.name}', as there's already a '${was}'.`)
+      } else notes.push(`Saved as '${read.name}'.`)
+      await api.sequenceSave(read)
+      const wanted = [...new Set((read.targets ?? []).flatMap((t) => t.rows.map((r) => r.filter)).filter((f) => f != null))]
+      const missing = wanted.filter((f) => !filters.includes(f))
+      if (missing.length)
+        notes.push(
+          filters.length
+            ? `Not in your filter wheel: ${missing.join(', ')}. Pick another for those rows.`
+            : `No filter wheel here, so its filters were left out: ${missing.join(', ')}.`,
+        )
+      plan = read
+      uploadNote = notes.join(' ')
+    })
+  }
+  async function save() {
+    if (await act(() => api.sequenceSave(outgoing()))) uploadNote = null
+  }
   async function remove() {
     if (plan.name && (await ask(`Delete the saved sequence '${plan.name}'?`, { confirm: 'Delete', danger: true })))
       await act(() => api.sequenceDelete(plan.name))
   }
   async function fresh() {
-    if (await ask('Start a new, empty sequence?', { message: 'The current one stays saved if you saved it.', confirm: 'Start new' }))
+    if (await ask('Start a new, empty sequence?', { message: 'The current one stays saved if you saved it.', confirm: 'Start new' })) {
       plan = blank()
+      uploadNote = null
+    }
   }
 
   // While it runs, the refocus triggers and the end of the night can change too: sent a moment after each edit.
@@ -235,17 +290,48 @@
   }
 </script>
 
+<svelte:window
+  onclick={(e) => {
+    if (fileMenu && !(e.target as Element).closest('.file-wrap')) fileMenu = false
+  }}
+  onkeydown={(e) => {
+    if (e.key === 'Escape') fileMenu = false
+  }}
+/>
+
 <div class="panel sequence">
   <div class="top">
     <h2>Plan</h2>
     <input class="name" placeholder="Sequence name" bind:value={plan.name} aria-label="Sequence name" />
-    <select bind:value={selected} onchange={() => open(selected)} aria-label="Open a saved sequence" disabled={running}>
-      <option value="">Open…</option>
-      {#each info?.saved ?? [] as name (name)}<option>{name}</option>{/each}
-    </select>
-    <button class="secondary" disabled={!plan.name} onclick={save}>Save</button>
-    <button class="secondary" disabled={!plan.name || !info?.saved.includes(plan.name)} onclick={remove}>Delete</button>
-    <button class="secondary" onclick={fresh} disabled={running}>New</button>
+    <div class="file-wrap">
+      <button class="secondary" aria-haspopup="menu" aria-expanded={fileMenu} onclick={() => (fileMenu = !fileMenu)}
+        title="Open, save or start a plan, or move plans between computers as files">File ▾</button
+      >
+      {#if fileMenu}
+        <div class="file-menu panel over" role="menu">
+          <button role="menuitem" class="item" disabled={running} onclick={() => ((fileMenu = false), fresh())}>New</button>
+          <button role="menuitem" class="item" disabled={running} onclick={() => ((fileMenu = false), (openDialog = true))}>Open…</button>
+          <button role="menuitem" class="item" disabled={!plan.name} title={plan.name ? 'Save on the mini PC' : 'Give the plan a name first'}
+            onclick={() => ((fileMenu = false), save())}>Save</button
+          >
+          <hr />
+          <button role="menuitem" class="item" onclick={() => ((fileMenu = false), downloadPlan())}>Download this plan</button>
+          <button role="menuitem" class="item" disabled={running} onclick={() => ((fileMenu = false), fileInput?.click())}>Upload a plan…</button>
+        </div>
+      {/if}
+      <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={uploadPlan} />
+    </div>
+    <button
+      class="secondary trash"
+      disabled={!plan.name || !info?.saved.includes(plan.name)}
+      onclick={remove}
+      aria-label="Delete this saved plan"
+      title="Delete this saved plan"
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2.5 4.5h11M6 4.5V2.5h4v2M4 4.5l.6 9h6.8l.6-9M6.7 7v4M9.3 7v4" />
+      </svg>
+    </button>
     <button
       class="secondary"
       onclick={() => (flatsOpen = true)}
@@ -253,6 +339,20 @@
       title={running ? 'The sequence takes its own flats (At the end)' : 'Take flats now with your panel'}>Flats…</button
     >
   </div>
+  {#if uploadNote}
+    <p class="upload-note" role="status">
+      <span>{uploadNote}</span>
+      <button class="secondary small" onclick={() => (uploadNote = null)}>OK</button>
+    </p>
+  {/if}
+  {#if openDialog}
+    <OpenPlanDialog
+      saved={info?.saved ?? []}
+      current={plan.name}
+      onpick={(name) => ((openDialog = false), open(name))}
+      onclose={() => (openDialog = false)}
+    />
+  {/if}
   {#if flatsOpen}
     <FlatsDialog
       name={targets
@@ -576,6 +676,53 @@
   .name {
     flex: 1;
     min-width: 160px;
+  }
+  .file-wrap {
+    position: relative;
+  }
+  .file-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 5;
+    width: max-content;
+    padding: 6px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  }
+  .item {
+    all: unset;
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .item:hover:not(:disabled),
+  .item:focus-visible {
+    background: rgb(255 255 255 / 0.08);
+  }
+  .item:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .file-menu hr {
+    border: 0;
+    border-top: 1px solid var(--panel-border);
+    margin: 5px 4px;
+  }
+  .trash {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+  }
+  .upload-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    color: var(--muted);
   }
   .progress {
     border: 1px solid var(--panel-border);

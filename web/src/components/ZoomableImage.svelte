@@ -6,6 +6,7 @@
    * itself never changes size.
    */
   import type { Snippet } from 'svelte'
+  import LiveStretch from './LiveStretch.svelte'
 
   let {
     src,
@@ -18,6 +19,8 @@
     onloaded,
     onfailed,
     dimmed = false,
+    live = null,
+    liveFirst = false,
     overlay,
     ontap,
   }: {
@@ -39,6 +42,9 @@
     /** The image couldn't be loaded. */
     onfailed?: () => void
     dimmed?: boolean
+    /** The frame's picture for stretching it in the browser (lib/liveStretch), and whether the histogram is of this one. */
+    live?: string | null
+    liveFirst?: boolean
     /** Drawn over the image, sized and moved with it (fill 100% × 100%, e.g. an SVG). */
     overlay?: Snippet
     /**
@@ -104,6 +110,11 @@
     magnification = next
     panX = ax - ix * next
     panY = ay - iy * next
+  }
+
+  /** The picture itself (not the navigator's copy), to read its pixels. */
+  export function picture(): HTMLImageElement | null {
+    return viewport?.querySelector<HTMLImageElement>(':scope > img') ?? null
   }
 
   // The scroll wheel zooms around the pointer, a doubling per notch (trackpads add up their small steps).
@@ -350,6 +361,11 @@
     {onload}
     onerror={() => onfailed?.()}
   />
+  {#if live && nw}
+    <div class="overlay" class:pixels={zoomed} style:width="{width}px" style:height="{height}px" style:transform="translate({x}px, {y}px)">
+      <LiveStretch url={live} under={src} first={liveFirst} />
+    </div>
+  {/if}
   {#if overlay && nw}
     <div
       class="overlay"
@@ -418,7 +434,8 @@
     top: 0;
     pointer-events: none;
   }
-  img.pixels {
+  img.pixels,
+  .pixels :global(canvas) {
     image-rendering: pixelated;
   }
   img.dimmed {

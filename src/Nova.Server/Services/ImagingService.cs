@@ -28,7 +28,7 @@ public sealed record StarPosition(double X, double Y, double Hfr);
 public sealed record StarOverlay(int ImageId, int Width, int Height, IReadOnlyList<StarPosition> Stars);
 
 /// <param name="Mode">"mono" or "color RGGB" etc., plus " linear" when not stretched.</param>
-public sealed record RenderedPreview(byte[] Png, string Mode);
+public sealed record RenderedPreview(byte[] Png, string Mode, IReadOnlyList<ChannelLevel>? Levels = null);
 
 /// <summary>An image kept in the history, to look back at and compare.</summary>
 /// <param name="Pinned">Kept however many newer images arrive.</param>
@@ -76,6 +76,7 @@ public sealed class ImagingService(
     // The raw frame is kept so the preview can be re-rendered in colour on request.
     private RawImage? _latestRaw;
     private readonly Dictionary<string, RenderedPreview> _previews = new();
+    private const string Adjusted = " adjusted "; // in a preview's key when its stretch isn't the automatic one
 
     // ---- History: the last few images (not autofocus or polar alignment frames), kept on disk to look back at ----
 
@@ -617,7 +618,8 @@ public sealed class ImagingService(
 
     /// <param name="maxSize">Longest side of the preview in pixels; null for the configured default, 0 for full resolution.</param>
     /// <param name="id">An image in the history; null (or one that's gone) for the latest.</param>
-    public async Task<RenderedPreview?> GetPreviewAsync(string? mode, bool stretch = true, int? maxSize = null, int? id = null)
+    public async Task<RenderedPreview?> GetPreviewAsync(string? mode, bool stretch = true, int? maxSize = null, int? id = null,
+        StretchSettings? tone = null)
     {
         RawImage? raw;
         lock (_previews) raw = _latestRaw;
@@ -645,7 +647,8 @@ public sealed class ImagingService(
         var rgb = raw.ColorPlanes is not null && mode?.Trim().ToLowerInvariant() is not (null or "" or "mono");
         if (rgb) pattern = null;
         var label = (rgb ? "color RGB" : pattern is { } bp ? $"color {bp}" : "mono") + (stretch ? "" : " linear");
-        var key = $"{label} {size}"; // cached per rendering and size
+        if (!stretch || tone == StretchSettings.Auto) tone = null;
+        var key = $"{label} {size}{(tone is null ? "" : $"{Adjusted}{tone}")}"; // cached per rendering and size
 
         if (older is { } olderId)
         {
@@ -654,9 +657,9 @@ public sealed class ImagingService(
             {
                 if (_olderPreviews.TryGetValue(olderKey, out var hit)) return hit;
             }
-            var made = await Task.Run(() => rgb ? Preview.RenderRgb(raw, size, stretch)
-                : pattern is { } p2 ? Preview.RenderColor(raw, p2, size, stretch) : Preview.Render(raw, size, stretch));
-            var olderResult = new RenderedPreview(made.Png, label);
+            var made = await Task.Run(() => rgb ? Preview.RenderRgb(raw, size, stretch, tone)
+                : pattern is { } p2 ? Preview.RenderColor(raw, p2, size, stretch, tone) : Preview.Render(raw, size, stretch, tone));
+            var olderResult = new RenderedPreview(made.Png, label, made.Levels);
             lock (_olderPreviews)
             {
                 if (_olderPreviews.Count >= CachedOlderPreviews) _olderPreviews.Remove(_olderPreviews.Keys.First());
@@ -670,14 +673,20 @@ public sealed class ImagingService(
             if (_previews.TryGetValue(key, out var cached)) return cached;
         }
 
-        var rendered = await Task.Run(() => rgb ? Preview.RenderRgb(raw, size, stretch)
-            : pattern is { } bayer ? Preview.RenderColor(raw, bayer, size, stretch)
-            : Preview.Render(raw, size, stretch));
-        var result = new RenderedPreview(rendered.Png, label);
+        var rendered = await Task.Run(() => rgb ? Preview.RenderRgb(raw, size, stretch, tone)
+            : pattern is { } bayer ? Preview.RenderColor(raw, bayer, size, stretch, tone)
+            : Preview.Render(raw, size, stretch, tone));
+        var result = new RenderedPreview(rendered.Png, label, rendered.Levels);
         lock (_previews)
         {
             // Only cache if a newer frame hasn't replaced this one meanwhile.
-            if (ReferenceEquals(_latestRaw, raw)) _previews[key] = result;
+            if (ReferenceEquals(_latestRaw, raw))
+            {
+                // Trying out stretches makes one after another: only the last few are worth keeping.
+                if (tone is not null && _previews.Keys.Where(k => k.Contains(Adjusted)).ToList() is { Count: >= 4 } tried)
+                    foreach (var old in tried.Take(tried.Count - 3)) _previews.Remove(old);
+                _previews[key] = result;
+            }
         }
         return result;
     }

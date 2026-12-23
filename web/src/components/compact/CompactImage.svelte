@@ -2,7 +2,7 @@
   import { api } from '../../lib/api'
   import { setStackView } from '../../lib/floats.svelte'
   import { liveStack, span } from '../../lib/liveStack.svelte'
-  import { previewSrc } from '../../lib/preview.svelte'
+  import { previewSrc, stackSrc } from '../../lib/preview.svelte'
   import { act, nova } from '../../lib/state.svelte'
   import GuideChart from '../GuideChart.svelte'
   import ZoomableImage from '../ZoomableImage.svelte'
@@ -15,7 +15,7 @@
   const image = $derived(nova.image)
   const stack = $derived(liveStack.current)
   const showingStack = $derived(liveStack.showing)
-  const src = $derived(showingStack && stack ? api.liveStackUrl(stack, 2400) : image ? previewSrc(image) : null)
+  const src = $derived(showingStack && stack ? stackSrc(stack, 2400) : image ? previewSrc(image) : null)
 
   let zoomed = $state(false)
   let magnification = $state(1)

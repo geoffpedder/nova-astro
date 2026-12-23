@@ -66,7 +66,7 @@ The checklist goes away once the steps are done. **Setup** in the header brings 
   **Thumbnails** on a slow link). 🗑 deletes a file, or a folder and everything in it, after asking for NOVA's
   password every time: with no password set nothing can be deleted, so nobody else on the network can. There's no
   bin to get it back from. Nothing outside the image folders can be listed, downloaded or deleted. Image →
-  **Open ▾** → *From the mini PC…* is the same browser, showing just FITS files.
+  **File ▾** → *Open from the mini PC…* is the same browser, showing just FITS files.
 - **Header:** the connection, the network (click it for the **Network** dialog and the
   [Wi-Fi hotspot](#wi-fi-hotspot-no-wi-fi-at-the-site)), a running sequence's progress (from any tab), **Setup**,
   **Full screen**, **Night** (everything in red, to keep your night vision) and ⏻ (restart or shut down the
@@ -291,17 +291,30 @@ The Camera panel has the exposure at the top, and **Expose** takes a frame (save
 ticked, to `~/Pictures/Nova`). Below it, **Cooling** (the sensor's temperature and cooler power, the target, the
 cooler and dew heater switches) and **Settings** (frame type, binning, gain or ISO, offset, and the gain and offset
 set on connect) are folded, each with a one-line summary.
-**Open ▾** in the Image tab opens a FITS
+**File ▾** in the Image tab opens a FITS
 file *from this computer*, or *from the mini PC*: its image folders (and a mounted USB drive), night by night, for a
 frame from an earlier run that hasn't been copied off yet. A colour file of three planes (a saved live stack, or a
 stack from another program) opens in colour too. The Image tab shows it stretched, in colour for colour cameras, with the
 star count, HFR, FWHM and statistics underneath; **Names** labels the stars once the frame is solved, and
-**Header** shows the FITS header. **Expose** at the start of the Image tab's toolbar takes a frame with the Camera
+**File ▾** also shows the *FITS header* and downloads the file. **Expose** at the start of the Image tab's toolbar takes a frame with the Camera
 panel's settings (exposure, Save FITS, Loop) and becomes **Abort** while it exposes, handy with the panels folded
 away. The seconds box beside it is the Camera panel's exposure: change it in either place.
 While a frame is still on its way (slow over a weak Wi-Fi link: the history thumbnail arrives first), the viewer
 says **Loading image…**, and says so if it couldn't load.
-**Pop out** opens the latest image in a small window that stays on screen whichever tab is showing, following each
+**Stretch ▾** sets how the picture is brought up for the screen, with a histogram of what's shown and how much of it is
+fully black or white:
+
+- **Black point:** how far below the sky background black starts, in units of the frame's noise (σ). Further right hides
+  the faint noise, and faint detail with it.
+- **Brightness:** how bright the sky background is shown. Higher brings out faint detail, and the noise.
+- **White point:** the level shown as white. Lower brightens the bright parts, and clips them sooner.
+
+The picture and histogram change as you drag, and the panel stays open while you zoom and move around. The sliders follow each frame's own sky and noise, so a setting you like suits the next frames too, the live stack and the
+pop-out included. **Auto** goes back to the automatic stretch, and unticking *Stretch the picture* shows the data as it
+is. Each browser remembers its own. Saved frames never change. **⚙** has the colour mode (debayering) and the preview's
+resolution.
+
+**Pop out** (the window with an arrow) opens the latest image in a small window that stays on screen whichever tab is showing, following each
 new frame (drag it by its title, resize it from its bottom-right corner; ⤢ goes to the Image tab, ✕ or **Pop out**
 again closes it).
 
@@ -766,7 +779,14 @@ sinks below its minimum altitude or goes behind the site's horizon for good (beh
 One whose window has passed, or that won't rise in time, is skipped.
 Frame counts, *Refocus when* and *At the end* (including when the night ends) can be changed while it runs; the
 rest is fixed once it starts. While it runs, the progress box shows the current exposure (or, between frames,
-what's happening: autofocus, a slew, a dither), the whole sequence's progress, and when it should finish. Sequences are saved by name in `~/.config/nova/sequences/`.
+what's happening: autofocus, a slew, a dither), the whole sequence's progress, and when it should finish. Sequences are saved by name (**File ▾** → *Save*) in `~/.config/nova/sequences/`;
+the trash can deletes the one that's open.
+
+**Plan on another computer:** **File ▾** → *Download this plan* saves what's on screen as a file (ending in
+`.nova-plan.json`), and *Upload a plan…* opens one, say from a computer at home running NOVA's simulator. An uploaded
+plan is checked, saved with your other plans and shown for you to look over: it isn't started until you press
+**Start sequence**. NOVA says if it uses filters that aren't in your wheel, and if you already have a saved plan of that
+name it gets a new one, so nothing is overwritten.
 
 ## Flats
 
@@ -837,7 +857,7 @@ same place: the quickest way to see focus, tracking or cloud. Both show a table 
 FWHM, background and noise, and, when both are solved, how far the pointing and rotation moved. ⟩ hides the
 column so the image gets the room.
 
-**Open ▾** loads a FITS file *from this computer* (the one you're browsing from) or *from the mini PC* (its image
+**File ▾** opens a FITS file *from this computer* (the one you're browsing from) or *from the mini PC* (its image
 folders, or a mounted USB drive), to solve it, look at its stars or match framing to it.
 
 ## Live stacking

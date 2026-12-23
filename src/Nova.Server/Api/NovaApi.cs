@@ -4,6 +4,7 @@ using Nova.Core.Astronomy;
 using Nova.Core.Equipment;
 using Nova.Core.Focusing;
 using Nova.Core.Guiding;
+using Nova.Core.Imaging;
 using Nova.Server.Services;
 
 namespace Nova.Server.Api;
@@ -116,6 +117,9 @@ public sealed record FocusPresetRequest(string Focuser, string Name, int? Positi
 public sealed record FocusPresetDeleteRequest(string Focuser, string Name);
 
 public sealed record SequenceNameRequest(string Name);
+
+/// <summary>The text of a plan file picked on this computer.</summary>
+public sealed record PlanFileRequest(string? Text);
 
 /// <summary>Restart or shut down the mini PC; optionally park the mount and turn the cooler off first.</summary>
 public sealed record PowerRequest(bool Park = true, bool CoolerOff = true);
@@ -577,14 +581,18 @@ public static class NovaApi
 
         // Images
         // ?mode=mono | auto | RGGB | BGGR | GRBG | GBRG, &stretch=false for linear, &size=1600 (longest side; 0 = full).
-        // The rendering actually used is in X-Nova-Preview.
+        // &bg= &black= &white= adjust the stretch (StretchSettings; the automatic one when left out).
+        // The rendering actually used is in X-Nova-Preview; X-Nova-Levels has each colour's sky and noise ("sky,noise;…"),
+        // which the page needs to stretch the picture further itself.
         // ?id= picks an image in the history (the latest when it's not given, or gone).
-        api.MapGet("/images/latest/preview.png", async (string? mode, bool? stretch, int? size, int? id, ImagingService imaging, HttpResponse response) =>
+        api.MapGet("/images/latest/preview.png", async (string? mode, bool? stretch, int? size, int? id,
+            double? bg, double? black, double? white, ImagingService imaging, HttpResponse response) =>
         {
             try
             {
-                if (await imaging.GetPreviewAsync(mode, stretch ?? true, size, id) is not { } preview) return Results.NotFound();
+                if (await imaging.GetPreviewAsync(mode, stretch ?? true, size, id, StretchSettings.From(bg, black, white)) is not { } preview) return Results.NotFound();
                 response.Headers["X-Nova-Preview"] = preview.Mode;
+                SendLevels(response, preview.Levels);
                 return Results.File(preview.Png, "image/png");
             }
             catch (ArgumentException ex)
@@ -598,8 +606,20 @@ public static class NovaApi
             stacks.SetEnabled(request.Enabled);
             return Results.NoContent();
         });
-        api.MapGet("/livestack/preview.png", (string? key, int? size, LiveStackService stacks) =>
-            stacks.Preview(key, Math.Clamp(size ?? 1600, 200, 8192)) is { } preview ? Results.File(preview.Png, "image/png") : Results.NotFound());
+        api.MapGet("/livestack/preview.png", (string? key, int? size, double? bg, double? black, double? white, LiveStackService stacks, HttpResponse response) =>
+        {
+            try
+            {
+                if (stacks.Preview(key, Math.Clamp(size ?? 1600, 200, 8192), StretchSettings.From(bg, black, white)) is not { } preview)
+                    return Results.NotFound();
+                SendLevels(response, preview.Levels);
+                return Results.File(preview.Png, "image/png");
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
         api.MapPost("/livestack/reset", (LiveStackKeyRequest request, LiveStackService stacks) =>
         {
             stacks.Reset(request.Key);
@@ -1034,6 +1054,29 @@ public static class NovaApi
                 sequencer.Delete(request.Name);
                 return Task.CompletedTask;
             }));
+        // A plan as a file: made from what's on the page, and read back (checked, but neither saved nor started).
+        api.MapPost("/sequences/export", (Sequence sequence) =>
+        {
+            try
+            {
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(PlanFile.Write(sequence)), "application/json", PlanFile.FileName(sequence));
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
+        api.MapPost("/sequences/parse", (PlanFileRequest r) =>
+        {
+            try
+            {
+                return Results.Json(PlanFile.Parse(r.Text ?? ""), Sequence.Json);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
         api.MapPost("/sequence/start", (Sequence sequence, SequencerService sequencer) =>
             OperationResult(sequencer.Start(sequence, out var error), error));
         api.MapPost("/sequence/pause", (SequencerService sequencer) =>
@@ -1339,6 +1382,12 @@ public static class NovaApi
             problem = Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
             return false;
         }
+    }
+
+    private static void SendLevels(HttpResponse response, IReadOnlyList<ChannelLevel>? levels)
+    {
+        if (levels is not null)
+            response.Headers["X-Nova-Levels"] = string.Join(';', levels.Select(l => FormattableString.Invariant($"{l.Sky:R},{l.Noise:R}")));
     }
 
     private static async Task<IResult> BadRequestOnArgument(Func<Task> action)

@@ -94,7 +94,7 @@ Website: [nova-astro.app](https://nova-astro.app)
   </tr>
   <tr>
     <td><b>The image, full screen:</b> icons for the equipment on one side, the shutter on the other.</td>
-    <td><b>Targets:</b> the same planner, here showing tonight at 00:43.</td>
+    <td><b>Targets:</b> the same planner, here showing tonight at 00:56.</td>
     <td><b>Plan:</b> the night's sequence.</td>
   </tr>
   <tr>

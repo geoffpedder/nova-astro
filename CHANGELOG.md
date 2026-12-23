@@ -6,6 +6,13 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Added
 
+- **Plans as files:** **File ▾** in the Plan tab downloads the plan on screen to your computer and uploads one made
+  elsewhere, so you can plan on another computer (one running NOVA's simulator, say) and take it to the telescope. An
+  uploaded plan is checked, saved with your other plans and opened for you to look over. **New**, **Open** (now a window
+  showing what's in each plan) and **Save** are in that menu too, and **Delete** is now a trash can.
+- **Stretch controls:** **Stretch ▾** in the Image tab has a histogram of what's on screen and sliders for the black
+  point, brightness and white point; the picture changes as you drag them. They follow each frame's sky and noise, so one setting suits the whole night, the
+  live stack included; **Auto** goes back.
 - **Crashed drivers:** when an INDI driver crashes over and over and INDI stops restarting it, NOVA says so in the
   Activity log and marks it **crashed** in Drivers…, instead of its camera or mount just not showing up.
 
@@ -13,6 +20,9 @@ What changed in each release. The newest is first. A release's section here beco
 
 - **Terminal:** a line at the top says which user the shell is and that `sudo` wants that user's Linux password, not
   the NOVA password.
+- **A tidier Image tab:** the toolbar is grouped (take, look, solve, file, view) and shorter: opening, the FITS header
+  and the download are in **File ▾**, colour and preview resolution in **⚙**. The heading above it is gone, so the
+  picture gets that space.
 
 ## [0.5.1] - 2026-12-17
 

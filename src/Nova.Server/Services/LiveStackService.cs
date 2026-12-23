@@ -45,7 +45,7 @@ public sealed class LiveStackService
         public LiveStack? Stack { get; set; }
         public List<StarPoint> ReferenceStars { get; set; } = [];
         public List<double> Hfrs { get; } = [];
-        public (int Version, int Size, PreviewImage Image)? Preview { get; set; }
+        public (int Version, int Size, StretchSettings Tone, PreviewImage Image)? Preview { get; set; }
     }
 
     private readonly ImagingService _imaging;
@@ -187,16 +187,17 @@ public sealed class LiveStackService
         string.Join('|', f.StackAs, f.Filter ?? "", f.ExposureSeconds.ToString(CultureInfo.InvariantCulture), f.Binning);
 
     /// <summary>The stack shown as a stretched PNG (null if there's none yet).</summary>
-    public PreviewImage? Preview(string? key, int maxSize)
+    public PreviewImage? Preview(string? key, int maxSize, StretchSettings? tone = null)
     {
+        tone ??= StretchSettings.Auto;
         var entry = Find(key);
         if (entry is null) return null;
         lock (entry.Sync)
         {
             if (entry.Stack is not { Frames: > 0 } stack) return null;
-            if (entry.Preview is { } cached && cached.Version == entry.Info.Version && cached.Size == maxSize) return cached.Image;
-            var image = Nova.Core.Imaging.Preview.RenderPlanes(stack.Result(), stack.Width, stack.Height, maxSize);
-            entry.Preview = (entry.Info.Version, maxSize, image);
+            if (entry.Preview is { } cached && cached.Version == entry.Info.Version && cached.Size == maxSize && cached.Tone == tone) return cached.Image;
+            var image = Nova.Core.Imaging.Preview.RenderPlanes(stack.Result(), stack.Width, stack.Height, maxSize, tone);
+            entry.Preview = (entry.Info.Version, maxSize, tone, image);
             return image;
         }
     }

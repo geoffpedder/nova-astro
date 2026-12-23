@@ -5,9 +5,11 @@
   import FileBrowserDialog from './FileBrowserDialog.svelte'
   import { api } from '../lib/api'
   import { act, nova } from '../lib/state.svelte'
-  import type { CompareMode, PreviewMode } from '../lib/types'
-  import { preview, previewModes as modes, previewSizes as sizes, setPreviewMode, setPreviewSize, setPreviewStretch } from '../lib/preview.svelte'
+  import type { CompareMode } from '../lib/types'
+  import { isAutoTone, preview, previewModes as modes, previewSizes as sizes, previewSrc, setPreviewMode, setPreviewSize, stackSrc } from '../lib/preview.svelte'
   import { liveStack, span } from '../lib/liveStack.svelte'
+  import { frameBase, liveStretch, stackBase } from '../lib/liveStretch.svelte'
+  import StretchMenu from './StretchMenu.svelte'
   import ImageHistory from './ImageHistory.svelte'
   import FitsHeader from './FitsHeader.svelte'
   import ZoomableImage from './ZoomableImage.svelte'
@@ -166,9 +168,12 @@
     sentFor = key
     sendAngle(last.rotation, true)
   })
-  let menuOpen = $state(false)
-  // Open… : from this computer (a file picker) or from the mini PC (its image folders).
-  let openMenu = $state(false)
+  // The toolbar's menus, one open at a time.
+  let menu = $state<'stretch' | 'file' | 'view' | null>(null)
+  function toggleMenu(which: NonNullable<typeof menu>) {
+    menu = menu === which ? null : which
+  }
+  // File ▾ opens from this computer (a file picker) or from the mini PC (its image folders).
   let browsing = $state(false)
 
   // Open… a FITS file from this computer: it replaces the viewer's image so it can be solved,
@@ -271,14 +276,16 @@
 
   function setSize(value: number) {
     setPreviewSize(value)
-    menuOpen = false
+    menu = null
   }
 
   // The actual size of what's displayed, read from the loaded image.
   let shownWidth = $state(0)
   let shownHeight = $state(0)
 
+  let loads = $state(0) // counts pictures shown, so the histogram follows them
   function onImageLoad(width: number, height: number) {
+    loads++
     shownWidth = width
     shownHeight = height
     rendering = false
@@ -293,8 +300,8 @@
   }
 
   function closeMenuOnOutsideClick(event: MouseEvent) {
-    if (menuOpen && !(event.target as Element).closest('.menu-wrap')) menuOpen = false
-    if (openMenu && !(event.target as Element).closest('.open-wrap')) openMenu = false
+    // The Stretch panel stays until it's closed, to zoom and move around the picture while adjusting it.
+    if (menu && menu !== 'stretch' && !(event.target as Element).closest('.menu-wrap')) menu = null
   }
 
   function load(key: string): string | null {
@@ -305,10 +312,7 @@
     }
   }
 
-  const setStretch = setPreviewStretch
-  const setMode = setPreviewMode
-
-  const src = $derived(image ? api.previewUrl(image, mode, stretch, size) : null)
+  const src = $derived(image ? previewSrc(image) : null)
   $effect(() => {
     if (src) {
       rendering = true
@@ -332,15 +336,18 @@
   const time = (iso: string) => clockTime(iso)
 </script>
 
-<svelte:window onclick={closeMenuOnOutsideClick} />
+<svelte:window
+  onclick={closeMenuOnOutsideClick}
+  onkeydown={(e) => {
+    if (e.key === 'Escape') menu = null
+  }}
+/>
 
 {#if showHeader && image}
   <FitsHeader imageId={image.id} onclose={() => (showHeader = false)} />
 {/if}
 
-<div class="panel viewer">
-  <h2>Image</h2>
-
+<div class="panel viewer" role="region" aria-label="Image">
   <div class="toolbar">
     <!-- The exposure time is the Camera panel's: change it in either place. -->
     <span class="shoot-group">
@@ -372,20 +379,6 @@
       </button>
     {/if}
     </span>
-    <label class="mode">
-      Colour
-      <select
-        value={mode}
-        onchange={(e) => setMode(e.currentTarget.value as PreviewMode)}
-        title="Debayer one-shot-colour frames for the preview (the saved FITS is unchanged)"
-      >
-        {#each modes as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
-      </select>
-    </label>
-    <label class="check" title="Off shows the data linearly: 0 is black, the sensor's full scale is white">
-      <input type="checkbox" checked={stretch} onchange={(e) => setStretch(e.currentTarget.checked)} />
-      Stretch
-    </label>
     <label
       class="switch live"
       title="Stack frames as they come: each lined up on its stars and averaged in, so the picture builds up. With it on, Expose takes frame after frame until Abort (no need for Loop). The frames are saved as usual. A sequence target has its own Live stack tick."
@@ -400,51 +393,22 @@
         <button class="secondary small" class:on={showingStack} aria-pressed={showingStack} onclick={() => setStackView(true)} title="The live stack: {stack.label}">Stack</button>
       </span>
     {/if}
-    <div class="spacer"></div>
-    <input
-      bind:this={fileInput}
-      type="file"
-      accept=".fits,.fit,.fts,.gz"
-      hidden
-      onchange={(e) => openFile(e.currentTarget.files?.[0])}
-    />
-    <div class="open-wrap">
-      <button
-        class="secondary small"
-        disabled={opening !== null}
-        aria-haspopup="menu"
-        aria-expanded={openMenu}
-        onclick={() => (openMenu = !openMenu)}
-        title="Open a FITS file to plate solve it (and slew back there) or check its HFR"
-      >
-        {opening !== null ? 'Opening…' : 'Open ▾'}
-      </button>
-      {#if openMenu}
-        <div class="menu panel over open-menu" role="menu">
-          <button role="menuitem" class="item" onclick={() => ((openMenu = false), fileInput?.click())}>From this computer…</button>
-          <button role="menuitem" class="item" onclick={() => ((openMenu = false), (browsing = true))} title="A frame saved on the mini PC or its USB drive, e.g. from an earlier night">
-            From the mini PC…
-          </button>
-        </div>
-      {/if}
-    </div>
-    {#if browsing}<FileBrowserDialog onclose={() => (browsing = false)} />{/if}
-    <button
-      class="secondary small"
-      disabled={!image || showingStack || !solver?.available || solver?.solving}
-      title={solver?.available ? 'Plate solve this image' : (solver?.problem ?? 'No plate solver')}
-      onclick={() => act(() => api.solve(image?.id))}
-    >
-      {solver?.solving ? 'Solving…' : 'Solve'}
-    </button>
-    <button
-      class="secondary small"
-      disabled={!image || showingStack || !solver?.available || solver?.solving || matching}
-      title="Frame exactly what this image shows in the Targets tab: its centre and rotation (plate solves it first if needed), to slew, centre, match the camera's rotation or add to a sequence"
-      onclick={matchFraming}
-    >
-      {matching ? 'Matching…' : 'Match framing'}
-    </button>
+    <span class="group">
+      <div class="menu-wrap">
+        <button
+          class="secondary small"
+          class:on={(stretch || showingStack) && !isAutoTone(menu === 'stretch' ? liveStretch.tone : preview.tone)}
+          aria-haspopup="dialog"
+          aria-expanded={menu === 'stretch'}
+          onclick={() => toggleMenu('stretch')}
+          title="Histogram, black point, brightness and white point{isAutoTone(preview.tone) ? '' : ' (adjusted)'}">Stretch ▾</button
+        >
+        {#if menu === 'stretch'}
+          <div class="menu panel over stretch-menu" role="dialog" aria-label="Stretch">
+            <StretchMenu picture={() => zoomer?.picture() ?? null} {loads} stack={showingStack} onclose={() => (menu = null)} />
+          </div>
+        {/if}
+      </div>
     <button
       class="secondary small"
       class:on={showStars}
@@ -461,41 +425,101 @@
       title={solve?.solved ? 'Label catalog stars by name (from the plate solve)' : 'Plate solve the image to name its stars'}
       aria-pressed={showNames}>Names</button
     >
-    <button class="secondary small" disabled={!image || showingStack} onclick={() => (showHeader = true)} title="Show the FITS header">
-      Header
+    </span>
+    <span class="group">
+    <button
+      class="secondary small"
+      disabled={!image || showingStack || !solver?.available || solver?.solving}
+      title={solver?.available ? 'Plate solve this image' : (solver?.problem ?? 'No plate solver')}
+      onclick={() => act(() => api.solve(image?.id))}
+    >
+      {solver?.solving ? 'Solving…' : 'Solve'}
     </button>
     <button
       class="secondary small"
-      class:on={imageFloat.layout.popped}
-      aria-pressed={imageFloat.layout.popped}
-      onclick={() => ((imageFloat.layout.popped = !imageFloat.layout.popped), imageFloat.save())}
-      title="A small floating view of the latest image (or the live stack) that stays on screen over the other tabs"
+      disabled={!image || showingStack || !solver?.available || solver?.solving || matching}
+      title="Frame exactly what this image shows in the Targets tab: its centre and rotation (plate solves it first if needed), to slew, centre, match the camera's rotation or add to a sequence"
+      onclick={matchFraming}
     >
-      Pop out
+      {matching ? 'Matching…' : 'Match framing'}
     </button>
-    <button class="secondary small" disabled={!image && !showingStack} onclick={() => (actualSize = !actualSize)} title={actualSize ? 'Fit the whole image' : 'One image pixel per screen pixel'}>
-      {actualSize ? 'Fit' : '1:1'}
-    </button>
+    </span>
+    <div class="right">
+    <input
+      bind:this={fileInput}
+      type="file"
+      accept=".fits,.fit,.fts,.gz"
+      hidden
+      onchange={(e) => openFile(e.currentTarget.files?.[0])}
+    />
+    <span class="group">
+      <div class="menu-wrap">
+        <button
+          class="secondary small"
+          disabled={opening !== null}
+          aria-haspopup="menu"
+          aria-expanded={menu === 'file'}
+          onclick={() => toggleMenu('file')}
+          title="Open a FITS file, or this image's header and file">{opening !== null ? 'Opening…' : 'File ▾'}</button
+        >
+        {#if menu === 'file'}
+          <div class="menu panel over" role="menu">
+            <button role="menuitem" class="item" onclick={() => ((menu = null), fileInput?.click())}>Open from this computer…</button>
+            <button role="menuitem" class="item" onclick={() => ((menu = null), (browsing = true))} title="A frame saved on the mini PC or its USB drive, e.g. from an earlier night">
+              Open from the mini PC…
+            </button>
+            <hr />
+            <button role="menuitem" class="item" disabled={!image || showingStack} onclick={() => ((menu = null), (showHeader = true))}>FITS header</button>
+            {#if image && !showingStack}
+              <a role="menuitem" class="item" href={api.fitsUrl(image.id)} download onclick={() => (menu = null)}>Download the FITS file</a>
+            {:else}
+              <button role="menuitem" class="item" disabled>Download the FITS file</button>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    </span>
+    {#if browsing}<FileBrowserDialog onclose={() => (browsing = false)} />{/if}
+    <span class="group">
     <span class="zoom-buttons">
       <button class="secondary small" disabled={(!image && !showingStack) || !actualSize} onclick={() => zoomer?.zoomAt(0.5)} title="Zoom out (or scroll down)" aria-label="Zoom out">−</button>
       <span class="zoom-level mono" title="Zoom (the scroll wheel, or a pinch, zooms around that spot)">{actualSize ? (magnification === 1 ? '1:1' : `${Math.round(magnification * 10) / 10}×`) : 'fit'}</span>
       <button class="secondary small" disabled={(!image && !showingStack) || magnification >= 16} onclick={() => zoomer?.zoomAt(2)} title="Zoom in (or scroll up)" aria-label="Zoom in">+</button>
     </span>
-    {#if image && !showingStack}
-      <a class="small" href={api.fitsUrl(image.id)} download>FITS ↓</a>
-    {/if}
-    <div class="menu-wrap">
+    <button class="secondary small fit" disabled={!image && !showingStack} onclick={() => (actualSize = !actualSize)} title={actualSize ? 'Fit the whole image' : 'One image pixel per screen pixel'}>
+      {actualSize ? 'Fit' : '1:1'}
+    </button>
       <button
-        class="secondary small gear"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-label="Viewer settings"
-        title="Viewer settings"
-        onclick={() => (menuOpen = !menuOpen)}>⚙</button
+        class="secondary small icon"
+        class:on={imageFloat.layout.popped}
+        aria-pressed={imageFloat.layout.popped}
+        aria-label="Pop out"
+        onclick={() => ((imageFloat.layout.popped = !imageFloat.layout.popped), imageFloat.save())}
+        title="Pop out: a small floating view of the latest image (or the live stack) that stays on screen over the other tabs"
       >
-      {#if menuOpen}
-        <div class="menu panel over" role="menu">
-          <div class="menu-title muted">Preview resolution</div>
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 3.5H3a.5.5 0 0 0-.5.5v8.5a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V9M9.5 2.5h4v4M13.2 2.8 8 8" />
+        </svg>
+      </button>
+      <div class="menu-wrap">
+        <button
+          class="secondary small gear"
+          aria-haspopup="menu"
+          aria-expanded={menu === 'view'}
+          aria-label="Viewer settings"
+          title="Colour and preview resolution"
+          onclick={() => toggleMenu('view')}>⚙</button
+        >
+        {#if menu === 'view'}
+          <div class="menu panel over" role="menu">
+            <div class="menu-title muted" title="Debayers one-shot-colour frames for the preview (the saved FITS is unchanged)">Colour</div>
+            {#each modes as m (m.value)}
+              <button role="menuitemradio" aria-checked={mode === m.value} class="item" onclick={() => (setPreviewMode(m.value), (menu = null))}>
+                <span class="check">{mode === m.value ? '●' : ''}</span>
+                <span>{m.label}</span>
+              </button>
+            {/each}
+            <div class="menu-title muted">Preview resolution</div>
           {#each sizes as s (s.value)}
             <button role="menuitemradio" aria-checked={size === s.value} class="item" onclick={() => setSize(s.value)}>
               <span class="check">{size === s.value ? '●' : ''}</span>
@@ -503,9 +527,11 @@
               {#if s.note}<span class="muted note">{s.note}</span>{/if}
             </button>
           {/each}
-          <p class="muted menu-hint">Larger previews show more detail with 1:1 zoom but take longer to load.</p>
-        </div>
-      {/if}
+            <p class="muted menu-hint">Larger previews show more detail with 1:1 zoom but take longer to load.</p>
+          </div>
+        {/if}
+      </div>
+    </span>
     </div>
   </div>
 
@@ -516,12 +542,13 @@
     {#if compare === 'side'}
       <div class="pair">
         <figure>
-          <ZoomableImage src={api.previewUrl(pairA.info, mode, stretch, size)} alt="Image A" bind:zoomed={actualSize} bind:magnification bind:panX bind:panY bind:zoomCentre bind:this={zoomer} />
+          <ZoomableImage src={previewSrc(pairA.info)} live={stretch ? frameBase(pairA.info) : null} liveFirst alt="Image A" bind:zoomed={actualSize} bind:magnification bind:panX bind:panY bind:zoomCentre bind:this={zoomer} onloaded={() => loads++} />
           <figcaption class="a">{label(pairA, 'A')}</figcaption>
         </figure>
         <figure>
           <ZoomableImage
-            src={api.previewUrl(pairB.info, mode, stretch, size)}
+            src={previewSrc(pairB.info)}
+            live={stretch ? frameBase(pairB.info) : null}
             alt="Image B"
             bind:zoomed={actualSize}
             bind:magnification
@@ -534,14 +561,14 @@
       </div>
     {:else}
       <div class="frame-wrap">
-        <ZoomableImage src={api.previewUrl((blinkB ? pairB : pairA).info, mode, stretch, size)} alt="Blinking A and B" bind:zoomed={actualSize} bind:magnification bind:this={zoomer} />
+        <ZoomableImage src={previewSrc((blinkB ? pairB : pairA).info)} live={stretch ? frameBase((blinkB ? pairB : pairA).info) : null} liveFirst alt="Blinking A and B" bind:zoomed={actualSize} bind:magnification bind:this={zoomer} onloaded={() => loads++} />
         <span class="blink-label {blinkB ? 'b' : 'a'}">{blinkB ? label(pairB, 'B') : label(pairA, 'A')}</span>
         <button class="secondary small blink-pause" onclick={() => (blinkPaused = !blinkPaused)} title="Pause on one image, or carry on blinking"
           >{blinkPaused ? '▶ Blink' : '⏸ Pause'}</button
         >
         <!-- Both loaded up front, so the switch is instant. -->
-        <img class="preload" src={api.previewUrl(pairA.info, mode, stretch, size)} alt="" />
-        <img class="preload" src={api.previewUrl(pairB.info, mode, stretch, size)} alt="" />
+        <img class="preload" src={previewSrc(pairA.info)} alt="" />
+        <img class="preload" src={previewSrc(pairB.info)} alt="" />
       </div>
     {/if}
     <table class="compare mono">
@@ -554,7 +581,7 @@
     </table>
   {:else if showingStack && stack}
     <div class="frame-wrap">
-      <ZoomableImage src={api.liveStackUrl(stack, size)} alt="The live stack" bind:zoomed={actualSize} bind:magnification bind:this={zoomer} />
+      <ZoomableImage src={stackSrc(stack)} live={stackBase(stack)} liveFirst alt="The live stack" bind:zoomed={actualSize} bind:magnification bind:this={zoomer} onloaded={() => loads++} />
     </div>
     <div class="stats mono">
       <span class="fact"><span class="k">Stack</span>{stack.label}</span>
@@ -587,7 +614,7 @@
   {:else}
   <div class="frame-wrap">
     {#if image && src}
-      <ZoomableImage {src} alt="Latest frame" bind:zoomed={actualSize} bind:magnification bind:this={zoomer} onloaded={onImageLoad} onfailed={onImageFailed} dimmed={rendering}>
+      <ZoomableImage {src} live={image && stretch ? frameBase(image) : null} liveFirst alt="Latest frame" bind:zoomed={actualSize} bind:magnification bind:this={zoomer} onloaded={onImageLoad} onfailed={onImageFailed} dimmed={rendering}>
         {#snippet overlay()}
           {#if showNames && namesForImage}
             <div class="names">
@@ -921,27 +948,45 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 8px 16px;
     margin-bottom: 8px;
   }
-  .mode {
+  /* File and the view controls stay together at the right, also when they wrap to a second row. */
+  .right {
     display: flex;
     align-items: center;
+    gap: 16px;
+    margin-left: auto;
+  }
+  .group {
+    display: inline-flex;
+    align-items: center;
     gap: 6px;
-    font-size: 12px;
-    color: var(--muted);
   }
-  .mode select {
-    color: var(--text);
+  .icon {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
   }
-  .menu-wrap,
-  .open-wrap {
-    position: relative;
+  .fit {
+    min-width: 3.4em;
   }
-  .open-menu {
+  .stretch-menu {
     right: auto;
     left: 0;
-    min-width: 180px;
+    width: 290px;
+  }
+  .menu hr {
+    border: 0;
+    border-top: 1px solid var(--panel-border);
+    margin: 5px 4px;
+  }
+  .item:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .menu-wrap {
+    position: relative;
   }
   .gear {
     padding: 2px 7px;
@@ -997,9 +1042,6 @@
     font-size: 12px;
     color: var(--muted);
     cursor: pointer;
-  }
-  .spacer {
-    flex: 1;
   }
   .live {
     font-size: 12px;

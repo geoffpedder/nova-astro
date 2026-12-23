@@ -49,10 +49,30 @@ function loadSize(): number {
   return previewSizes.some((s) => s.value === saved) ? saved : 1600
 }
 
+/** How the auto stretch is adjusted: sky brightness, black point (in noise from the sky) and white point. */
+export interface Tone {
+  bg: number
+  black: number
+  white: number
+}
+export const autoTone: Tone = { bg: 0.25, black: -2.8, white: 1 }
+export const isAutoTone = (t: Tone) => t.bg === autoTone.bg && t.black === autoTone.black && t.white === autoTone.white
+
+function loadTone(): Tone {
+  try {
+    const saved = JSON.parse(load('nova.previewTone') ?? '{}')
+    const pick = (part: keyof Tone) => (Number.isFinite(saved?.[part]) ? (saved[part] as number) : autoTone[part])
+    return { bg: pick('bg'), black: pick('black'), white: pick('white') }
+  } catch {
+    return { ...autoTone }
+  }
+}
+
 export const preview = $state({
   /** "auto" debayers whenever the camera reports a Bayer pattern. */
   mode: loadMode(),
   stretch: load('nova.previewStretch') !== '0',
+  tone: loadTone(),
   size: loadSize(),
 })
 
@@ -66,6 +86,17 @@ export function setPreviewStretch(stretch: boolean): void {
   save('nova.previewStretch', stretch ? '1' : '0')
 }
 
+/** Asks the server for pictures with this stretch from now on. */
+export function setPreviewTone(tone: Tone): void {
+  preview.tone = tone
+  saveTone(tone)
+}
+
+/** Just remembers it (while the page is stretching the picture itself). */
+export function saveTone(tone: Tone): void {
+  save('nova.previewTone', JSON.stringify(tone))
+}
+
 export function setPreviewSize(size: number): void {
   preview.size = size
   save('nova.previewSize', String(size))
@@ -73,5 +104,13 @@ export function setPreviewSize(size: number): void {
 
 /** A frame's preview address with this browser's choices; size overrides the chosen resolution (a small pop-out). */
 export function previewSrc(image: { id: number; capturedUtc: string }, size = preview.size): string {
-  return api.previewUrl(image, preview.mode, preview.stretch, size)
+  return api.previewUrl(image, preview.mode, preview.stretch, size) + (preview.stretch ? toneQuery() : '')
 }
+
+/** The live stack's picture address, with this browser's stretch. */
+export function stackSrc(stack: { key: string; version: number }, size = preview.size): string {
+  return api.liveStackUrl(stack, size) + toneQuery()
+}
+
+const toneQuery = () =>
+  isAutoTone(preview.tone) ? '' : `&bg=${preview.tone.bg}&black=${preview.tone.black}&white=${preview.tone.white}`

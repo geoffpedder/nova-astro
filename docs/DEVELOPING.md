@@ -123,7 +123,8 @@ show "dev build" in the header.
 
 [nova-astro.app](https://nova-astro.app) is the static page in `website/` (no scripts), with the screenshots from
 `docs/images`. `cloudflare\deploy.bat` publishes it as a Cloudflare Worker with static assets;
-`cloudflare\deploy.bat build` only fills `cloudflare/public` to look at it locally.
+`cloudflare\deploy.bat build` only fills `cloudflare/public` to look at it locally. The overview video, `website/video/nova-overview.mp4`, isn't in
+git, to keep clones small: put it there before publishing (Cloudflare takes files up to 25 MiB).
 
 ## Deploy scripts
 

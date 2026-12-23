@@ -11,5 +11,7 @@ src/Nova.Server/wwwroot/
 *.swp
 # Raw catalogue downloads (see tools/build_*_catalog.py)
 tools/data/
+# The website's video is kept out of the repo, so cloning stays small (deploy.bat needs it)
+website/video/*.mp4
 cloudflare/public/
 cloudflare/.wrangler/

@@ -1,0 +1,142 @@
+WEBVTT
+
+00:00.600 --> 00:01.960
+This is NOVA.
+
+00:02.960 --> 00:06.060
+It runs your astrophotography rig
+from a web browser.
+
+00:07.260 --> 00:10.230
+It lives on a small Linux computer at the telescope:
+
+00:10.230 --> 00:12.530
+a mini PC, or a Raspberry Pi.
+
+00:13.070 --> 00:16.630
+You open it on a laptop, a tablet or a phone,
+
+00:17.390 --> 00:19.330
+and there's nothing to install on any of them.
+
+00:20.530 --> 00:22.410
+NOVA talks to your gear through INDI.
+
+00:23.250 --> 00:26.410
+That covers the mount, cameras, focuser,
+
+00:26.410 --> 00:29.610
+filter wheel, rotator, and even a roll-off roof.
+
+00:30.450 --> 00:32.410
+Save it all as a profile,
+
+00:32.410 --> 00:35.610
+and next time you connect everything with one click.
+
+00:36.810 --> 00:38.220
+So, what's up tonight?
+
+00:38.420 --> 00:41.520
+The Targets tab lists the best objects for your site.
+
+00:43.840 --> 00:45.720
+I'll go for the Andromeda Galaxy.
+
+00:47.450 --> 00:50.320
+This chart shows how high it gets through the night,
+
+00:51.120 --> 00:53.720
+and this box is exactly what my camera will see.
+
+00:54.850 --> 00:57.020
+I can turn it until the framing looks right.
+
+00:58.220 --> 01:01.100
+It's still daytime here, so I can move the clock forward
+
+01:01.100 --> 01:03.900
+and see the sky as it will be later tonight.
+
+01:05.050 --> 01:08.000
+Once it's dark, NOVA helps with the setup.
+
+01:08.710 --> 01:11.800
+Polar alignment shows the error live
+while you turn the knobs.
+
+01:12.620 --> 01:16.600
+Autofocus measures the stars
+and finds the sharpest point.
+
+01:17.850 --> 01:19.980
+Then I press Slew and center.
+
+01:20.990 --> 01:23.980
+NOVA moves the mount, takes a picture,
+
+01:23.980 --> 01:26.080
+works out where it's pointing,
+
+01:26.080 --> 01:29.280
+and corrects until the target is in the middle.
+
+01:30.530 --> 01:32.280
+Guiding is built in.
+
+01:32.280 --> 01:34.680
+Or, if you prefer PHD2,
+
+01:36.320 --> 01:37.780
+NOVA can run that instead.
+
+01:38.980 --> 01:40.200
+And here's Andromeda.
+
+01:40.990 --> 01:43.000
+This is a single five-minute exposure.
+
+01:43.910 --> 01:46.200
+NOVA measures the stars in every frame,
+
+01:46.990 --> 01:48.700
+so you can spot a problem early.
+
+01:49.900 --> 01:51.700
+For a full night, I make a plan.
+
+01:52.370 --> 01:56.100
+Two targets, with the filters and exposures for each.
+
+01:57.360 --> 02:01.100
+NOVA handles the centering, focusing,
+guiding and meridian flip,
+
+02:01.100 --> 02:03.800
+and it stops at dawn.
+
+02:05.000 --> 02:07.320
+It all keeps running on the mini PC,
+
+02:07.320 --> 02:09.520
+so you can close the laptop and go inside.
+
+02:10.390 --> 02:11.720
+Check on it from your phone,
+
+02:12.370 --> 02:15.420
+or switch to night mode
+if you're staying out with the telescope.
+
+02:16.570 --> 02:18.830
+NOVA is free, and it's on GitHub.
+
+02:18.830 --> 02:22.230
+There's a simulator too,
+so you can try it without a telescope.
+
+02:23.290 --> 02:24.630
+The link is in the description.
+
+02:25.220 --> 02:26.730
+Clear skies!

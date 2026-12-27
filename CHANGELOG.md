@@ -4,6 +4,13 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **Monitoring tab:** charts of the session since NOVA started, with the HFR and star count of every frame saved and
+  the sequences marked in them. Add what else you want to keep an eye on: the sequence, guiding, temperatures, the
+  mini PC, or any value an INDI driver reports (a power box's voltage, say), each as a tile, with a chart if you like.
+  Click any moment to see how things were then, and put the charts side by side to fit more on the screen.
+
 ### Fixed
 
 - **Setting up on Arch when PHD2 doesn't build:** `nova setup` stopped there, before installing NOVA (with wxWidgets

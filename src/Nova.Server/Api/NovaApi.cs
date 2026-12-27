@@ -841,6 +841,7 @@ public static class NovaApi
         MapFocuser(api);
         api.MapStellarium();
         api.MapTargets();
+        api.MapMonitoring();
         api.MapPhd2Screen(app);
         MapAccessories(api);
 

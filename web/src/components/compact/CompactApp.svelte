@@ -15,6 +15,7 @@
   import FocuserPanel from '../FocuserPanel.svelte'
   import GuiderPanel from '../GuiderPanel.svelte'
   import GuidingView from '../GuidingView.svelte'
+  import MonitoringView from '../MonitoringView.svelte'
   import MountPanel from '../MountPanel.svelte'
   import NetworkBadge from '../NetworkBadge.svelte'
   import Phd2View from '../Phd2View.svelte'
@@ -88,6 +89,7 @@
     polar: 'Polar alignment',
     guiding: 'Guiding',
     phd2: 'PHD2',
+    monitoring: 'Monitoring',
     webcam: 'Webcam',
     minipc: 'Mini PC',
     activity: 'Activity',
@@ -181,6 +183,7 @@
     items.push(
       { id: 'sequence', label: 'Plan', icon: 'plan', dot: session.sequencer?.running ? 'info' : null, open: () => showView('sequence'), on: view === 'sequence' },
       { id: 'polar', label: 'Polar', icon: 'polar', dot: status?.polarAlignment?.running ? 'info' : null, open: () => showView('polar'), on: view === 'polar' },
+      { id: 'monitoring', label: 'Monitor', icon: 'monitoring', dot: null, open: () => showView('monitoring'), on: view === 'monitoring' },
       { id: 'webcam', label: 'Webcam', icon: 'webcam', dot: null, open: () => showView('webcam'), on: view === 'webcam' },
       { id: 'minipc', label: 'Mini PC', icon: 'minipc', dot: null, open: () => showView('minipc'), on: view === 'minipc' },
       { id: 'activity', label: 'Activity', icon: 'log', dot: session.unseenProblem ? 'warn' : null, open: () => showView('activity'), on: view === 'activity' },
@@ -271,6 +274,7 @@
         <div class="view-body">
           {#if view === 'polar'}<PolarView />{/if}
           {#if view === 'guiding'}<GuidingView />{/if}
+          {#if view === 'monitoring'}<MonitoringView />{/if}
           {#if view === 'webcam'}<WebcamView active={true} />{/if}
         </div>
       </section>

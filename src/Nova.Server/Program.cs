@@ -107,6 +107,9 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<StorageService>())
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NotificationService>());
 builder.Services.AddSingleton<StatusReporter>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<StatusReporter>());
+builder.Services.AddSingleton<MonitoringItems>();
+builder.Services.AddSingleton<MonitoringHistory>();
+builder.Services.AddHostedService<MonitoringRecorder>();
 builder.Services.AddHostedService<ProviderConnector>();
 builder.Services.AddHostedService<GuiderConnector>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NetworkService>());

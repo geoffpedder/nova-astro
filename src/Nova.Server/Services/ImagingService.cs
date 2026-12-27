@@ -19,6 +19,9 @@ public sealed record ImageInfo(
     int Width, int Height, int PreviewWidth, int PreviewHeight,
     ImageStatistics Statistics, string? SavedPath, string? BayerPattern, StarSummary Stars, string? OpenedFile = null);
 
+/// <summary>A frame just saved, and what it's of.</summary>
+public sealed record SavedFrame(ImageInfo Info, FrameType? Type, string? Target, string? Filter);
+
 /// <summary>One frame's HFR, for the focus trend.</summary>
 public sealed record HfrPoint(int ImageId, DateTime CapturedUtc, double? Hfr, int Stars);
 
@@ -429,6 +432,9 @@ public sealed class ImagingService(
     /// <summary>Where frames are offered for live stacking (set by <see cref="LiveStackService"/>).</summary>
     public Action<TakenFrame>? FrameTaken { get; set; }
 
+    /// <summary>Raised for every frame saved to the disk, of any type.</summary>
+    public event Action<SavedFrame>? FrameSaved;
+
     private async Task<ImageInfo?> RunAsync(ICamera camera, double duration, bool save, CancellationTokenSource cts,
         bool rethrow = false, string? target = null, int? frameNumber = null, string? subfolder = null, bool keep = true,
         string? stackAs = null)
@@ -455,6 +461,7 @@ public sealed class ImagingService(
                 camera.Name, path, openedFile: null, sequence, keep: keep);
             log.Info((path is null ? $"Image {info.Id} ready" : $"Image {info.Id} saved to {path}") + Describe(info.Stars));
             await HandleJpegAsync(camera, captured.Image);
+            if (path is not null) FrameSaved?.Invoke(new SavedFrame(info, frameType, target, filter));
             if (stackAs is not null)
                 FrameTaken?.Invoke(new TakenFrame(captured.Image, info, stackAs, frameType, filter, duration,
                     (int)(camera.Controls.Binning?.Value ?? 1)));

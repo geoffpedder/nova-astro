@@ -51,7 +51,7 @@ public sealed record StatusSnapshot(
     StorageStatus? Storage = null, HotspotStatus? Hotspot = null, MountBluetoothStatus? MountBluetooth = null,
     EquipmentProfilesStatus? EquipmentProfiles = null, LiveStackStatus? LiveStack = null,
     IReadOnlyList<FilterWheelNames>? FilterNames = null, IReadOnlyList<FocuserOffsets>? FocusOffsets = null,
-    string Clock = "auto", RoofStatus? Roof = null, WeatherStatus? Weather = null);
+    string Clock = "auto", RoofStatus? Roof = null, WeatherStatus? Weather = null, MonitoringStatus? Monitoring = null);
 
 /// <summary>A focuser's saved filter offsets, for setting them up with it away.</summary>
 public sealed record FocuserOffsets(string Focuser, FocusOffsetsInfo Offsets);
@@ -69,9 +69,13 @@ public sealed class StatusReporter(
     NicknameService nicknames, FlatsService flats, IHubContext<NovaHub> hub, ILogger<StatusReporter> logger,
     FocusOffsetService? offsets = null, StorageService? storage = null, HotspotService? hotspot = null,
     MountBluetoothService? mountBluetooth = null, EquipmentProfileService? profiles = null, LiveStackService? liveStack = null,
-    FilterNameService? filterNames = null, DisplaySettingsService? display = null, ObservatoryService? observatory = null)
+    FilterNameService? filterNames = null, DisplaySettingsService? display = null, ObservatoryService? observatory = null,
+    MonitoringItems? monitoring = null)
     : BackgroundService
 {
+    /// <summary>Each second's status, for whatever records it. Heard on the loop that sends it: don't hold it up.</summary>
+    public event Action<StatusSnapshot>? Reported;
+
     public StatusSnapshot GetSnapshot()
     {
         var provider = equipment.Provider;
@@ -147,7 +151,8 @@ public sealed class StatusReporter(
                 ? new WeatherStatus(weather.Name, weather.IsConnected, weather.IsConnected ? weather.Safety : WeatherSafety.Unknown,
                     weather.IsConnected ? weather.Readings : [],
                     weather.IsConnected && weather.Safety is WeatherSafety.Unsafe or WeatherSafety.Warning ? observatory?.WhyUnsafe() : null)
-                : null);
+                : null,
+            monitoring?.Status);
     }
 
     /// <summary>
@@ -171,7 +176,9 @@ public sealed class StatusReporter(
         {
             try
             {
-                await hub.Clients.All.SendAsync(NovaHub.Events.Status, GetSnapshot(), stoppingToken);
+                var now = GetSnapshot();
+                Reported?.Invoke(now);
+                await hub.Clients.All.SendAsync(NovaHub.Events.Status, now, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

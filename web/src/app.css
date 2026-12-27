@@ -20,6 +20,16 @@
   /* Guiding's two axes, in every graph. */
   --ra: #7f9db8;
   --dec: #c47a5a;
+  /* The Monitoring tab's lines, at most three to a chart, guiding's too (stronger than --ra and --dec): told apart by
+     eyes that don't see all colours too (checked on --input, which charts are drawn on). Solid by day; night mode has
+     only red, so there they're dashed as well (the first only beside both others, the third never: it's the one that
+     matters most). */
+  --chart-1: #4f8fd6;
+  --chart-2: #cf6a3a;
+  --chart-3: #2a9d7c;
+  --chart-1-dash: none;
+  --chart-2-dash: none;
+  --chart-grid: #2a2a2a;
   --input: #151515;
   --button: #292929;
   --radius: 4px;
@@ -64,6 +74,12 @@
   --info: #b81c1c;
   --warn: #d02020;
   --danger: #ff3030;
+  --chart-1: #d02424;
+  --chart-2: #b01a1a;
+  --chart-3: #f03434;
+  --chart-1-dash: 1 5;
+  --chart-2-dash: 7 5;
+  --chart-grid: #1c0000;
   --input: #050000;
   /* Night vision: keep every kind red, varying only brightness. */
   --kind-mount: #8a1010;

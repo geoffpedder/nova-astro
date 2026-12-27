@@ -8,6 +8,9 @@ public sealed class IndiDeviceSettings(IndiClient client) : IDeviceSettings
     public IReadOnlyList<DeviceProperty> GetProperties(string device) =>
         client.GetProperties(device).Select(ToModel).ToList();
 
+    public DeviceProperty? GetProperty(string device, string property) =>
+        client.GetProperty(device, property) is { } p ? ToModel(p) : null;
+
     public async Task SetPropertyAsync(string device, string property, IReadOnlyDictionary<string, string> values, CancellationToken ct)
     {
         var p = client.GetProperty(device, property)

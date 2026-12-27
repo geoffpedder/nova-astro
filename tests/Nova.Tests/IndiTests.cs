@@ -300,7 +300,7 @@ public class IndiClientTests
     }
 
     /// <summary>A connected ZWO-style camera: gain and offset live in CCD_CONTROLS, not CCD_GAIN.</summary>
-    private static readonly string[] AsiCamera =
+    internal static readonly string[] AsiCamera =
     [
         """<defTextVector device="ZWO CCD ASI2600MC Pro" name="DRIVER_INFO" state="Idle" perm="ro"><defText name="DRIVER_INTERFACE">6</defText></defTextVector>""",
         """<defSwitchVector device="ZWO CCD ASI2600MC Pro" name="CONNECTION" state="Ok" perm="rw" rule="OneOfMany"><defSwitch name="CONNECT">On</defSwitch><defSwitch name="DISCONNECT">Off</defSwitch></defSwitchVector>""",
@@ -485,7 +485,7 @@ public class IndiClientTests
         return server.Received.ToList();
     }
 
-    private sealed class FakeIndiServer : IDisposable
+    internal sealed class FakeIndiServer : IDisposable
     {
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
         private readonly CancellationTokenSource _cts = new();

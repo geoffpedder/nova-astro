@@ -24,6 +24,9 @@ public interface IDeviceSettings
     /// <summary>All properties of a device, or an empty list if the device doesn't exist.</summary>
     IReadOnlyList<DeviceProperty> GetProperties(string device);
 
+    /// <summary>One property of a device, or null if there's no such device or property.</summary>
+    DeviceProperty? GetProperty(string device, string property);
+
     /// <summary>
     /// Sends new values for some elements of a property. Numbers may be decimal or sexagesimal text;
     /// switches take "On"/"Off" (or true/false). Throws ArgumentException for unknown or read-only properties.

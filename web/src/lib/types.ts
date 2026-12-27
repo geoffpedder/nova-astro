@@ -854,6 +854,68 @@ export interface SystemStats {
   host: string
 }
 
+/** Something added to the Monitoring tab: one of NOVA's readings (reading), or a value from a device's driver. */
+export interface MonitoringItem {
+  /** The server's name for it: the reading's, or the device, property and element joined. */
+  id: string
+  reading?: string | null
+  device?: string | null
+  property?: string | null
+  /** Null for a switch with one choice on at a time, shown as that choice. */
+  element?: string | null
+  /** What the driver calls it. */
+  label?: string | null
+  /** Has a chart as well as a tile. */
+  chart: boolean
+}
+
+export interface MonitoringStatus {
+  items: MonitoringItem[]
+  /** The driver values among the items, by id; one that can't be read now isn't in it. */
+  values: Record<string, { text: string; number: number | null }>
+}
+
+/** A saved light frame. Times in the history are milliseconds since 1970. */
+export interface HistoryFrame {
+  /** When its exposure started. */
+  t: number
+  target?: string | null
+  filter?: string | null
+  seconds: number
+  hfr?: number | null
+  stars: number
+}
+
+export interface HistoryEvent {
+  t: number
+  kind: 'autofocus' | 'flip' | 'dither' | 'lost' | 'target' | 'paused' | 'resumed' | 'warn' | 'error'
+  text: string
+}
+
+export interface HistorySequence {
+  /** When it started, which also tells sequences apart. */
+  id: number
+  name: string
+  /** Null while it runs. */
+  end?: number | null
+  state: 'Running' | 'Paused' | 'Done' | 'Failed' | 'Aborted'
+  framesDone: number
+  framesTotal: number
+  message?: string | null
+}
+
+/** The history since NOVA started, or (whole: false) what's new since the last answer's cursor. One column per reading. */
+export interface HistoryPart {
+  cursor: string
+  whole: boolean
+  times: number[]
+  values: Record<string, (number | null)[]>
+  words: Record<string, (string | null)[]>
+  frames: HistoryFrame[]
+  events: HistoryEvent[]
+  sequences: HistorySequence[]
+}
+
 export interface GuideDiagnosis {
   /** One line for under the graph. */
   summary: string
@@ -1187,6 +1249,8 @@ export interface StatusSnapshot {
   flatPanel: FlatPanelStatus | null
   roof: RoofStatus | null
   weather: WeatherStatus | null
+  /** What's been added to the Monitoring tab, and the driver values among it. */
+  monitoring: MonitoringStatus | null
   guider: GuiderStatus
   optics: CameraOpticsInfo[]
   site: SiteStatus

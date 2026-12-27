@@ -19,6 +19,7 @@
   import TargetsView from './components/TargetsView.svelte'
   import Phd2View from './components/Phd2View.svelte'
   import GuidingView from './components/GuidingView.svelte'
+  import MonitoringView from './components/MonitoringView.svelte'
   import WebcamView from './components/WebcamView.svelte'
   import WebcamFloat from './components/WebcamFloat.svelte'
   import MountFloat from './components/MountFloat.svelte'
@@ -57,6 +58,7 @@
     if (guider?.backend === 'nova')
       list.push({ view: 'guiding', label: 'Guiding', icon: 'guider', title: "NOVA's guider: the guide frame, its stars and the graph", dot: guider.state === 'LostLock' && 'warn' })
     list.push(
+      { view: 'monitoring', label: 'Monitoring', icon: 'monitoring', title: 'How the session is going: the readings you choose, and charts since NOVA started' },
       { view: 'webcam', label: 'Webcam', icon: 'webcam', title: 'The webcam on the mini PC: watch the rig from indoors' },
       { view: 'minipc', label: 'Mini PC', icon: 'minipc', title: "The mini PC: its health, a terminal, diagnostics, and the files in its image folders" },
       { view: 'activity', label: 'Activity', icon: 'log', title: 'Everything NOVA has done and reported', dot: session.unseenProblem && 'warn' },
@@ -154,6 +156,7 @@
     {#if mainView.view === 'polar'}<div class="view"><PolarView /></div>{/if}
     <div class="view" class:hidden={mainView.view !== 'phd2'}><Phd2View active={mainView.view === 'phd2'} /></div>
     {#if mainView.view === 'guiding'}<div class="view"><GuidingView /></div>{/if}
+    {#if mainView.view === 'monitoring'}<div class="view"><MonitoringView /></div>{/if}
     {#if mainView.view === 'webcam'}<div class="view"><WebcamView active={true} /></div>{/if}
     <div class="view" class:hidden={mainView.view !== 'minipc'}><MiniPcView active={mainView.view === 'minipc'} /></div>
     <div class="view" class:hidden={mainView.view !== 'activity'}><ActivityView /></div>

@@ -49,7 +49,7 @@ The checklist goes away once the steps are done. **Setup** in the header brings 
 - **Left column:** the equipment panels (Equipment, Mount, Camera, Focuser, Filter wheel, Rotator, Flat
   panel, Guider). Click a panel's title to fold it away; NOVA remembers.
 - **Main area:** the **Image**, **Plan**, **Targets**, **Polar alignment**, **PHD2** (or **Guiding**, with NOVA's
-  own guider), **Webcam**, **Mini PC** and **Activity** tabs.
+  own guider), **Monitoring**, **Webcam**, **Mini PC** and **Activity** tabs.
   - **Mini PC:** its CPU use (with load and temperature), memory in use (and NOVA's share), free space on the image
     disk (and the USB drive when frames go there), the driver server NOVA uses (INDI and its address, or the
     simulator) and how long it's been up; the bars turn yellow at 75% and red at
@@ -104,7 +104,7 @@ same NOVA (the same panels, settings and live state) arranged differently:
   **Targets** is the full target planner in place of the image.
 - **Icons** (down the left on a tablet, along the bottom on a phone): Mount, Camera, Focus, Filter, Flats (the
   flat panel, when the profile has one), Roof (the roof and weather station, when there's one) and Guide each open that panel, sliding out from behind the icons (from below on a phone); a dot shows whether it's connected.
-  Plan (the sequence), Polar, Webcam, Mini PC (its health and files, and ⏻ on a phone) and Activity cover the image
+  Plan (the sequence), Polar, Monitor (the Monitoring tab), Webcam, Mini PC (its health and files, and ⏻ on a phone) and Activity cover the image
   until closed with ✕.
 - **The shutter** (down the right on a tablet, a floating pill on a phone): **Mode** (Preview, Live stack, or
   Autorun to open the plan), the exposure (tap for common times or type your own), gain and filter, the shutter
@@ -916,6 +916,46 @@ Three ways to use [Stellarium](https://stellarium.org/) on the computer you brow
 - **Camera angle in Oculars:** after a plate solve, *→ Stellarium* (or automatically, ticked in the Mount panel's
   *Stellarium* section) turns Stellarium's Oculars sensor frame to the camera's solved angle. Check once
   against a real image and adjust *Angle offset* / *Reverse* if needed.
+
+## Monitoring
+
+The **Monitoring** tab shows how the session is going, from when NOVA started. It only shows: nothing in it changes the
+session. It begins with the sequences and the quality of your images; the rest is up to you.
+
+**Adding what you want to see:** press **+ Add item** and choose from the list, or search it. Under each device are the
+readings NOVA has of it and, with INDI, everything its driver reports, so a power box's voltage or a camera's fan can be
+there too. **Sequence**, **Last image**, **Guiding** and **Mini PC** each put several readings in one tile. A device has
+to be connected for its driver's values to be listed. Add as many as you like (up to 40), then press **Done**.
+
+- Each item is a **tile** with its value now. A dash means there's no reading, as when its device is disconnected.
+  Click a tile's title to open the tab, panel or driver settings it's about.
+- An item that's a number can have a **chart** too: switch it on with the chart button beside it, in the list or under
+  **Edit**.
+- **Edit** also moves tiles and takes them off. The charts follow the tiles' order.
+- The items are the same on every browser and phone, and are kept when NOVA restarts. Those of equipment that isn't
+  here now are hidden until it's back; Edit shows them.
+
+**The charts** share one time axis. **Image quality** is always there: the HFR and star count of every light frame
+saved, with a shape for each filter. Loops, focusing and solving frames, darks and flats aren't in it. The guiding
+chart is of the error (RMS) over about the last minute, so a short bad spell shows; the tile and the Guider panel
+average over longer. Dithers and lost guide stars are marked on it, and autofocus runs on the focuser position's. Time
+without readings is left blank.
+
+Under **Edit**, press **Side by side** to put the charts two to a row, each half as wide. Each browser remembers its own
+choice, and the button is only there when the screen has room for two.
+
+**Sequences** are shaded through every chart, with their names above. The one running has a bright line where it
+started, with the time. Point at a name to see how it ended and how many frames it took, and click it to see just that
+sequence (again for the whole session). The marks under the names are targets started, meridian flips, pauses, warnings
+and errors: point at one to read it. **Whole session**, **Sequence** and **Last hour** choose how much the charts show.
+
+**Looking back:** move over a chart to read every chart's values at that moment. Click (or tap) to pick it: the tiles
+then show how things were, and an orange bar gives the time, until you press **Back to live**. With the keyboard, ← and
+→ step through the readings, with Shift from frame to frame, and Esc goes back to live.
+
+NOVA takes a reading every ten seconds while the equipment is connected, whether or not a browser is open. It takes its
+own readings all along, so a chart you add at midnight shows the whole evening; a driver's value is only recorded from
+when you add it. The history is kept in memory, for two days at most, and is gone when NOVA or the mini PC restarts.
 
 ## Webcam
 

@@ -1,4 +1,4 @@
-import type { ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings, HorizonPoint, HorizonLabel } from './types'
+import type { HistoryPart, MonitoringItem, ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings, HorizonPoint, HorizonLabel } from './types'
 
 import { signedOut } from './auth.svelte'
 import { download } from './download'
@@ -292,6 +292,10 @@ export const api = {
   clearGuideDarks: () => post('/api/guider/darks/clear'),
   guideLogs: () => get<GuideLogFile[]>('/api/guider/logs'),
   systemStats: () => get<SystemStats>('/api/system/stats'),
+  /** How things went since NOVA started (only what's new since the cursor, given one). */
+  monitoringHistory: (after?: string) => get<HistoryPart>(`/api/monitoring/history?${query({ after })}`),
+  /** Sets what's on the Monitoring tab, all of it, in this order. */
+  setMonitoringItems: (items: MonitoringItem[]) => post('/api/monitoring/items', { items }),
   update: () => get<UpdateStatus>('/api/system/update'),
   checkUpdate: () => post('/api/system/update/check'),
   /** Installs the newest release (NOVA restarts). */

@@ -238,6 +238,15 @@ export const api = {
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
     return response.json()
   },
+  templates: () => get<string[]>('/api/sequence-templates'),
+  /** A template is a plan whose one target is still open (null). */
+  templateLoad: (name: string) => get<Sequence>(`/api/sequence-templates/${encodeURIComponent(name)}`),
+  /** Saves a plan's settings and one target's frames under the plan's name; a name that's taken is refused unless `replace`. */
+  templateSave: (plan: Sequence, target = 0, replace = false) => post('/api/sequence-templates', { plan, target, replace }),
+  templateDelete: (name: string) => post('/api/sequence-templates/delete', { name }),
+  /** Reads a template file: checked, but not saved. */
+  templateParse: (text: string) => postFor<Sequence>('/api/sequence-templates/parse', { text }),
+  templateDownload: (name: string) => download(`/api/sequence-templates/${encodeURIComponent(name)}/file`, 'template.nova-template.json'),
   polarStart: () => post('/api/polar/start'),
   polarContinue: () => post('/api/polar/continue'),
   polarStop: () => post('/api/polar/stop'),

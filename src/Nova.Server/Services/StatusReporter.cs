@@ -69,7 +69,8 @@ public sealed class StatusReporter(
     NicknameService nicknames, FlatsService flats, IHubContext<NovaHub> hub, ILogger<StatusReporter> logger,
     FocusOffsetService? offsets = null, StorageService? storage = null, HotspotService? hotspot = null,
     MountBluetoothService? mountBluetooth = null, EquipmentProfileService? profiles = null, LiveStackService? liveStack = null,
-    FilterNameService? filterNames = null, DisplaySettingsService? display = null, ObservatoryService? observatory = null)
+    FilterNameService? filterNames = null, DisplaySettingsService? display = null, ObservatoryService? observatory = null,
+    SequenceTemplateService? templates = null)
     : BackgroundService
 {
     public StatusSnapshot GetSnapshot()
@@ -115,7 +116,7 @@ public sealed class StatusReporter(
             new AutofocusInfo(autofocus.Running, autofocus.Settings, autofocus.Status),
             polar.Info,
             stellarium.Status,
-            sequencer.Info,
+            sequencer.Info with { Templates = templates?.Names() ?? [] },
             power.Status,
             network.Status,
             imaging.HfrHistory,

@@ -1,10 +1,11 @@
-import type { SequenceTarget } from './types'
+import type { Sequence, SequenceTarget } from './types'
 
 /**
  * Targets handed to the sequence from elsewhere (the framing tool): the sequence view adds them to its plan
- * and empties this. Each entry becomes one target, with the frames copied from the plan's last target.
+ * and empties this. Each entry becomes one target, with the frames copied from the plan's last target, or from
+ * `template` when one was picked for them.
  */
-export const sequenceInbox = $state<{ targets: SequenceTarget[] }>({ targets: [] })
+export const sequenceInbox = $state<{ targets: SequenceTarget[]; template: Sequence | null }>({ targets: [], template: null })
 
 /**
  * What the target planner (framing tool) is framing right now, as sequence targets: one, or one per mosaic

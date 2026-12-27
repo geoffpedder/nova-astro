@@ -121,6 +121,11 @@ public sealed record SequenceNameRequest(string Name);
 /// <summary>The text of a plan file picked on this computer.</summary>
 public sealed record PlanFileRequest(string? Text);
 
+/// <param name="Plan">The plan to make it from; its name is the template's.</param>
+/// <param name="Target">Which of the plan's targets the frames come from, from 0.</param>
+/// <param name="Replace">Write over a template of the same name (refused otherwise).</param>
+public sealed record SaveTemplateRequest(Sequence Plan, int Target = 0, bool Replace = false);
+
 /// <summary>Restart or shut down the mini PC; optionally park the mount and turn the cooler off first.</summary>
 public sealed record PowerRequest(bool Park = true, bool CoolerOff = true);
 public sealed record ClockRequest(DateTimeOffset Utc);
@@ -1077,6 +1082,29 @@ public static class NovaApi
                 return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
             }
         });
+        // Templates: a plan's settings and one target's frames, to add targets from.
+        api.MapGet("/sequence-templates", (SequenceTemplateService templates) => templates.Names());
+        api.MapGet("/sequence-templates/{name}", (string name, SequenceTemplateService templates) =>
+            TemplateResult(() => templates.Load(name) is { } template ? Results.Json(template, Sequence.Json) : Results.NotFound()));
+        api.MapGet("/sequence-templates/{name}/file", (string name, SequenceTemplateService templates) =>
+            TemplateResult(() => templates.Load(name) is { } template
+                ? Results.File(System.Text.Encoding.UTF8.GetBytes(TemplateFile.Write(template)), "application/json", TemplateFile.FileName(template))
+                : Results.NotFound()));
+        api.MapPost("/sequence-templates", (SaveTemplateRequest r, SequenceTemplateService templates) =>
+            TemplateResult(() =>
+            {
+                templates.Save(r.Plan ?? throw new ArgumentException("There's no plan to make a template from"), r.Target, r.Replace);
+                return Results.NoContent();
+            }));
+        api.MapPost("/sequence-templates/delete", (SequenceNameRequest r, SequenceTemplateService templates) =>
+            TemplateResult(() =>
+            {
+                templates.Delete(r.Name);
+                return Results.NoContent();
+            }));
+        // A template file read back (checked, but not saved).
+        api.MapPost("/sequence-templates/parse", (PlanFileRequest r) =>
+            TemplateResult(() => Results.Json(TemplateFile.Parse(r.Text ?? ""), Sequence.Json)));
         api.MapPost("/sequence/start", (Sequence sequence, SequencerService sequencer) =>
             OperationResult(sequencer.Start(sequence, out var error), error));
         api.MapPost("/sequence/pause", (SequencerService sequencer) =>
@@ -1428,6 +1456,23 @@ public static class NovaApi
         {
             await call();
             return Results.NoContent();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    /// <summary>A template request: 400 for what can't be used, 409 for a name that's taken.</summary>
+    private static IResult TemplateResult(Func<IResult> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
         catch (InvalidOperationException ex)
         {

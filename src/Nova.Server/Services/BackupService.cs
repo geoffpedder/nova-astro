@@ -33,7 +33,7 @@ public sealed class BackupService(
     private static readonly string[] NotSettings = ["sky", "survey-cache", "image-history", "file-thumbnails", "terminal", "keys", Pending];
 
     /// <summary>Folders a restore replaces as a whole (top-level .json files are always replaced).</summary>
-    private static readonly string[] SettingsFolders = ["sequences", "guide-darks"];
+    private static readonly string[] SettingsFolders = ["sequences", "templates", "guide-darks"];
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

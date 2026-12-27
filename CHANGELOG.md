@@ -4,6 +4,13 @@ What changed in each release. The newest is first. A release's section here beco
 
 ## [Unreleased]
 
+### Added
+
+- **Plan templates:** **File ▾** → *Save as template…* in the Plan tab keeps a plan's settings and a target's frames,
+  without the target. **From template…** then adds what you've framed in the Targets tab with those filters, exposures
+  and counts already filled in; the Plan tab can add a target from one, take one's frames for a target that's already
+  there, or start a new plan from one. Templates download and upload as files, and are in backups.
+
 ### Fixed
 
 - **Setting up on Arch when PHD2 doesn't build:** `nova setup` stopped there, before installing NOVA (with wxWidgets

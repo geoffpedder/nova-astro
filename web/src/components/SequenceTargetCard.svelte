@@ -19,6 +19,7 @@
     onremove,
     onmove,
     oncount,
+    ontemplate,
   }: {
     plan: SequenceTargetPlan
     index: number
@@ -31,6 +32,8 @@
     onremove: () => void
     onmove: (by: -1 | 1) => void
     oncount: (row: number, count: number) => void
+    /** Pick a template to take this target's frames from. */
+    ontemplate: () => void
   } = $props()
 
   const frameTypes: FrameType[] = ['Light', 'Dark', 'Flat', 'Bias']
@@ -305,6 +308,12 @@
   </div>
   <div class="row">
     <button class="secondary small" disabled={running} onclick={addRow}>+ Row</button>
+    <button
+      class="secondary small"
+      disabled={running}
+      onclick={ontemplate}
+      title="Replace this target's frames, order, minimum altitude and live stacking with a template's">Frames from template…</button
+    >
     <label class="inline">
       Order
       <select bind:value={plan.order} disabled={running}>

@@ -228,6 +228,7 @@ sign in first with `POST /api/auth/login` and send the `nova.session` cookie it 
 | GET | `/api/sky/bodies` | The Sun, Moon and planets now (J2000), with the Moon's illumination; `?at=` an ISO time for another moment |
 | GET | `/api/images/latest/frame` | The latest image's outline on the sky (J2000 corners), once solved |
 | GET/POST | `/api/sequences` · `/api/sequences/{name}` · `/api/sequences/delete` | Saved sequences: list, load, save (the sequence JSON), delete `{ name }` |
+| GET/POST | `/api/sequence-templates` · `/api/sequence-templates/{name}` · `/{name}/file` · `/delete` · `/parse` | Plan templates (a sequence whose one target is `null`): list, load, save `{ "plan": …, "target": 0, "replace": false }` (the plan's settings and that target's frames, under the plan's name; 409 if it's taken, unless `replace`), download as a file, delete `{ name }`, check a file `{ text }` without saving it |
 | POST | `/api/sequence/start` · `/pause` · `/resume` · `/skip` · `/skip-target` · `/abort` · `/count` | Run a sequence (body: the sequence JSON) and control it; progress in the status under `sequencer` |
 | GET | `/api/system/update` | `{ "installed", "devBuild", "enabled", "latest": { "version", "url", "notes", "publishedUtc" }, "available", "checkedUtc", "problem" }`: the installed version against the newest GitHub release (asked daily; `devBuild` is a build from source, never `available`) |
 | POST | `/api/system/update/check` | Ask GitHub now; answers the same status |

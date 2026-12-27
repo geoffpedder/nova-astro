@@ -717,7 +717,8 @@ The **Targets** tab finds and frames what to image:
   page opens. The last plate solve shows in green, with how far to turn
   the camera to match the plan.
 - **Slew**, **Centre** (slew, solve and correct) or **Add to sequence** (one target per mosaic panel, with
-  the framing's rotation). The altitude chart shows the night and twilight (shaded), with a key along its top:
+  the framing's rotation). **From template…** adds it with a template's frames instead of the last target's (see
+  [Templates](#templates)). The altitude chart shows the night and twilight (shaded), with a key along its top:
   the target's altitude (solid), the minimum altitude from the list's **Above** filter (dashed yellow), the site's
   own horizon in the target's direction if it has one (shaded grey: below it, the target is behind the trees), the
   Moon (dashed grey) and now.
@@ -792,6 +793,31 @@ the trash can deletes the one that's open.
 plan is checked, saved with your other plans and shown for you to look over: it isn't started until you press
 **Start sequence**. NOVA says if it uses filters that aren't in your wheel, and if you already have a saved plan of that
 name it gets a new one, so nothing is overwritten.
+
+### Templates
+
+A template is a plan without its target: the settings (start, dither, refocus, meridian flip, end of the night) and one
+target's rows of frames, order, minimum altitude and live stacking. Make one for each way you image, say *LRGB
+broadband* and *SHO*, then add targets from it.
+
+**To make one,** set up a plan and choose **File ▾** → *Save as template…*. With several targets, pick whose frames to
+keep. The target's name, coordinates, rotation and start and stop times are never saved in it.
+
+**To use one:**
+
+- **From template…** in the Targets tab adds the target you've framed, or every panel of a mosaic.
+- **+ From template…** in the Plan tab adds a target for you to fill in.
+- **Frames from template…** on a target replaces its frames, order, minimum altitude and live stacking, and keeps its
+  coordinates and times.
+- **File ▾** → *New from template…* starts a new plan.
+
+An empty plan (one target, without a name or coordinates) takes the template's settings along with its frames. A plan
+that already has targets keeps its own settings and takes only the frames. NOVA says if the template uses filters that
+aren't in your wheel. A plan doesn't stay tied to its template: changing one leaves the other as it is.
+
+**To change one,** choose *New from template…*, edit it, and save it as a template under the same name. The window that
+lists the templates also downloads them as files (ending in `.nova-template.json`), uploads them and deletes them. They're
+kept in `~/.config/nova/templates/` and are part of a backup.
 
 ## Flats
 
@@ -971,7 +997,7 @@ the activity log. Your own ntfy server works too: set its address, and an access
   camera's cooler off first. It's also where you set, change or remove NOVA's password, and sign this browser
   out (see [Network, ports and security](INSTALL.md#network-ports-and-security)).
 - **Back up and restore** (⏻ → **Back up settings** / **Restore settings…**): all of NOVA's settings in one zip, to
-  keep or to move to another mini PC: sites, optics, equipment profiles, sequences, the guider with its calibration
+  keep or to move to another mini PC: sites, optics, equipment profiles, sequences and templates, the guider with its calibration
   and darks, autofocus, notifications, the password, the INDI driver list and the hotspot. Caches that fill
   themselves again (sky tiles, image history) are left out. It holds your password, notification token, hotspot
   password and sites, so keep it private. Restoring replaces every setting with the backup's (not a mixture), then

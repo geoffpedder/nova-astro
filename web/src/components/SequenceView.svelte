@@ -10,6 +10,9 @@
   import SequenceTargetCard from './SequenceTargetCard.svelte'
   import FlatsDialog from './FlatsDialog.svelte'
   import OpenPlanDialog from './OpenPlanDialog.svelte'
+  import SaveTemplateDialog from './SaveTemplateDialog.svelte'
+  import TemplateDialog from './TemplateDialog.svelte'
+  import { addFromTemplate, framesFrom, freeName, isEmptyPlan, missingFiltersNote, openTarget } from '../lib/planTemplates'
 
   let flatsOpen = $state(false)
 
@@ -147,9 +150,16 @@
   $effect(() => {
     if (sequenceInbox.targets.length === 0 || running) return
     const incoming = sequenceInbox.targets.splice(0)
+    const template = $state.snapshot(sequenceInbox.template)
+    sequenceInbox.template = null
+    if (template) {
+      plan = addFromTemplate(plan, template, incoming)
+      planNote = templateNote(template)
+      return
+    }
     let list = [...(plan.targets ?? [])]
     for (const target of incoming) {
-      const empty = list.length === 1 && !list[0].target?.name && !list[0].target?.ra && !list[0].target?.dec
+      const empty = list.length === 1 && isEmptyPlan({ ...plan, targets: list })
       if (empty) list = [{ ...list[0], target }]
       else {
         const last = list.at(-1)
@@ -187,7 +197,8 @@
     if (!name) return
     await act(async () => {
       plan = withDefaults(await api.sequenceLoad(name))
-      uploadNote = null
+      templateName = ''
+      planNote = null
     })
   }
   const outgoing = (): Sequence => ({
@@ -202,14 +213,14 @@
   let fileMenu = $state(false)
   let openDialog = $state(false)
   let fileInput = $state<HTMLInputElement | null>(null)
-  let uploadNote = $state<string | null>(null)
+  let planNote = $state<string | null>(null)
   const downloadPlan = () => act(() => api.sequenceDownload(outgoing()))
   async function uploadPlan(e: Event) {
     const input = e.currentTarget as HTMLInputElement
     const file = input.files?.[0]
     input.value = ''
     if (!file) return
-    uploadNote = null
+    planNote = null
     await act(async () => {
       if (file.size > 1_000_000) throw new Error("That isn't a NOVA plan file")
       const read = withDefaults(await api.sequenceParse(await file.text()))
@@ -227,29 +238,19 @@
       read.name ||= read.targets?.[0]?.target?.name || 'Sequence'
       const notes: string[] = []
       // Saving writes over a plan of the same name, so an uploaded one gets a name of its own.
-      const taken = new Set((info?.saved ?? []).map((n) => n.toLowerCase()))
-      if (taken.has(read.name.toLowerCase())) {
-        const was = read.name
-        let n = 2
-        while (taken.has(`${was} (${n})`.toLowerCase())) n++
-        read.name = `${was} (${n})`
-        notes.push(`Saved as '${read.name}', as there's already a '${was}'.`)
-      } else notes.push(`Saved as '${read.name}'.`)
+      const was = read.name
+      read.name = freeName(was, info?.saved ?? [])
+      notes.push(read.name === was ? `Saved as '${was}'.` : `Saved as '${read.name}', as there's already a '${was}'.`)
       await api.sequenceSave(read)
-      const wanted = [...new Set((read.targets ?? []).flatMap((t) => t.rows.map((r) => r.filter)).filter((f) => f != null))]
-      const missing = wanted.filter((f) => !filters.includes(f))
-      if (missing.length)
-        notes.push(
-          filters.length
-            ? `Not in your filter wheel: ${missing.join(', ')}. Pick another for those rows.`
-            : `No filter wheel here, so its filters were left out: ${missing.join(', ')}.`,
-        )
+      const missing = missingFiltersNote((read.targets ?? []).flatMap((t) => t.rows), filters)
+      if (missing) notes.push(missing)
       plan = read
-      uploadNote = notes.join(' ')
+      templateName = ''
+      planNote = notes.join(' ')
     })
   }
   async function save() {
-    if (await act(() => api.sequenceSave(outgoing()))) uploadNote = null
+    if (await act(() => api.sequenceSave(outgoing()))) planNote = null
   }
   async function remove() {
     if (plan.name && (await ask(`Delete the saved sequence '${plan.name}'?`, { confirm: 'Delete', danger: true })))
@@ -258,8 +259,46 @@
   async function fresh() {
     if (await ask('Start a new, empty sequence?', { message: 'The current one stays saved if you saved it.', confirm: 'Start new' })) {
       plan = blank()
-      uploadNote = null
+      templateName = ''
+      planNote = null
     }
+  }
+
+  // Templates: the settings and one target's frames, for a new plan, another target, or a target already here.
+  type TemplateUse = { kind: 'new' } | { kind: 'add' } | { kind: 'frames'; index: number }
+  let templateUse = $state<TemplateUse | null>(null)
+  let saveTemplate = $state(false)
+  /** The template this plan was started from, offered when saving it as one again (to change the template). */
+  let templateName = $state('')
+  const templateNote = (template: Sequence) => missingFiltersNote(framesFrom(template).rows, filters)
+  const templateTexts = $derived.by(() => {
+    if (templateUse?.kind === 'frames')
+      return {
+        title: `Frames for ${targets[templateUse.index]?.target?.name || `target ${templateUse.index + 1}`} from a template`,
+        about: "Replaces the target's frames, order, minimum altitude and live stacking. Its coordinates and times stay.",
+      }
+    if (templateUse?.kind === 'new')
+      return { title: 'New plan from a template', about: "A new plan with the template's settings and frames, ready for a target." }
+    return {
+      title: 'Add a target from a template',
+      about: isEmptyPlan(plan)
+        ? "The plan is empty, so it takes the template's settings as well as its frames."
+        : "Adds a target with the template's frames. The plan's own settings stay.",
+    }
+  })
+  async function applyTemplate(template: Sequence) {
+    const use = templateUse
+    templateUse = null
+    if (!use || running) return
+    if (use.kind === 'new') {
+      if (!(await ask(`Start a new plan from '${template.name}'?`, { message: 'The current one stays saved if you saved it.', confirm: 'Start new' })))
+        return
+      if (running) return
+      plan = addFromTemplate(blank(), template, [openTarget()])
+      templateName = template.name
+    } else if (use.kind === 'add') plan = addFromTemplate(plan, template, [openTarget()])
+    else if (plan.targets?.[use.index]) plan.targets[use.index] = { ...plan.targets[use.index], ...framesFrom(template) }
+    planNote = templateNote(template)
   }
 
   // While it runs, the refocus triggers and the end of the night can change too: sent a moment after each edit.
@@ -310,9 +349,15 @@
       {#if fileMenu}
         <div class="file-menu panel over" role="menu">
           <button role="menuitem" class="item" disabled={running} onclick={() => ((fileMenu = false), fresh())}>New</button>
+          <button role="menuitem" class="item" disabled={running} onclick={() => ((fileMenu = false), (templateUse = { kind: 'new' }))}
+            title="A new plan with a template's settings and frames; also to download, delete and upload templates">New from template…</button
+          >
           <button role="menuitem" class="item" disabled={running} onclick={() => ((fileMenu = false), (openDialog = true))}>Open…</button>
           <button role="menuitem" class="item" disabled={!plan.name} title={plan.name ? 'Save on the mini PC' : 'Give the plan a name first'}
             onclick={() => ((fileMenu = false), save())}>Save</button
+          >
+          <button role="menuitem" class="item" onclick={() => ((fileMenu = false), (saveTemplate = true))}
+            title="Keep these settings and frames, without the target, to add other targets from">Save as template…</button
           >
           <hr />
           <button role="menuitem" class="item" onclick={() => ((fileMenu = false), downloadPlan())}>Download this plan</button>
@@ -339,10 +384,10 @@
       title={running ? 'The sequence takes its own flats (At the end)' : 'Take flats now with your panel'}>Flats…</button
     >
   </div>
-  {#if uploadNote}
-    <p class="upload-note" role="status">
-      <span>{uploadNote}</span>
-      <button class="secondary small" onclick={() => (uploadNote = null)}>OK</button>
+  {#if planNote}
+    <p class="plan-note" role="status">
+      <span>{planNote}</span>
+      <button class="secondary small" onclick={() => (planNote = null)}>OK</button>
     </p>
   {/if}
   {#if openDialog}
@@ -351,6 +396,17 @@
       current={plan.name}
       onpick={(name) => ((openDialog = false), open(name))}
       onclose={() => (openDialog = false)}
+    />
+  {/if}
+  {#if templateUse}
+    <TemplateDialog {...templateTexts} onpick={applyTemplate} onclose={() => (templateUse = null)} />
+  {/if}
+  {#if saveTemplate}
+    <SaveTemplateDialog
+      plan={outgoing()}
+      name={templateName}
+      onsaved={(name) => ((saveTemplate = false), (planNote = `Saved as the template '${name}'.`))}
+      onclose={() => (saveTemplate = false)}
     />
   {/if}
   {#if flatsOpen}
@@ -511,12 +567,19 @@
             onremove={() => removeTarget(i)}
             onmove={(by) => moveTarget(i, by)}
             oncount={(row, n) => changeCount(i, row, n)}
+            ontemplate={() => (templateUse = { kind: 'frames', index: i })}
           />
         {/each}
       </div>
       <div class="row">
         <button class="secondary small" disabled={running || (targets.length === 1 && !targets[0].target)} onclick={addTarget}
           >+ Target</button
+        >
+        <button
+          class="secondary small"
+          disabled={running || (targets.length === 1 && !targets[0].target)}
+          onclick={() => (templateUse = { kind: 'add' })}
+          title="Add a target with a template's frames (and, in an empty plan, its settings)">+ From template…</button
         >
         <span class="muted small">Targets run in order. Each can wait for a start time or altitude, and stop at a time.</span>
       </div>
@@ -716,7 +779,7 @@
     align-items: center;
     align-self: stretch;
   }
-  .upload-note {
+  .plan-note {
     display: flex;
     align-items: center;
     justify-content: space-between;

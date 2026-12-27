@@ -8,10 +8,11 @@
   import { formatDec, formatRa, mosaic, positionAngle, separation, type Sky } from '../lib/sky'
   import { act, mountLock, nick, nova } from '../lib/state.svelte'
   import { eqToHor, eqVec, lstDegrees, vecToAltAz, type ChartView } from '../lib/skyview'
-  import type { AltitudeCurve, NightInfo, SolvedFrame, TargetInfo, TonightFilters } from '../lib/types'
+  import type { AltitudeCurve, NightInfo, Sequence, SolvedFrame, TargetInfo, TonightFilters } from '../lib/types'
   import AltitudeChart from './AltitudeChart.svelte'
   import SkyChart from './SkyChart.svelte'
   import OfflineSky from './OfflineSky.svelte'
+  import TemplateDialog from './TemplateDialog.svelte'
 
   // Target picker (search the catalog, what's well placed tonight, or anything clicked on the sky chart) and
   // framing tool (the camera's frame or a mosaic on the sky, rotated to match the camera), with the mount's
@@ -564,6 +565,13 @@
     sequenceInbox.targets.push(...asTargets)
     mainView.view = 'sequence'
   }
+  let pickTemplate = $state(false)
+  function addFromTemplate(template: Sequence) {
+    pickTemplate = false
+    if (sequenceRunning) return
+    sequenceInbox.template = template
+    addToSequence()
+  }
 
   function frameMount() {
     const m = nova.status?.mount
@@ -573,6 +581,15 @@
     fit(null)
   }
 </script>
+
+{#if pickTemplate}
+  <TemplateDialog
+    title="Add {s.target?.name ?? 'the target'}{panels.length > 1 ? ` (${panels.length} panels)` : ''} from a template"
+    about="Adds it to the plan with the template's frames. An empty plan takes the template's settings too."
+    onpick={addFromTemplate}
+    onclose={() => (pickTemplate = false)}
+  />
+{/if}
 
 <div class="targets">
   <!-- While another time is shown this row is the planning bar, in the same place and at the same height, so the
@@ -955,6 +972,14 @@
                 onclick={addToSequence}
                 title={sequenceRunning ? 'Stop the sequence to change its targets' : 'Add as a sequence target (one per mosaic panel)'}
                 >Add to sequence{panels.length > 1 ? ` (${panels.length})` : ''}</button
+              >
+              <button
+                class="secondary"
+                disabled={sequenceRunning}
+                onclick={() => (pickTemplate = true)}
+                title={sequenceRunning
+                  ? 'Stop the sequence to change its targets'
+                  : "Add as a sequence target (one per mosaic panel) with a template's frames"}>From template…</button
               >
             </div>
             <div class="grip sticky" role="presentation" title="Drag to resize" onpointerdown={(e) => grab(e, 'controls', true)}></div>

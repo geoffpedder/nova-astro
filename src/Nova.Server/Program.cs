@@ -72,6 +72,7 @@ builder.Services.AddSingleton<StellariumTelescopeServer>();
 builder.Services.AddSingleton<FlatsService>();
 builder.Services.AddSingleton<DriverSetupService>();
 builder.Services.AddSingleton<SequencerService>();
+builder.Services.AddSingleton<SequenceTemplateService>();
 builder.Services.AddSingleton<MountMotionService>();
 builder.Services.AddSingleton<PowerService>();
 builder.Services.AddSingleton<ClockService>();

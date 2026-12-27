@@ -53,6 +53,7 @@ public sealed class BackupTests : IDisposable
     {
         Write("sites.json", """{ "Active": "Home" }""");
         Write("sequences/M31.json", "{}");
+        Write("templates/LRGB.json", "{}");
         Write("guide-darks/dark-2s.fits", "dark");
         Write("sky/tile.png", "cache");
         Write("image-history/1.fits", "cache");
@@ -64,6 +65,7 @@ public sealed class BackupTests : IDisposable
         Assert.Contains("nova-backup.json", names);
         Assert.Contains("config/sites.json", names);
         Assert.Contains("config/sequences/M31.json", names);
+        Assert.Contains("config/templates/LRGB.json", names);
         Assert.Contains("config/guide-darks/dark-2s.fits", names);
         Assert.DoesNotContain(names, n => n.StartsWith("config/sky/") || n.StartsWith("config/image-history/") || n.StartsWith("config/keys/"));
     }
@@ -73,6 +75,7 @@ public sealed class BackupTests : IDisposable
     {
         Write("sites.json", """{ "Active": "Home" }""");
         Write("sequences/M31.json", """{ "Name": "M31" }""");
+        Write("templates/LRGB.json", "{}");
         var backup = Service();
         using var zipped = await Zip(backup);
 
@@ -81,6 +84,8 @@ public sealed class BackupTests : IDisposable
         Write("optics.json", "{}");
         File.Delete(Path.Combine(_folder, "sequences/M31.json"));
         Write("sequences/M42.json", "{}");
+        File.Delete(Path.Combine(_folder, "templates/LRGB.json"));
+        Write("templates/Narrowband.json", "{}");
         Write("sky/tile.png", "cache");
 
         var info = await backup.StageAsync(zipped, CancellationToken.None);
@@ -92,6 +97,8 @@ public sealed class BackupTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_folder, "optics.json")));       // the backup's settings, not a mixture
         Assert.True(File.Exists(Path.Combine(_folder, "sequences/M31.json")));
         Assert.False(File.Exists(Path.Combine(_folder, "sequences/M42.json")));
+        Assert.True(File.Exists(Path.Combine(_folder, "templates/LRGB.json")));
+        Assert.False(File.Exists(Path.Combine(_folder, "templates/Narrowband.json")));
         Assert.True(File.Exists(Path.Combine(_folder, "sky/tile.png")));        // caches are left alone
         Assert.False(BackupService.ApplyPendingFiles(_folder));                 // done once
 

@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import { portal } from '../lib/portal'
   import { api } from '../lib/api'
-  import type { Sequence } from '../lib/types'
+  import { describePlan } from '../lib/planTemplates'
 
   let { saved, current, onpick, onclose }: { saved: string[]; current: string; onpick: (name: string) => void; onclose: () => void } = $props()
 
@@ -12,20 +12,9 @@
     for (const name of saved)
       api
         .sequenceLoad(name)
-        .then((plan) => (about[name] = describe(plan)))
+        .then((plan) => (about[name] = describePlan(plan)))
         .catch(() => (about[name] = "Couldn't read what's in it"))
   })
-
-  function describe(plan: Sequence): string {
-    // Older plans have their one target at the top.
-    const targets = plan.targets?.length ? plan.targets : [{ target: plan.target, rows: plan.rows }]
-    const names = targets.map((t) => t.target?.name).filter(Boolean).join(', ') || 'Wherever the scope points'
-    const rows = targets.flatMap((t) => t.rows ?? []).filter((r) => r.enabled)
-    const frames = rows.reduce((n, r) => n + (r.count || 0), 0)
-    const minutes = Math.round(rows.reduce((n, r) => n + (r.count || 0) * (r.exposureSeconds || 0), 0) / 60)
-    const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min` : `${minutes} min`
-    return `${names}: ${frames} ${frames === 1 ? 'frame' : 'frames'}, ${time}`
-  }
 
   let dialog = $state<HTMLElement | null>(null)
   $effect(() => dialog?.querySelector<HTMLButtonElement>('.plan')?.focus())

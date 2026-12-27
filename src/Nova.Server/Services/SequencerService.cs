@@ -26,7 +26,9 @@ public sealed record SequencerStatus(
     IReadOnlyList<SequenceTargetProgress>? Targets = null, int CurrentTarget = 0,
     DateTime? NightEndUtc = null, string? NightEnd = null, DateTime? FlipLatestUtc = null, string? FlipNote = null);
 
-public sealed record SequencerInfo(bool Running, SequencerStatus? Status, IReadOnlyList<string> Saved);
+/// <param name="Saved">The saved plans' names.</param>
+/// <param name="Templates">The saved templates' names (<see cref="SequenceTemplateService"/>).</param>
+public sealed record SequencerInfo(bool Running, SequencerStatus? Status, IReadOnlyList<string> Saved, IReadOnlyList<string>? Templates = null);
 
 /// <summary>
 /// Runs a <see cref="Sequence"/>: cool the camera, then each target in turn — wait for its start time and for

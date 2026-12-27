@@ -381,6 +381,8 @@ export interface SequencerInfo {
   running: boolean
   status: SequencerStatus | null
   saved: string[]
+  /** The saved templates' names. */
+  templates?: string[]
 }
 
 export interface PolarAlignmentSettings {

@@ -75,6 +75,9 @@ public sealed record RotatorMoveRequest(double Angle);
 public sealed record FlatPanelLightRequest(bool On, double? Brightness = null);
 
 public sealed record FlatPanelCoverRequest(bool Closed);
+public sealed record PowerOutputRequest(string Id, bool On);
+public sealed record DewHeaterRequest(string Id, bool? On = null, double? Level = null, bool? Auto = null);
+public sealed record PowerKeepRequest(string Id, bool Keep);
 
 /// <summary>Settle: within <c>SettlePixels</c> for <c>SettleSeconds</c>, giving up after <c>SettleTimeout</c>.</summary>
 public sealed record GuideRequest(bool Recalibrate = false, double SettlePixels = 1.5, double SettleSeconds = 10, double SettleTimeout = 60);
@@ -1252,6 +1255,14 @@ public static class NovaApi
         api.MapPost("/flatpanel/cover", (FlatPanelCoverRequest request, EquipmentService equipment) =>
             OperationResult(equipment.StartFlatPanelOperation(request.Closed ? "Closing the flat panel cover" : "Opening the flat panel cover",
                 (panel, ct) => panel.SetCoverAsync(request.Closed, ct), out var error), error));
+        // The power box: 12 V outputs, dew heaters, and which outputs must stay on. Answers once the box has done it.
+        api.MapPost("/powerbox/output", (PowerOutputRequest r, PowerBoxService power) => PowerBoxCall(() => power.SetOutputAsync(r.Id, r.On)));
+        api.MapPost("/powerbox/dew", (DewHeaterRequest r, PowerBoxService power) => PowerBoxCall(() => power.SetDewAsync(r.Id, r.On, r.Level, r.Auto)));
+        api.MapPost("/powerbox/keep", (PowerKeepRequest r, PowerBoxService power) => PowerBoxCall(() =>
+        {
+            power.SetKeep(r.Id, r.Keep);
+            return Task.CompletedTask;
+        }));
         // The roof: opened and closed by hand here (a sequence does it itself). It never closes on an unparked mount.
         api.MapPost("/roof/open", (EquipmentService equipment, ObservatoryService observatory) =>
             OperationResult(equipment.StartRoofOperation("Opening the roof", (_, ct) => observatory.OpenRoofAsync(ct), out var error), error));
@@ -1401,6 +1412,18 @@ public static class NovaApi
     {
         if (levels is not null)
             response.Headers["X-Nova-Levels"] = string.Join(';', levels.Select(l => FormattableString.Invariant($"{l.Sky:R},{l.Noise:R}")));
+    }
+
+    private static async Task<IResult> PowerBoxCall(Func<Task> action)
+    {
+        try
+        {
+            return await BadRequestOnArgument(action);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or IOException)
+        {
+            return Results.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
     }
 
     private static async Task<IResult> BadRequestOnArgument(Func<Task> action)

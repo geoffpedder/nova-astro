@@ -17,6 +17,7 @@ public sealed class SimulatorProvider : IEquipmentProvider
     private readonly SimulatedFilterWheel _wheel = new();
     private readonly SimulatedRotator _rotator = new();
     private readonly SimulatedFlatPanel _panel = new();
+    private readonly SimulatedPowerBox _powerBox = new();
     private readonly SimulatedRoof _roof = new();
     private readonly SimulatedWeather _weather = new();
     private readonly SimulatedCamera[] _cameras;
@@ -67,6 +68,7 @@ public sealed class SimulatorProvider : IEquipmentProvider
         new(_wheel.Name, [DeviceKind.FilterWheel], _wheel.IsConnected),
         new(_rotator.Name, [DeviceKind.Rotator], _rotator.IsConnected),
         new(_panel.Name, [DeviceKind.FlatPanel], _panel.IsConnected),
+        new(_powerBox.Name, [DeviceKind.PowerBox], _powerBox.IsConnected),
         new(_roof.Name, [DeviceKind.Dome], _roof.IsConnected),
         new(_weather.Name, [DeviceKind.Weather], _weather.IsConnected),
     ];
@@ -77,6 +79,7 @@ public sealed class SimulatorProvider : IEquipmentProvider
     public IFilterWheel? GetFilterWheel(string name) => _wheel.Name == name ? _wheel : null;
     public IRotator? GetRotator(string name) => _rotator.Name == name ? _rotator : null;
     public IFlatPanel? GetFlatPanel(string name) => _panel.Name == name ? _panel : null;
+    public IPowerBox? GetPowerBox(string name) => _powerBox.Name == name ? _powerBox : null;
     public IRoof? GetRoof(string name) => _roof.Name == name ? _roof : null;
     public IWeather? GetWeather(string name) => _weather.Name == name ? _weather : null;
 
@@ -103,6 +106,7 @@ public sealed class SimulatorProvider : IEquipmentProvider
         await _panel.DisconnectAsync(ct);
         await _wheel.DisconnectAsync(ct);
         await _rotator.DisconnectAsync(ct);
+        await _powerBox.DisconnectAsync(ct);
         await _roof.DisconnectAsync(ct);
         await _weather.DisconnectAsync(ct);
         IsConnected = false;

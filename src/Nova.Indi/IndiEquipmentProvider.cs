@@ -31,6 +31,7 @@ public sealed class IndiEquipmentProvider(string host, int port, string? control
     private readonly Dictionary<string, IndiFilterWheel> _wheels = new();
     private readonly Dictionary<string, IndiRotator> _rotators = new();
     private readonly Dictionary<string, IndiFlatPanel> _panels = new();
+    private readonly Dictionary<string, IndiPowerBox> _powerBoxes = new();
     private readonly Dictionary<string, IndiRoof> _roofs = new();
     private readonly Dictionary<string, IndiWeather> _weather = new();
     private IndiDeviceSettings? _settings;
@@ -75,6 +76,7 @@ public sealed class IndiEquipmentProvider(string host, int port, string? control
     public IFilterWheel? GetFilterWheel(string name) => Get(name, DeviceKind.FilterWheel, _wheels, n => new IndiFilterWheel(_client, n));
     public IRotator? GetRotator(string name) => Get(name, DeviceKind.Rotator, _rotators, n => new IndiRotator(_client, n));
     public IFlatPanel? GetFlatPanel(string name) => Get(name, DeviceKind.FlatPanel, _panels, n => new IndiFlatPanel(_client, n));
+    public IPowerBox? GetPowerBox(string name) => Get(name, DeviceKind.PowerBox, _powerBoxes, n => new IndiPowerBox(_client, n));
     public IRoof? GetRoof(string name) => Get(name, DeviceKind.Dome, _roofs, n => new IndiRoof(_client, n));
     public IWeather? GetWeather(string name) => Get(name, DeviceKind.Weather, _weather, n => new IndiWeather(_client, n));
 
@@ -113,6 +115,7 @@ public sealed class IndiEquipmentProvider(string host, int port, string? control
         _wheels.Clear();
         _rotators.Clear();
         _panels.Clear();
+        _powerBoxes.Clear();
         RaiseChanged();
     }
 

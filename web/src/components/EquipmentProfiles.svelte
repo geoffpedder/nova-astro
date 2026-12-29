@@ -34,6 +34,7 @@
     ['filterWheel', 'Filter wheel'],
     ['rotator', 'Rotator'],
     ['flatPanel', 'Flat panel'],
+    ['powerBox', 'Power box'],
     ['roof', 'Roof'],
     ['weather', 'Weather station'],
   ]

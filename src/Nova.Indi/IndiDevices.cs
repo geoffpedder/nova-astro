@@ -1213,6 +1213,105 @@ public sealed class IndiFlatPanel(IndiClient client, string name) : IndiDevice(c
     }
 }
 
+/// <summary>
+/// A power box through INDI's power interface as it is since INDI 2.1.7: each kind of port is one property with an
+/// element per port. (Before that each port had a property of its own; such a box has no outputs or heaters here.)
+/// </summary>
+public sealed class IndiPowerBox(IndiClient client, string name) : IndiDevice(client, name), IPowerBox
+{
+    private const string Sensors = "POWER_SENSORS";
+    private const string Channels = "POWER_CHANNELS";
+    private const string Dew = "DEW_CHANNELS";
+    private const string DewLevels = "DEW_DUTY_CYCLES";
+    private const string AutoDew = "AUTO_DEW_CONTROL";
+    private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(10);
+
+    // One command at a time: each sends every port's state, so it has to know how the one before it ended.
+    private readonly SemaphoreSlim _one = new(1, 1);
+    private bool _measuresCurrent;
+
+    public double? Volts => Client.GetProperty(Name, Sensors)?["SENSOR_VOLTAGE"]?.TryNumber is { } v && v > 0 ? v : null;
+    public double? Amps => MeasuresCurrent ? Client.GetProperty(Name, Sensors)?["SENSOR_CURRENT"]?.TryNumber : null;
+    public double? Watts => MeasuresCurrent ? Client.GetProperty(Name, Sensors)?["SENSOR_POWER"]?.TryNumber : null;
+
+    /// <summary>A box that only measures its voltage has the other readings too, always 0.</summary>
+    private bool MeasuresCurrent => _measuresCurrent |=
+        Client.GetProperty(Name, Sensors) is { } s && (s["SENSOR_CURRENT"]?.TryNumber > 0 || s["SENSOR_POWER"]?.TryNumber > 0);
+
+    public IReadOnlyList<PowerOutput> Outputs =>
+        Client.GetProperty(Name, Channels)?.Elements.Values
+            .Select(e => new PowerOutput(e.Name, NameOf("POWER_LABELS", e), e.IsOn, Client.GetProperty(Name, "POWER_CURRENTS")?[e.Name]?.TryNumber))
+            .ToList() ?? [];
+
+    public IReadOnlyList<DewHeater> DewHeaters =>
+        Client.GetProperty(Name, Dew)?.Elements.Values
+            .Select(e => new DewHeater(e.Name, NameOf("DEW_LABELS", e), e.IsOn, Client.GetProperty(Name, DewLevels)?[e.Name]?.TryNumber ?? 0, AutoFor(e.Name)?.IsOn))
+            .ToList() ?? [];
+
+    public bool OffWhenDisconnected => Client.GetProperty(Name, "POWER_OFF_DISCONNECT")?["INDI_ENABLED"]?.IsOn == true;
+
+    /// <summary>The name given to the port in the driver's settings, else the driver's own.</summary>
+    private string NameOf(string labels, IndiElement port) =>
+        new[] { Client.GetProperty(Name, labels)?[port.Name]?.Text, port.Label, port.Name }.First(t => !string.IsNullOrWhiteSpace(t))!.Trim();
+
+    /// <summary>A heater's automatic switch; some boxes have a single one for all their heaters.</summary>
+    private IndiElement? AutoFor(string heater) =>
+        Client.GetProperty(Name, AutoDew) is { } auto ? auto[heater] ?? (auto.Elements.Count == 1 ? auto.Elements.Values.First() : null) : null;
+
+    public Task SetOutputAsync(string id, bool on, CancellationToken ct) => OneAtATimeAsync(() => SwitchAsync(Channels, id, on, ct), ct);
+
+    public Task SetDewAsync(string id, bool? on, double? level, bool? auto, CancellationToken ct) => OneAtATimeAsync(async () =>
+    {
+        // By hand before the level and the switch, which a box in charge of its heater may refuse.
+        if (auto is { } a)
+            await SwitchAsync(AutoDew, AutoFor(id)?.Name ?? throw new InvalidOperationException($"{Name} can't run that heater by itself"), a, ct);
+        if (level is { } l)
+        {
+            var levels = Client.GetProperty(Name, DewLevels)?.Elements.Values.ToList() ?? [];
+            if (levels.All(e => e.Name != id)) throw new InvalidOperationException($"{Name} can't set that heater's level");
+            await SendAndSettleAsync(DewLevels, () => Client.SetNumbersAsync(Name, DewLevels, ct,
+                levels.Select(e => (e.Name, e.Name == id ? l : e.TryNumber ?? 0)).ToArray()), _ => true, ct);
+        }
+        if (on is { } o) await SwitchAsync(Dew, id, o, ct);
+    }, ct);
+
+    private async Task OneAtATimeAsync(Func<Task> work, CancellationToken ct)
+    {
+        await _one.WaitAsync(ct);
+        try
+        {
+            EnsureConnected();
+            await work();
+        }
+        finally
+        {
+            _one.Release();
+        }
+    }
+
+    /// <summary>
+    /// Switches one port by sending all of them, in the driver's own order. INDI up to 2.2.5 matches what it's sent by
+    /// position, not name: given only one port, it would take it for the first and read past the end for the rest.
+    /// </summary>
+    private async Task SwitchAsync(string property, string id, bool on, CancellationToken ct)
+    {
+        var ports = Client.GetProperty(Name, property)?.Elements.Values.ToList() ?? [];
+        var port = ports.Find(e => e.Name == id) ?? throw new InvalidOperationException($"{Name} has no '{id}'");
+        if (port.IsOn == on) return;
+        await SendAndSettleAsync(property, () => Client.SetSwitchesAsync(Name, property, ct,
+            ports.Select(e => (e.Name, e.Name == id ? on : e.IsOn)).ToArray()), p => p[id]?.IsOn == on, ct);
+    }
+
+    /// <summary>Waits for the answer. Boxes also report their ports now and then, so only one that shows the change counts.</summary>
+    private async Task SendAndSettleAsync(string property, Func<Task> send, Func<IndiProperty, bool> changed, CancellationToken ct)
+    {
+        using var said = new Complaints(Client, Name);
+        var reply = Client.WaitForAsync(Name, property, p => p.State == IndiState.Alert || (p.State != IndiState.Busy && changed(p)), ReplyTimeout, ct, checkCurrent: false);
+        await send();
+        if ((await reply).State == IndiState.Alert) throw await said.ErrorAsync(property);
+    }
+}
+
 /// <summary>INDI rotator: ABS_ROTATOR_ANGLE and ROTATOR_ABORT_MOTION. Covers the ZWO CAA.</summary>
 public sealed class IndiRotator(IndiClient client, string name) : IndiDevice(client, name), IRotator
 {

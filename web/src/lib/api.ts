@@ -265,6 +265,10 @@ export const api = {
   /** brightness: null keeps the panel's. */
   flatPanelLight: (on: boolean, brightness: number | null) => post('/api/flatpanel/light', { on, brightness }),
   flatPanelCover: (closed: boolean) => post('/api/flatpanel/cover', { closed }),
+  powerOutput: (id: string, on: boolean) => post('/api/powerbox/output', { id, on }),
+  dewHeater: (id: string, change: { on?: boolean; level?: number; auto?: boolean }) => post('/api/powerbox/dew', { id, ...change }),
+  /** Always on: NOVA won't switch it off until that's undone. */
+  powerKeep: (id: string, keep: boolean) => post('/api/powerbox/keep', { id, keep }),
   roofOpen: () => post('/api/roof/open'),
   roofClose: () => post('/api/roof/close'),
   roofAbort: () => post('/api/roof/abort'),

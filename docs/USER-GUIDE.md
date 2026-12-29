@@ -103,7 +103,7 @@ same NOVA (the same panels, settings and live state) arranged differently:
   **Targets**, a running sequence, **Setup** while there's something to do, full screen, night mode and ⏻.
   **Targets** is the full target planner in place of the image.
 - **Icons** (down the left on a tablet, along the bottom on a phone): Mount, Camera, Focus, Filter, Flats (the
-  flat panel, when the profile has one), Roof (the roof and weather station, when there's one) and Guide each open that panel, sliding out from behind the icons (from below on a phone); a dot shows whether it's connected.
+  flat panel, when the profile has one), Power (the power box, when there's one), Roof (the roof and weather station, when there's one) and Guide each open that panel, sliding out from behind the icons (from below on a phone); a dot shows whether it's connected.
   Plan (the sequence), Polar, Webcam, Mini PC (its health and files, and ⏻ on a phone) and Activity cover the image
   until closed with ✕.
 - **The shutter** (down the right on a tablet, a floating pill on a phone): **Mode** (Preview, Live stack, or
@@ -858,6 +858,24 @@ The **Observatory** box in the left column (**Roof** among the icons in the comp
   leaves both as they are: you're there.
 
 Outside a sequence, NOVA logs unsafe weather and tells your phone if the roof is open, but leaves the roof to you.
+
+## Power box
+
+With a power box connected, the **Power box** panel (**Power** among the icons on a tablet or phone) shows its voltage,
+current and power, as far as it measures them, and:
+
+- **12 V outputs:** a switch for each, with what it's drawing if the box measures that. Switching one off asks first,
+  as whatever is plugged into it loses power straight away.
+- **Lock** marks an output **Always on**: it can't be switched off here until you press **Always on** again. Use it for
+  the mount and for the mini PC itself, if they're powered from the box. The driver's own settings (⚙) don't know
+  about it, so they can still switch it off.
+- **Dew heaters:** a switch and the heat for each. **Auto**, on boxes that have it, leaves the heat to the box.
+
+While a plan runs, the outputs are locked; the dew heaters aren't. The names are the ones in the driver's settings (⚙
+beside the power box in the Equipment list), which is also where its USB ports and adjustable voltage are.
+
+This needs a driver that uses INDI's standard power controls, in INDI 2.1.7 or newer. Other power boxes are still
+listed, with their controls in the driver's settings.
 
 ## Image history
 

@@ -19,6 +19,7 @@
     if (session.hasFocuser) list.push({ kind: 'focuser', label: 'Focuser', device: status?.focuser })
     if (session.hasRotator) list.push({ kind: 'rotator', label: 'Rotator', device: status?.rotator })
     if (session.hasFlatPanel) list.push({ kind: 'flatpanel', label: 'Flat panel', device: status?.flatPanel })
+    if (session.hasPowerBox) list.push({ kind: 'powerbox', label: 'Power box', device: status?.powerBox })
     if (session.hasObservatory) list.push({ kind: 'observatory', label: 'Observatory', device: status?.roof ?? status?.weather })
     if (session.showGuider)
       list.push({ kind: 'guider', label: 'Guider', alert: status?.guider.state === 'LostLock' ? 'the guide star is lost' : undefined })

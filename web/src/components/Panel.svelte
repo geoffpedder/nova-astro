@@ -1,6 +1,6 @@
 <script module lang="ts">
   /** Equipment kinds with their own colour (see --kind-* in app.css). */
-  export type PanelKind = 'mount' | 'camera' | 'focuser' | 'filterwheel' | 'rotator' | 'guider' | 'flatpanel' | 'observatory'
+  export type PanelKind = 'mount' | 'camera' | 'focuser' | 'filterwheel' | 'rotator' | 'guider' | 'flatpanel' | 'powerbox' | 'observatory'
 </script>
 
 <script lang="ts">

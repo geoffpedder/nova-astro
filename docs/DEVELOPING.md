@@ -243,6 +243,7 @@ sign in first with `POST /api/auth/login` and send the `nova.session` cookie it 
 | POST | `/api/autofocus/settings` | `{ "stepSize": 100, "stepsPerSide": 4, "exposureSeconds": 3, "backlash": 0 }` (saved in `autofocus.json`) |
 | POST | `/api/filterwheel/move` | `{ "slot": 5 }` (1-based) |
 | POST | `/api/rotator/move` · `/halt` | `{ "angle": 135 }` |
+| POST | `/api/powerbox/output` · `/dew` · `/keep` | The power box: `{id, on}` switches a 12 V output (409 while a plan runs, or when it's marked always on), `{id, on?, level?, auto?}` changes a dew heater, `{id, keep}` marks an output always on. State in the status under `powerBox` |
 | POST | `/api/roof/open` · `/close` · `/abort` | The roof (a roll-off roof, or a dome's shutter). Close is refused (409) unless the mount is parked; `/api/mount/unpark` is refused while the roof isn't open. State in the status under `roof` |
 | POST | `/api/simulator/weather` | Simulator only: what the simulated weather station says, `{ "safety": "Unsafe" }` (`Safe`, `Warning`, `Unsafe`); the weather is in the status under `weather` |
 | POST | `/api/guider/connect` · `/disconnect` · `/stop` | PHD2 at `Nova:Phd2Host`:`Nova:Phd2Port` (default localhost:4400) |

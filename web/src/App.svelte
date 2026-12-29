@@ -9,6 +9,7 @@
   import FilterWheelPanel from './components/FilterWheelPanel.svelte'
   import RotatorPanel from './components/RotatorPanel.svelte'
   import FlatPanelPanel from './components/FlatPanelPanel.svelte'
+  import PowerBoxPanel from './components/PowerBoxPanel.svelte'
   import ObservatoryPanel from './components/ObservatoryPanel.svelte'
   import GuiderPanel from './components/GuiderPanel.svelte'
   import ImageViewer from './components/ImageViewer.svelte'
@@ -135,6 +136,7 @@
     {#if session.hasFocuser}<FocuserPanel />{/if}
     {#if session.hasRotator}<RotatorPanel />{/if}
     {#if session.hasFlatPanel}<FlatPanelPanel />{/if}
+    {#if session.hasPowerBox}<PowerBoxPanel />{/if}
     {#if session.hasObservatory}<ObservatoryPanel />{/if}
     {#if session.showGuider}<GuiderPanel />{/if}
   </aside>

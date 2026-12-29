@@ -3,7 +3,7 @@
   import { act, nick, nova } from '../lib/state.svelte'
   import type { DeviceKind } from '../lib/types'
 
-  type PickerKind = 'Camera' | 'Mount' | 'Focuser' | 'FilterWheel' | 'Rotator' | 'FlatPanel' | 'Dome' | 'Weather'
+  type PickerKind = 'Camera' | 'Mount' | 'Focuser' | 'FilterWheel' | 'Rotator' | 'FlatPanel' | 'Dome' | 'Weather' | 'PowerBox'
   let { kind, disabled = false }: { kind: PickerKind; disabled?: boolean } = $props()
 
   const selectionKey = {
@@ -15,8 +15,9 @@
     FlatPanel: 'flatPanel',
     Dome: 'roof',
     Weather: 'weather',
+    PowerBox: 'powerBox',
   } as const
-  const labels: Partial<Record<PickerKind, string>> = { FilterWheel: 'filter wheel', FlatPanel: 'flat panel', Dome: 'roof', Weather: 'weather station' }
+  const labels: Partial<Record<PickerKind, string>> = { FilterWheel: 'filter wheel', FlatPanel: 'flat panel', Dome: 'roof', Weather: 'weather station', PowerBox: 'power box' }
   const label = $derived(labels[kind] ?? kind.toLowerCase())
 
   const Automatic = ''

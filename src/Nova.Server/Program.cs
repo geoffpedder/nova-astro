@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Extensions.Options;
 using Nova.Server.Api;
 using Nova.Server.Hubs;
 using Nova.Server.Services;
@@ -73,6 +74,8 @@ builder.Services.AddSingleton<FlatsService>();
 builder.Services.AddSingleton<DriverSetupService>();
 builder.Services.AddSingleton<SequencerService>();
 builder.Services.AddSingleton<ImagingPresetService>();
+builder.Services.AddSingleton(s => new PowerBoxService(s.GetRequiredService<EquipmentService>(),
+    () => s.GetRequiredService<SequencerService>().Running, s.GetRequiredService<IOptions<NovaOptions>>(), s.GetRequiredService<ActivityLog>()));
 builder.Services.AddSingleton<MountMotionService>();
 builder.Services.AddSingleton<PowerService>();
 builder.Services.AddSingleton<ClockService>();

@@ -502,6 +502,58 @@ public class IndiClientTests
         return server.Received.ToList();
     }
 
+    [Fact]
+    public async Task APowerBoxIsSentAllItsOutputsInOrder()
+    {
+        const string D = "Test Power Box";
+        string Switches(string kind, string name, string state, params bool[] on) =>
+            $"<{kind}SwitchVector device=\"{D}\" name=\"{name}\" state=\"{state}\" perm=\"rw\" rule=\"AnyOfMany\">" + string.Concat(on.Select((o, i) =>
+                $"<{(kind == "def" ? "defSwitch" : "oneSwitch")} name=\"{name.TrimEnd('S')}_{i + 1}\" label=\"Channel {i + 1}\">{(o ? "On" : "Off")}</{(kind == "def" ? "defSwitch" : "oneSwitch")}>")) + $"</{kind}SwitchVector>";
+        using var server = new FakeIndiServer(
+            [
+                $"""<defTextVector device="{D}" name="DRIVER_INFO" state="Idle" perm="ro"><defText name="DRIVER_INTERFACE">294912</defText></defTextVector>""",
+                $"""<defSwitchVector device="{D}" name="CONNECTION" state="Ok" perm="rw" rule="OneOfMany"><defSwitch name="CONNECT">On</defSwitch><defSwitch name="DISCONNECT">Off</defSwitch></defSwitchVector>""",
+                $"""<defNumberVector device="{D}" name="POWER_SENSORS" state="Ok" perm="ro"><defNumber name="SENSOR_VOLTAGE" format="%.2f" min="0" max="20" step="0">12.4</defNumber><defNumber name="SENSOR_CURRENT" format="%.2f" min="0" max="20" step="0">0</defNumber></defNumberVector>""",
+                Switches("def", "POWER_CHANNELS", "Ok", true, false, true),
+                $"""<defTextVector device="{D}" name="POWER_LABELS" state="Idle" perm="rw"><defText name="POWER_CHANNEL_1">Mount</defText><defText name="POWER_CHANNEL_2">Camera</defText><defText name="POWER_CHANNEL_3"></defText></defTextVector>""",
+                Switches("def", "DEW_CHANNELS", "Ok", false, true),
+                $"""<defNumberVector device="{D}" name="DEW_DUTY_CYCLES" state="Ok" perm="rw"><defNumber name="DEW_CHANNEL_1" format="%.f" min="0" max="100" step="5">10</defNumber><defNumber name="DEW_CHANNEL_2" format="%.f" min="0" max="100" step="5">40</defNumber></defNumberVector>""",
+            ],
+            line => line.Contains("newSwitchVector") && line.Contains("POWER_CHANNEL_1\">On")
+                // First its regular report, which isn't the answer; then the change.
+                ? [Switches("set", "POWER_CHANNELS", "Ok", true, false, true), Switches("set", "POWER_CHANNELS", "Ok", true, true, true)]
+                : line.Contains("POWER_CHANNELS")
+                    ? [$"""<message device="{D}" message="[ERROR] Port refused"/>""", Switches("set", "POWER_CHANNELS", "Alert", true, true, true)]
+                    : line.Contains("DEW_DUTY_CYCLES")
+                        ? [$"""<setNumberVector device="{D}" name="DEW_DUTY_CYCLES" state="Ok"><oneNumber name="DEW_CHANNEL_1">10</oneNumber><oneNumber name="DEW_CHANNEL_2">70</oneNumber></setNumberVector>"""]
+                        : []);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await using var provider = new IndiEquipmentProvider("127.0.0.1", server.Port);
+        await provider.ConnectAsync(cts.Token);
+        for (var i = 0; i < 80 && provider.GetPowerBox(D)?.DewHeaters.Count != 2; i++) await Task.Delay(25, cts.Token);
+        var box = provider.GetPowerBox(D)!;
+
+        Assert.Equal(12.4, box.Volts);
+        Assert.Null(box.Amps); // it only measures the voltage
+        Assert.Equal(["Mount", "Camera", "Channel 3"], box.Outputs.Select(o => o.Name));
+        Assert.Equal([10d, 40d], box.DewHeaters.Select(h => h.Level));
+        Assert.All(box.DewHeaters, h => Assert.Null(h.Auto));
+
+        await box.SetOutputAsync("POWER_CHANNEL_2", true, cts.Token);
+        Assert.Equal([true, true, true], box.Outputs.Select(o => o.On));
+        // Every output, in the driver's order: INDI up to 2.2.5 goes by position.
+        var sent = server.Received.Single(l => l.Contains("newSwitchVector"));
+        Assert.Matches("POWER_CHANNEL_1\">On<.*POWER_CHANNEL_2\">On<.*POWER_CHANNEL_3\">On<", sent);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => box.SetOutputAsync("POWER_CHANNEL_1", false, cts.Token));
+        Assert.Contains("Port refused", refused.Message);
+
+        await box.SetDewAsync("DEW_CHANNEL_2", null, 70, null, cts.Token);
+        Assert.Equal(70, box.DewHeaters[1].Level);
+        Assert.Matches("DEW_CHANNEL_1\">10<.*DEW_CHANNEL_2\">70<", server.Received.Single(l => l.Contains("DEW_DUTY_CYCLES")));
+    }
+
     private sealed class FakeIndiServer : IDisposable
     {
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);

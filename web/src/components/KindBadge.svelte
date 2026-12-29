@@ -2,8 +2,8 @@
   import type { IconName } from './Icon.svelte'
   import type { PanelKind } from './Panel.svelte'
 
-  /** Equipment with a panel, and the kinds that are only listed. */
-  export type BadgeKind = PanelKind | 'powerbox' | 'accessory'
+  /** Equipment with a panel, and what's only listed. */
+  export type BadgeKind = PanelKind | 'accessory'
 
   const icons: Record<BadgeKind, IconName> = {
     mount: 'mount',

@@ -151,7 +151,7 @@ public sealed class EquipmentProfileService
 
     private static string Describe(EquipmentSelection d)
     {
-        var parts = new[] { d.Camera, d.Mount, d.Focuser, d.FilterWheel, d.Rotator, d.FlatPanel, d.Roof, d.Weather }
+        var parts = new[] { d.Camera, d.Mount, d.Focuser, d.FilterWheel, d.Rotator, d.FlatPanel, d.Roof, d.Weather, d.PowerBox }
             .Where(n => n is not null and not EquipmentSelection.None).ToList();
         return parts.Count == 0 ? "automatic" : string.Join(", ", parts);
     }

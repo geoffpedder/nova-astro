@@ -98,6 +98,67 @@ internal sealed class SimulatedFlatPanel : IFlatPanel
     }
 }
 
+/// <summary>A power box with four outputs and two dew heaters, one of which it can run by itself.</summary>
+internal sealed class SimulatedPowerBox : IPowerBox
+{
+    private readonly object _sync = new();
+    private readonly List<PowerOutput> _outputs =
+        [new("1", "Mount", true), new("2", "Camera", true), new("3", "Mini PC", true), new("4", "Flat panel", false)];
+    private readonly double[] _draw = [0.82, 1.94, 0.71, 0.40];
+    private readonly List<DewHeater> _heaters = [new("1", "Main scope", true, 40, false), new("2", "Guide scope", false, 25)];
+
+    public string Name => "Simulated Power Box";
+    public bool IsConnected { get; private set; }
+    public double? Volts => 12.6;
+    public double? Amps => Math.Round(Outputs.Sum(o => o.Amps ?? 0) + DewHeaters.Where(h => h.On || h.Auto == true).Sum(h => h.Level / 100), 2);
+    public double? Watts => Math.Round(12.6 * (Amps ?? 0), 1);
+    public bool OffWhenDisconnected => false;
+
+    public IReadOnlyList<PowerOutput> Outputs
+    {
+        get
+        {
+            lock (_sync) return _outputs.Select((o, i) => o with { Amps = o.On ? _draw[i] : 0 }).ToList();
+        }
+    }
+
+    public IReadOnlyList<DewHeater> DewHeaters
+    {
+        get
+        {
+            lock (_sync) return _heaters.ToList();
+        }
+    }
+
+    public Task ConnectAsync(CancellationToken ct) { IsConnected = true; return Task.CompletedTask; }
+    public Task DisconnectAsync(CancellationToken ct) { IsConnected = false; return Task.CompletedTask; }
+
+    public Task SetOutputAsync(string id, bool on, CancellationToken ct)
+    {
+        if (!IsConnected) throw new InvalidOperationException("Power box is not connected");
+        lock (_sync)
+        {
+            var i = _outputs.FindIndex(o => o.Id == id);
+            if (i < 0) throw new ArgumentException($"No output '{id}'");
+            _outputs[i] = _outputs[i] with { On = on };
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task SetDewAsync(string id, bool? on, double? level, bool? auto, CancellationToken ct)
+    {
+        if (!IsConnected) throw new InvalidOperationException("Power box is not connected");
+        lock (_sync)
+        {
+            var i = _heaters.FindIndex(h => h.Id == id);
+            if (i < 0) throw new ArgumentException($"No dew heater '{id}'");
+            var h = _heaters[i];
+            _heaters[i] = h with { On = on ?? h.On, Level = level ?? h.Level, Auto = h.Auto is null ? null : auto ?? h.Auto };
+        }
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>A rotator turning at 10°/s along the shortest path.</summary>
 internal sealed class SimulatedRotator : IRotator
 {

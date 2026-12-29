@@ -27,6 +27,8 @@ public interface IEquipmentProvider : IAsyncDisposable
     IRotator? GetRotator(string name);
     /// <summary>The named device if it's a flat panel (a light box, a flip-flat with a cover).</summary>
     IFlatPanel? GetFlatPanel(string name) => null;
+    /// <summary>The named device if it's a power box (switched 12 V outputs, dew heaters).</summary>
+    IPowerBox? GetPowerBox(string name) => null;
     /// <summary>The named device if it's a roof (a roll-off roof, or a dome's shutter).</summary>
     IRoof? GetRoof(string name) => null;
     /// <summary>The named device if it's a weather station or safety monitor.</summary>
@@ -356,6 +358,31 @@ public interface IFlatPanel : IDevice
     Task SetLightAsync(bool on, double? brightness, CancellationToken ct);
     /// <summary>Closes (parks) or opens the cover, and waits for it.</summary>
     Task SetCoverAsync(bool closed, CancellationToken ct);
+}
+
+/// <summary>One of a power box's switched 12 V outputs.</summary>
+/// <param name="Id">Which one, as its driver knows it; the name can be changed.</param>
+/// <param name="Amps">What it's drawing; null when the box doesn't measure it.</param>
+public sealed record PowerOutput(string Id, string Name, bool On, double? Amps = null);
+
+/// <param name="Level">Heat, 0 to 100%.</param>
+/// <param name="Auto">Whether the box sets the heat itself; null when it can't.</param>
+public sealed record DewHeater(string Id, string Name, bool On, double Level, bool? Auto = null);
+
+/// <summary>A power box: its readings, 12 V outputs and dew heaters, as far as it has them.</summary>
+public interface IPowerBox : IDevice
+{
+    double? Volts { get; }
+    double? Amps { get; }
+    double? Watts { get; }
+    IReadOnlyList<PowerOutput> Outputs { get; }
+    IReadOnlyList<DewHeater> DewHeaters { get; }
+    /// <summary>Set (in its driver) to switch its outputs off when it's disconnected.</summary>
+    bool OffWhenDisconnected { get; }
+    /// <summary>Switches one output, leaving the others as they are.</summary>
+    Task SetOutputAsync(string id, bool on, CancellationToken ct);
+    /// <summary>Changes one dew heater; null leaves that part as it is.</summary>
+    Task SetDewAsync(string id, bool? on, double? level, bool? auto, CancellationToken ct);
 }
 
 public enum RoofState { Unknown, Open, Closed, Opening, Closing, Error }

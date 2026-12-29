@@ -11,6 +11,7 @@
   import EquipmentPanel from '../EquipmentPanel.svelte'
   import FilterWheelPanel from '../FilterWheelPanel.svelte'
   import FlatPanelPanel from '../FlatPanelPanel.svelte'
+  import PowerBoxPanel from '../PowerBoxPanel.svelte'
   import ObservatoryPanel from '../ObservatoryPanel.svelte'
   import FocuserPanel from '../FocuserPanel.svelte'
   import GuiderPanel from '../GuiderPanel.svelte'
@@ -38,7 +39,7 @@
   // panels, the views); this file only arranges them.
 
   // ---------- Panels: the equipment panels, one at a time in a panel sliding out from behind the icons ----------
-  type SheetId = 'equipment' | 'mount' | 'camera' | 'focuser' | 'filterwheel' | 'flatpanel' | 'observatory' | 'guider' | 'setup'
+  type SheetId = 'equipment' | 'mount' | 'camera' | 'focuser' | 'filterwheel' | 'flatpanel' | 'powerbox' | 'observatory' | 'guider' | 'setup'
   const sheetTitles: Record<SheetId, string> = {
     equipment: 'Equipment',
     mount: 'Mount',
@@ -46,6 +47,7 @@
     focuser: 'Focuser',
     filterwheel: 'Filter wheel',
     flatpanel: 'Flat panel',
+    powerbox: 'Power box',
     observatory: 'Observatory',
     guider: 'Guider',
     setup: 'Getting started',
@@ -56,6 +58,7 @@
     focuser: 'focuser',
     filterwheel: 'filterwheel',
     flatpanel: 'flatpanel',
+    powerbox: 'powerbox',
     observatory: 'observatory',
     guider: 'guider',
   }
@@ -158,6 +161,8 @@
       items.push({ id: 'filterwheel', label: 'Filter', icon: 'filterwheel', kind: 'filterwheel', dot: dotOf(status?.filterWheel?.connected), open: () => openSheet('filterwheel'), on: sheet === 'filterwheel' })
     if (session.hasFlatPanel)
       items.push({ id: 'flatpanel', label: 'Flats', icon: 'flatpanel', kind: 'flatpanel', dot: dotOf(status?.flatPanel?.connected), open: () => openSheet('flatpanel'), on: sheet === 'flatpanel' })
+    if (session.hasPowerBox)
+      items.push({ id: 'powerbox', label: 'Power', icon: 'powerbox', kind: 'powerbox', dot: dotOf(status?.powerBox?.connected), open: () => openSheet('powerbox'), on: sheet === 'powerbox' })
     if (session.hasObservatory)
       items.push({
         id: 'observatory',
@@ -249,7 +254,7 @@
     <div class="power"><PowerMenu /></div>
   </header>
 
-  <nav class="rail" aria-label="Equipment and views">
+  <nav class="rail" class:many={rail.length > 12} aria-label="Equipment and views">
     {#each rail as item (item.id)}
       <button class:on={item.on} style:--kind={item.kind ? `var(--kind-${item.kind})` : undefined} onclick={item.open} title={item.label}>
         {#if item.dot}<span class="state {item.dot}"></span>{/if}
@@ -322,6 +327,7 @@
         {#if session.hasFocuser}<div class:hidden={side !== 'focuser'}><FocuserPanel /></div>{/if}
         {#if session.hasFilterWheel}<div class:hidden={side !== 'filterwheel'}><FilterWheelPanel /></div>{/if}
         {#if session.hasFlatPanel}<div class:hidden={side !== 'flatpanel'}><FlatPanelPanel /></div>{/if}
+        {#if session.hasPowerBox}<div class:hidden={side !== 'powerbox'}><PowerBoxPanel /></div>{/if}
         {#if session.hasObservatory}<div class:hidden={side !== 'observatory'}><ObservatoryPanel /></div>{/if}
         {#if session.showGuider}<div class:hidden={side !== 'guider'}><GuiderPanel /></div>{/if}
       </div>
@@ -928,6 +934,14 @@
       gap: 2px;
       font-size: 9px;
       border-radius: var(--radius);
+    }
+    /* More than fit side by side: they keep their width and slide, with one cut off at the edge to show there's more. */
+    .rail.many {
+      overflow: auto hidden;
+      scrollbar-width: none;
+    }
+    .rail.many button {
+      flex: 1 0 min(13.4vw, 58px);
     }
     .rail button.on::before {
       left: 8px;

@@ -600,6 +600,7 @@ export interface EquipmentSelection {
   /** The roof: a roll-off roof, or a dome's shutter. */
   roof: string | null
   weather: string | null
+  powerBox: string | null
 }
 
 /** A saved equipment setup. drivers, mountConnection and guideCamera are null where they don't apply. */
@@ -675,6 +676,38 @@ export interface FlatPanelStatus {
   /** Null without a cover. */
   coverClosed: boolean | null
   coverMoving: boolean
+}
+
+export interface PowerOutput {
+  id: string
+  name: string
+  on: boolean
+  /** Null when the box doesn't measure each output. */
+  amps: number | null
+  /** Always on: not to be switched off from NOVA. */
+  keep: boolean
+}
+
+export interface DewHeater {
+  id: string
+  name: string
+  on: boolean
+  /** 0 to 100% */
+  level: number
+  /** Whether the box sets the heat itself; null when it can't. */
+  auto: boolean | null
+}
+
+export interface PowerBoxStatus {
+  name: string
+  connected: boolean
+  volts: number | null
+  amps: number | null
+  watts: number | null
+  outputs: PowerOutput[]
+  dewHeaters: DewHeater[]
+  /** Why the outputs can't be switched now, or null. */
+  locked: string | null
 }
 
 export type RoofState = 'Unknown' | 'Open' | 'Closed' | 'Opening' | 'Closing' | 'Error'
@@ -1192,6 +1225,7 @@ export interface StatusSnapshot {
   filterWheel: FilterWheelStatus | null
   rotator: RotatorStatus | null
   flatPanel: FlatPanelStatus | null
+  powerBox: PowerBoxStatus | null
   roof: RoofStatus | null
   weather: WeatherStatus | null
   guider: GuiderStatus

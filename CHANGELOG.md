@@ -10,6 +10,11 @@ What changed in each release. The newest is first. A release's section here beco
   another target's from it, or every target's at once, with **Undo**. A preset is only the frames (filters, exposures,
   counts, gain and so on) and their order; the target, its times and the rest of the plan stay as they are. They're
   kept on the mini PC, so every browser has them, and are in its backups.
+- **Power box panel:** a power box gets a panel with its voltage, current and power, a switch for each 12 V output, and
+  its dew heaters with their heat (or **Auto**, where the box can do that). Switching an output off asks first, **Lock**
+  keeps one always on (the mount's or the mini PC's, say), and outputs can't be switched while a plan runs. It works
+  with drivers that use INDI's standard power controls, in INDI 2.1.7 or newer. **Connect equipment** now connects the
+  power box too, before the rest; choose **None** in the panel if you'd rather it didn't.
 
 ### Changed
 

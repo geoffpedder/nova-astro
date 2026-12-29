@@ -21,6 +21,7 @@ public sealed class IndiEquipmentProvider(string host, int port, string? control
         DustCap = 1 << 9,
         LightBox = 1 << 10,
         Rotator = 1 << 12,
+        Power = 1 << 18,
     }
 
     private readonly IndiClient _client = new();
@@ -141,6 +142,8 @@ public sealed class IndiEquipmentProvider(string host, int port, string? control
         var kinds = new List<DeviceKind>();
         if (flags.HasFlag(DriverInterface.Ccd)) kinds.Add(DeviceKind.Camera);
         if (flags.HasFlag(DriverInterface.Telescope)) kinds.Add(DeviceKind.Mount);
+        // Before what else it does: a power box that also drives a focuser or reads the weather is still a power box.
+        if (flags.HasFlag(DriverInterface.Power)) kinds.Add(DeviceKind.PowerBox);
         if (flags.HasFlag(DriverInterface.Focuser)) kinds.Add(DeviceKind.Focuser);
         if (flags.HasFlag(DriverInterface.Filter)) kinds.Add(DeviceKind.FilterWheel);
         if (flags.HasFlag(DriverInterface.Rotator)) kinds.Add(DeviceKind.Rotator);

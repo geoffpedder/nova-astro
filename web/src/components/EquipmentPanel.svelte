@@ -15,13 +15,13 @@
   const indi = $derived((nova.status?.backend ?? '').toUpperCase().startsWith('INDI'))
   import { api } from '../lib/api'
   import { act, nick, nova } from '../lib/state.svelte'
-  import Panel, { type PanelKind } from './Panel.svelte'
-  import KindBadge from './KindBadge.svelte'
+  import Panel from './Panel.svelte'
+  import KindBadge, { type BadgeKind } from './KindBadge.svelte'
 
   const devices = $derived(nova.status?.devices ?? [])
 
   // Same colours as the panels; a device's first kind decides (e.g. ASI120: Camera, Guider).
-  const kindColor: Record<string, string> = {
+  const kindColor: Record<string, BadgeKind> = {
     Mount: 'mount',
     Camera: 'camera',
     Focuser: 'focuser',
@@ -31,13 +31,10 @@
     FlatPanel: 'flatpanel',
     Dome: 'observatory',
     Weather: 'observatory',
+    PowerBox: 'powerbox',
   }
-  const kindOf = (kinds: string[]) => (kinds.map((k) => kindColor[k]).find(Boolean) ?? null) as PanelKind | null
-  const colorOf = (kinds: string[]) => {
-    const kind = kindOf(kinds)
-    return kind ? `var(--kind-${kind})` : 'var(--muted)'
-  }
-  const labels: Record<string, string> = { FilterWheel: 'Filter wheel', FlatPanel: 'Flat panel', Dome: 'Roof', Weather: 'Weather station' }
+  const kindOf = (kinds: string[]): BadgeKind => kinds.map((k) => kindColor[k]).find(Boolean) ?? 'accessory'
+  const labels: Record<string, string> = { FilterWheel: 'Filter wheel', FlatPanel: 'Flat panel', Dome: 'Roof', Weather: 'Weather station', PowerBox: 'Power box', Other: 'Accessory' }
   const label = (kind: string) => labels[kind] ?? kind
   const hasSettings = $derived(nova.status?.hasDriverSettings ?? false)
 
@@ -101,8 +98,8 @@
   {:else}
     <ul>
       {#each devices as device (device.name)}
-        <li style:--kind={colorOf(device.kinds)}>
-          {#if kindOf(device.kinds)}<KindBadge kind={kindOf(device.kinds)!} size={22} />{/if}
+        <li style:--kind="var(--kind-{kindOf(device.kinds)})">
+          <KindBadge kind={kindOf(device.kinds)} size={22} />
           <span class="dot" class:on={device.isConnected} title={device.isConnected ? 'Connected' : 'Not connected'}></span>
           {#if renaming === device.name}
             <input

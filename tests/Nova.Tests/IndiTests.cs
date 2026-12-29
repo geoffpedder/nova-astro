@@ -171,6 +171,23 @@ public class IndiClientTests
         Assert.Contains("[ZWO AM5] Not on its usual port: found it on /dev/ttyACM0", messages);
     }
 
+    [Theory]
+    [InlineData(294912, new[] { DeviceKind.PowerBox })] // auxiliary and power, as SVBONY's
+    [InlineData(295048, new[] { DeviceKind.PowerBox, DeviceKind.Focuser, DeviceKind.Weather })] // with a focuser port and sensors
+    [InlineData(262149, new[] { DeviceKind.Mount, DeviceKind.PowerBox, DeviceKind.Guider })]
+    [InlineData(32768, new[] { DeviceKind.Other })]
+    public async Task SaysWhatKindOfDeviceItIs(int bits, DeviceKind[] kinds)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var server = new FakeIndiServer(
+            [$"""<defTextVector device="Box" name="DRIVER_INFO" state="Idle" perm="ro"><defText name="DRIVER_INTERFACE">{bits}</defText></defTextVector>"""], _ => []);
+        await using var provider = new IndiEquipmentProvider("127.0.0.1", server.Port);
+        await provider.ConnectAsync(cts.Token);
+        for (var i = 0; i < 80 && provider.Devices.Count == 0; i++) await Task.Delay(25, cts.Token);
+
+        Assert.Equal(kinds, provider.Devices.Single().Kinds);
+    }
+
     [Fact]
     public async Task WaitsForTheDriversAnswerNotAnEarlierFailure()
     {

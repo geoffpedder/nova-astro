@@ -45,6 +45,8 @@
   --kind-guider: #93a66b;
   --kind-flatpanel: #d9c99a;
   --kind-observatory: #8fa3a8;
+  --kind-powerbox: #c98a5c;
+  --kind-accessory: #9a9a9a;
   color-scheme: dark;
 }
 
@@ -74,6 +76,8 @@
   --kind-guider: #c02020;
   --kind-flatpanel: #7a1414;
   --kind-observatory: #8a0c0c;
+  --kind-powerbox: #a51414;
+  --kind-accessory: #7a1010;
 }
 :root[data-theme='night'] ::placeholder {
   color: var(--muted);

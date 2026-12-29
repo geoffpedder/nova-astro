@@ -1,7 +1,7 @@
 // Mirrors the C# records in src/Nova.Server/Services (serialized camelCase, enums as strings).
 
 export type DeviceKind =
-  | 'Camera' | 'Mount' | 'Focuser' | 'FilterWheel' | 'Rotator' | 'Guider' | 'Dome' | 'Weather' | 'FlatPanel' | 'Other'
+  | 'Camera' | 'Mount' | 'Focuser' | 'FilterWheel' | 'Rotator' | 'Guider' | 'Dome' | 'Weather' | 'FlatPanel' | 'PowerBox' | 'Other'
 export type CameraState = 'Idle' | 'Exposing' | 'Downloading' | 'Error'
 export type MountState = 'Idle' | 'Tracking' | 'Slewing' | 'Parking' | 'Parked' | 'Error'
 export interface NetworkInterfaceInfo {

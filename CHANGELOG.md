@@ -13,6 +13,8 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Changed
 
+- **Power boxes and accessories:** power boxes say so in the Equipment list, with their own icon, and anything else NOVA
+  has no panel for is an **Accessory** with an icon, instead of "Other" without one.
 - **Save a plan before it's finished:** a plan only needs a name to be saved or downloaded, so you can add targets,
   coordinates or frames later. Starting it still needs all of them.
 - **A plan you can read at a glance:** each target in the Plan tab is a card in its own colour, saying its name, when it

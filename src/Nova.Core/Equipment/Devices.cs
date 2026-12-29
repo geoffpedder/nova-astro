@@ -3,7 +3,7 @@ using Nova.Core.Imaging;
 
 namespace Nova.Core.Equipment;
 
-public enum DeviceKind { Camera, Mount, Focuser, FilterWheel, Rotator, Guider, Dome, Weather, FlatPanel, Other }
+public enum DeviceKind { Camera, Mount, Focuser, FilterWheel, Rotator, Guider, Dome, Weather, FlatPanel, PowerBox, Other }
 
 public sealed record DeviceInfo(string Name, IReadOnlyList<DeviceKind> Kinds, bool IsConnected);
 

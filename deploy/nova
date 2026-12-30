@@ -25,6 +25,7 @@ EOF
 
 # The PHD2 services set up here, as install.sh decides: only with PHD2 and its virtual screen installed.
 phd2_units() {
+  [ "$own_phd2" = no ] || return 0
   command -v phd2 >/dev/null && command -v Xvfb >/dev/null || return 0
   echo nova-display
   if command -v icewm >/dev/null || command -v openbox >/dev/null; then echo nova-wm; fi
@@ -37,6 +38,14 @@ version() { cat /opt/nova/VERSION 2>/dev/null || echo "built here (no release ve
 # NOVA's own INDI server, unless your own runs the drivers (nova setup --own-indi): then it's left off.
 indi_unit=indiserver
 grep -qsiE '^Nova__IndiExternal=(true|1|yes)[[:space:]]*$' /etc/nova/nova.env && indi_unit=""
+
+own_phd2=no
+grep -qsiE '^Nova__Phd2External=(true|1|yes)[[:space:]]*$' /etc/nova/nova.env && own_phd2=yes
+# What stopping and starting covers, for the messages.
+what=NOVA
+[ -n "$indi_unit" ] && what="$what, INDI"
+[ "$own_phd2" = no ] && what="$what, PHD2"
+what="$(sed 's/\(.*\), /\1 and /' <<<"$what")"
 
 command="${1:-help}"
 [ $# -gt 0 ] && shift
@@ -51,7 +60,8 @@ case "$command" in
     wanted=" $indi_unit nova $(phd2_units | tr '\n' ' ')"
     stopped=no
     [ -z "$indi_unit" ] && echo "  INDI          your own server ($(sed -n 's/^Nova__IndiHost=//p' /etc/nova/nova.env | tail -1):$(sed -n 's/^Nova__IndiPort=//p' /etc/nova/nova.env | tail -1))"
-    for unit in $indi_unit nova nova-display nova-wm phd2 nova-screen; do
+    [ "$own_phd2" = yes ] && echo "  PHD2          your own"
+    for unit in $indi_unit nova $([ "$own_phd2" = no ] && echo nova-display nova-wm phd2 nova-screen); do
       systemctl cat "$unit" >/dev/null 2>&1 || continue
       state="$(systemctl is-active "$unit" 2>/dev/null || true)"
       if [ "$state" != active ]; then
@@ -84,7 +94,7 @@ case "$command" in
       *) echo "nova stop takes only --boot (leave them stopped when the computer starts)" >&2; exit 1 ;;
     esac
     units=""
-    for unit in phd2 nova-screen nova-wm nova-display $indi_unit nova; do
+    for unit in $([ "$own_phd2" = no ] && echo phd2 nova-screen nova-wm nova-display) $indi_unit nova; do
       if systemctl cat "$unit" >/dev/null 2>&1; then units="$units $unit"; fi
     done
     [ -n "$units" ] || { echo "NOVA's services aren't installed." >&2; exit 1; }
@@ -92,15 +102,15 @@ case "$command" in
     [ "$boot" = yes ] && sudo systemctl disable $units >/dev/null
     if grep -qs 'nova\.service' /proc/self/cgroup; then
       # NOVA's own terminal (Activity tab) is part of NOVA, so it goes too: don't wait for the stop.
-      echo "Stopping NOVA, INDI and PHD2: this terminal closes with NOVA. Start them again over SSH: nova start"
+      echo "Stopping $what: this terminal closes with NOVA. Start them again over SSH: nova start"
       # shellcheck disable=SC2086
       sudo systemctl --no-block stop $units
       exit 0
     fi
     # shellcheck disable=SC2086
     sudo systemctl stop $units
-    if [ "$boot" = yes ]; then echo "Stopped NOVA, INDI and PHD2, until: nova start"
-    else echo "Stopped NOVA, INDI and PHD2. They start again with the computer, or with: nova start   (nova stop --boot keeps them stopped)"; fi ;;
+    if [ "$boot" = yes ]; then echo "Stopped $what, until: nova start"
+    else echo "Stopped $what. $([ "$what" = NOVA ] && echo It starts || echo They start) again with the computer, or with: nova start   (nova stop --boot leaves that off)"; fi ;;
   start)
     systemctl cat nova >/dev/null 2>&1 || { echo "NOVA's services aren't installed." >&2; exit 1; }
     units="$indi_unit nova $(phd2_units | tr '\n' ' ')"

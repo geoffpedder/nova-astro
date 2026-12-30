@@ -15,6 +15,11 @@ What changed in each release. The newest is first. A release's section here beco
   keeps one always on (the mount's or the mini PC's, say), and outputs can't be switched while a plan runs. It works
   with drivers that use INDI's standard power controls, in INDI 2.1.7 or newer. **Connect equipment** now connects the
   power box too, before the rest; choose **None** in the panel if you'd rather it didn't.
+- **Installing on a computer you've set up your way:** `setup.sh --minimal` installs only NOVA, a plate solver and, if
+  there's none, INDI. It leaves out Avahi, polkit, the hotspot, webcam, terminal and Bluetooth packages, doesn't touch
+  the network, firewall or time settings, and lists what it left out. It's remembered; `nova setup --full` adds the rest.
+- **Your own PHD2:** `nova setup --own-phd2` makes NOVA use the PHD2 you run yourself (one you built, say) and never
+  start its own. `--nova-phd2` switches back.
 
 ### Changed
 
@@ -31,6 +36,10 @@ What changed in each release. The newest is first. A release's section here beco
 
 ### Fixed
 
+- **Your own INDI and PHD2 services are left alone:** installing or updating NOVA replaced an `indiserver.service` or
+  `phd2.service` of your own with NOVA's, and with `--own-indi` it also switched INDI off. With `--own-indi`, and for
+  PHD2 always, yours now stay as they are and keep running through `nova stop` and `nova uninstall`. Without it, an
+  `indiserver.service` that was there is kept as a copy beside NOVA's.
 - **Equipment from drivers you've removed:** removing a driver in Drivers… now sets the roles that used its devices to
   None, so NOVA doesn't go on looking for them, and saving a profile leaves them out. In the profile in use, a device
   that isn't there says **(not found)**; press **Save current** to take out one whose driver is gone. A device that's

@@ -41,6 +41,10 @@ public class SetupGuideTests : IDisposable
         Assert.False(missing.Optional);
         Assert.StartsWith(DriverSetupService.InstallCommand("indi_eqmod_telescope", DriverSetupService.IsArch), missing.Fix);
         Assert.False(check.SolvedOnce);
+
+        // Your own PHD2 needn't be installed here, nor its screen.
+        options.Value.Phd2External = true;
+        Assert.DoesNotContain(guide.Check().Problems, p => p.Text.Contains("PHD2"));
     }
 
     [Fact]

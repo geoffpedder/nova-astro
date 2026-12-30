@@ -12,8 +12,15 @@ if [ ! -x "$SRC/Nova.Server" ] && [ ! -f "$SRC/Nova.Server" ]; then
   exit 1
 fi
 # Your own INDI server (Nova__IndiExternal=true, set by "nova setup --own-indi") needs no indiserver here.
+is_set() { grep -qsiE "^$1=(true|1|yes)[[:space:]]*$" /etc/nova/nova.env; }
 own_indi=no
-grep -qsiE '^Nova__IndiExternal=(true|1|yes)[[:space:]]*$' /etc/nova/nova.env && own_indi=yes
+is_set Nova__IndiExternal && own_indi=yes
+# Your own PHD2 (nova setup --own-phd2), and a computer set up its own way (nova setup --minimal): Avahi and the
+# firewall are left alone.
+own_phd2=no
+is_set Nova__Phd2External && own_phd2=yes
+minimal=no
+is_set Nova__Minimal && minimal=yes
 if [ "$own_indi" = no ] && ! command -v indiserver >/dev/null; then
   echo "indiserver not found. Install INDI first: setup.sh does it (or on Arch: sudo pacman -S libindi)." >&2
   exit 1
@@ -56,7 +63,7 @@ install -m 644 "$HERE"/icewm/* /opt/nova/icewm/
 # The maintenance scripts and the "nova" command (nova update, nova doctor, ...), so they work without a copy of the
 # source. install(1) replaces files rather than writing into them, so a running "nova update" isn't disturbed.
 install -d /opt/nova/scripts
-for script in update.sh doctor.sh setup.sh uninstall.sh indi-units.sh; do
+for script in update.sh doctor.sh setup.sh uninstall.sh indi-units.sh phd2-units.sh; do
   install -m 755 "$HERE/$script" "/opt/nova/scripts/$script"
 done
 install -D -m 755 "$HERE/nova" /usr/local/bin/nova
@@ -70,10 +77,31 @@ chown "$NOVA_USER" /etc/nova/indi.env
 # The hotspot's name and password, which NOVA writes (set on its page) and the hotspot's helper reads: NOVA's alone.
 [ -f /etc/nova/hotspot.conf ] || install -m 600 /dev/null /etc/nova/hotspot.conf
 chown "$NOVA_USER" /etc/nova/hotspot.conf
+# A phd2.service that isn't NOVA's means you run PHD2 yourself: NOVA uses it as it is (nova setup --nova-phd2 changes that).
+if [ "$own_phd2" = no ] && [ -f /etc/systemd/system/phd2.service ] && ! grep -q NOVA /etc/systemd/system/phd2.service; then
+  own_phd2=yes
+  sed -i '/^Nova__Phd2External=/d' /etc/nova/nova.env
+  echo "Nova__Phd2External=true" >> /etc/nova/nova.env
+fi
 chmod 600 /etc/nova/hotspot.conf
 
+# Every service is kept in /opt/nova/units; the ones used here go to systemd. indiserver.service is
+# an everyday name: one that's yours is left alone when you run INDI yourself, and kept as a copy otherwise.
+install -d /opt/nova/units
 for unit in indiserver nova nova-display nova-wm phd2 nova-screen nova-hotspot nova-mdns nova-update@; do
-  sed "s/NOVA_USER/$NOVA_USER/" "$HERE/$unit.service" > "/etc/systemd/system/$unit.service"
+  sed "s/NOVA_USER/$NOVA_USER/" "$HERE/$unit.service" > "/opt/nova/units/$unit.service"
+  case "$unit" in
+    indiserver) [ "$own_indi" = yes ] && continue ;;
+    phd2|nova-display|nova-wm|nova-screen) [ "$own_phd2" = yes ] && continue ;;
+    nova-mdns) [ "$minimal" = yes ] && continue ;;
+  esac
+  target="/etc/systemd/system/$unit.service"
+  if [ -f "$target" ] && [ "$unit" = indiserver ] && ! grep -q NOVA "$target"; then
+    cp -L "$target" "$target.before-nova"
+    echo "$unit.service was there already: kept as $target.before-nova. To run it yourself: nova setup --own-indi"
+  fi
+  rm -f "$target"
+  cp "/opt/nova/units/$unit.service" "$target"
 done
 
 # Serial mounts and focusers need the serial group (uucp on Arch, dialout on Debian/Ubuntu); a webcam (the Webcam
@@ -104,44 +132,26 @@ else
   echo "polkit isn't installed, so NOVA can't restart or shut down the mini PC. To allow it, install polkit (Arch: polkit, Debian/Ubuntu: polkitd), then run this again."
 fi
 
-install -m 644 "$HERE/nova-mdns.timer" /etc/systemd/system/nova-mdns.timer
+install -m 644 "$HERE/nova-mdns.timer" /opt/nova/units/nova-mdns.timer
+[ "$minimal" = yes ] || install -m 644 "$HERE/nova-mdns.timer" /etc/systemd/system/nova-mdns.timer
 systemctl daemon-reload
 systemctl enable nova.service
-if systemctl list-unit-files avahi-daemon.service >/dev/null 2>&1; then systemctl enable --now nova-mdns.timer >/dev/null 2>&1 || true; fi
+if [ "$minimal" = no ] && systemctl list-unit-files avahi-daemon.service >/dev/null 2>&1; then systemctl enable --now nova-mdns.timer >/dev/null 2>&1 || true; fi
 # NOVA's own INDI server, or none when your own runs the drivers (nova.env's Nova__IndiExternal).
 bash "$HERE/indi-units.sh"
-[ "$own_indi" = no ] && systemctl restart indiserver.service
+if [ "$own_indi" = no ]; then systemctl restart indiserver.service; fi
 systemctl restart nova.service
 [ "$own_indi" = yes ] && echo "INDI: your own server, at $(sed -n 's/^Nova__IndiHost=//p' /etc/nova/nova.env | tail -1):$(sed -n 's/^Nova__IndiPort=//p' /etc/nova/nova.env | tail -1) (NOVA's is off)"
 
-# Headless PHD2 (optional): runs on a virtual display, viewable in the browser on port 6080.
-if command -v phd2 >/dev/null && command -v Xvfb >/dev/null; then
-  systemctl enable nova-display.service
-  systemctl restart nova-display.service
-  if command -v icewm >/dev/null || command -v openbox >/dev/null; then
-    systemctl enable nova-wm.service
-    systemctl restart nova-wm.service
-    command -v icewm >/dev/null || echo "PHD2's screen uses Openbox: install icewm (nova setup does) for a taskbar of PHD2's windows."
-  else
-    echo "Without a window manager PHD2 won't fill its screen and its windows can't be moved. Fix: install icewm, then run this installer again."
-  fi
-  systemctl enable phd2.service
-  systemctl restart phd2.service
-  if command -v x11vnc >/dev/null && command -v websockify >/dev/null; then
-    systemctl enable nova-screen.service
-    systemctl restart nova-screen.service
-    echo "PHD2 screen: http://$(uname -n).local:6080/vnc.html"
-  else
-    echo "For PHD2's screen in the browser: nova setup (or on Arch: sudo pacman -S x11vnc && yay -S novnc websockify)"
-  fi
-else
-  echo "Headless PHD2 not set up. nova setup sets it up (on Arch, by hand:"
-  echo "sudo pacman -S xorg-server-xvfb x11vnc icewm && yay -S phd2 novnc websockify, then run this installer again)."
-fi
+# Headless PHD2 (optional), or none when you run PHD2 yourself (nova.env's Nova__Phd2External).
+bash "$HERE/phd2-units.sh"
+[ "$own_phd2" = yes ] && echo "PHD2: yours (NOVA connects to it, and doesn't start it)"
 
 # A firewall that blocks incoming connections (Omarchy turns ufw on) keeps browsers out: let NOVA's ports in.
 # 5000 the web page, 10001 Stellarium's telescope link, 5353/udp mDNS so <name>.local resolves.
-if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
+if [ "$minimal" = yes ]; then
+  echo "Firewall: left as it is. If you have one on, let in TCP 5000 (NOVA's page) and 10001 (Stellarium, if you use it)."
+elif command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
   ufw allow 5000/tcp comment 'NOVA' >/dev/null
   ufw allow 10001/tcp comment 'NOVA: Stellarium telescope link' >/dev/null
   ufw allow 5353/udp comment 'mDNS: .local names' >/dev/null

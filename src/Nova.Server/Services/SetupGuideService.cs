@@ -77,9 +77,9 @@ public sealed class SetupGuideService
         // Guiding and the simulator's stars matter only on the mini PC (Linux).
         if (OperatingSystem.IsLinux())
         {
-            if (!OnPath("phd2"))
+            if (!_options.Phd2External && !OnPath("phd2"))
                 problems.Add(new SetupProblem("PHD2 isn't installed, so there's no guiding", "nova setup   (answer yes to PHD2)", true));
-            else if (_options.Phd2ScreenPort > 0 && Api.Phd2ScreenApi.NoVncFolder(_options) is null)
+            else if (_options is { Phd2ScreenPort: > 0, Phd2External: false } && Api.Phd2ScreenApi.NoVncFolder(_options) is null)
                 problems.Add(new SetupProblem("noVNC isn't installed, so PHD2's screen can't be shown", "nova setup", true));
 
             if (chosen.Any(d => d.Exec == "indi_simulator_ccd") && !HasGsc())

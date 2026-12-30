@@ -155,6 +155,8 @@ deploy/setup.sh                  # as yourself, not with sudo
 | `--catalog tycho2\|gaia-500` | Asterion's star catalog; later, `nova setup --catalog gaia-500` adds another |
 | `--no-phd2` | leave guiding out |
 | `--own-indi [HOST:PORT]` | use [your own INDI server](#your-own-indi-server) (`localhost:7624` if not given); `--nova-indi` switches back |
+| `--own-phd2` | use [your own PHD2](#your-own-phd2); `--nova-phd2` switches back |
+| `--minimal` | [install only what NOVA can't do without](#a-computer-already-set-up-your-way), and leave the rest of the computer alone; `--full` adds the rest after all |
 | `--release-file nova-….tar.gz` | install that downloaded release instead of fetching the latest |
 | `--build` | build NOVA from the source instead of downloading a release (needs the .NET 10 SDK and Node) |
 
@@ -367,6 +369,60 @@ Drivers…** has nothing to choose. `nova doctor` checks that your server answer
 PHD2, NOVA's guider) works as usual. To go back to NOVA's own server: `nova setup --nova-indi`.
 
 The setting is `Nova__IndiExternal=true` in `/etc/nova/nova.env`, with `Nova__IndiHost` and `Nova__IndiPort`.
+
+An `indiserver.service` of your own is left as it is. (If NOVA finds one while installing without `--own-indi`, it
+puts its own in its place and keeps yours beside it as `indiserver.service.before-nova`.)
+
+## Your own PHD2
+
+NOVA connects to any PHD2 on port 4400, so one you start yourself (built from source, on your desktop, with your own
+systemd unit) works too: turn on **Tools → Enable Server** in it, and tell NOVA it's yours:
+
+```bash
+nova setup --own-phd2
+```
+
+NOVA then never installs, starts or stops PHD2, and has no **PHD2** tab, as that shows the screen of the PHD2 it runs
+itself. A `phd2.service` of your own is noticed when NOVA is installed, and does the same. To have NOVA run PHD2:
+`nova setup --nova-phd2`.
+
+The setting is `Nova__Phd2External=true` in `/etc/nova/nova.env`. For a PHD2 on another computer, set
+`Nova__Phd2Host` there too, then `nova restart`.
+
+## A computer already set up your way
+
+On a computer you've already set up, with its own network, services and perhaps INDI, `--minimal` adds as little as
+it can:
+
+```bash
+deploy/setup.sh --minimal --own-indi
+```
+
+It installs NOVA, a plate solver if there's none, and the few packages those need (`curl`, `unzip` and ICU). INDI is
+installed only if there isn't one and you haven't said `--own-indi`. On Debian and Ubuntu it doesn't upgrade packages
+you have; on Arch it updates the system first, but only if something has to be added.
+
+These are left out, and NOVA runs without them:
+
+| Left out | What needs it |
+|---|---|
+| PHD2 | guiding with PHD2 (NOVA's own guider doesn't; a PHD2 that's here already is used as [your own](#your-own-phd2)) |
+| Avahi | `http://<name>.local:5000`; use the computer's address instead |
+| polkit | restarting, shutting down and setting the clock from NOVA's page |
+| udisks2 | saving frames to a USB drive |
+| ffmpeg, v4l-utils | the Webcam tab |
+| ttyd | the terminal in the Activity tab |
+| hostapd, iw | the Wi-Fi hotspot |
+| BlueZ, Bleak | a ZWO mount over Bluetooth |
+
+Any of them that's there already is used. The settings of Avahi, Bluetooth, the time servers and the firewall aren't
+touched: with a firewall on, let in TCP port 5000 yourself (and 10001 for Stellarium).
+
+What NOVA does add: its own services, the `nova` command, its settings in `/etc/nova`, permission rules if polkit is
+there, and your user to the groups for serial ports, webcams, Bluetooth and reading logs. `nova uninstall` takes
+all but the groups away again.
+
+It's remembered, so `nova update` and `nova setup` keep to it. `nova setup --full` adds everything after all.
 
 ## Building INDI yourself (Debian, Raspberry Pi OS, Ubuntu)
 

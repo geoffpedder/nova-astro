@@ -60,7 +60,7 @@ public sealed class GuiderService : IAsyncDisposable
         : new(
             Host, _phd2.IsConnected, _phd2.State, _phd2.IsSettling, _phd2.Version,
             _phd2.PixelScale, _phd2.Snr, _phd2.Hfd, _phd2.Stats, _phd2.History,
-            _phd2.Profiles, _phd2.Profile, _phd2.EquipmentConnected, _options.Phd2ScreenPort > 0 ? _options.Phd2ScreenPort : null,
+            _phd2.Profiles, _phd2.Profile, _phd2.EquipmentConnected, _options is { Phd2ScreenPort: > 0, Phd2External: false } ? _options.Phd2ScreenPort : null,
             WantsConnection, _phd2.Drift, "phd2", _nova?.Status));
 
     /// <summary>

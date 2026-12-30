@@ -32,6 +32,8 @@ public sealed class NovaOptions
     public int Phd2Port { get; set; } = 4400;
     /// <summary>Keep trying to connect to PHD2 in the background (it runs as a service on the mini PC).</summary>
     public bool Phd2AutoConnect { get; set; } = true;
+    /// <summary>PHD2 is the user's own (nova setup --own-phd2), not NOVA's phd2.service: NOVA connects to it, but has no screen of it to show.</summary>
+    public bool Phd2External { get; set; }
     /// <summary>noVNC port for viewing PHD2's virtual screen in a browser (deploy/nova-screen.service); 0 hides the link.</summary>
     public int Phd2ScreenPort { get; set; } = 6080;
     /// <summary>x11vnc's port for PHD2's virtual screen (localhost only), relayed through NOVA for the PHD2 tab.</summary>

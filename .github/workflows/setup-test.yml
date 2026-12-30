@@ -43,6 +43,11 @@ jobs:
       fail-fast: false
       matrix:
         image: ['debian:trixie', 'ubuntu:26.04', 'archlinux']
+        mode: [full]
+        include:
+          # A computer already set up its own way, with its own INDI and PHD2.
+          - image: 'debian:trixie'
+            mode: minimal
     # Arch's AUR drivers need exactly Arch's INDI version, so for a few days after an INDI update they can't
     # install: report it, but don't hold up a release for it.
     continue-on-error: ${{ matrix.image == 'archlinux' }}
@@ -55,5 +60,5 @@ jobs:
       - name: Allow user namespaces, as a normal PC does
         # GitHub's Ubuntu runners restrict them (AppArmor), which stops the sandbox PHD2's image loader uses.
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-      - name: setup.sh in ${{ matrix.image }}
-        run: tests/setup/test-setup.sh '${{ matrix.image }}' out/nova-*-linux-x64.tar.gz
+      - name: setup.sh in ${{ matrix.image }} (${{ matrix.mode }})
+        run: tests/setup/test-setup.sh '${{ matrix.image }}' out/nova-*-linux-x64.tar.gz '${{ matrix.mode }}'

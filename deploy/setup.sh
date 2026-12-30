@@ -11,6 +11,9 @@
 #   --release-file nova-….tar.gz  installs that downloaded release instead (no internet needed for NOVA itself)
 #   --own-indi [HOST:PORT]      use your own INDI server (default localhost:7624): NOVA's own is switched off
 #   --nova-indi                 back to NOVA's own INDI server
+#   --own-phd2                  use your own PHD2, however you run it: NOVA's own is switched off (--nova-phd2: back)
+#   --minimal                   only NOVA, a plate solver and, unless you have it, INDI: nothing else is installed
+#                               or changed. Remembered; --full adds the rest after all
 # Works on Arch (and Omarchy, EndeavourOS, Manjaro), Debian 13, Raspberry Pi OS (64-bit, trixie) and Ubuntu 26.04.
 # On Debian, Raspberry Pi OS and Ubuntu, INDI built by hand (see docs/INSTALL.md) is noticed and left as it is.
 # Run it as yourself (not with sudo): it asks for sudo when it needs it. Safe to run again: it only adds what's missing.
@@ -29,6 +32,8 @@ phd2_choice=""
 brands_choice=""
 indi_choice=""
 indi_address=""
+phd2_runs=""
+system_choice=""
 while [ $# -gt 0 ]; do
   arg="$1"; shift
   case "$arg" in
@@ -44,7 +49,11 @@ while [ $# -gt 0 ]; do
       indi_choice=own
       if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then indi_address="$1"; shift; fi ;;
     --nova-indi) indi_choice=nova ;;
-    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --own-phd2) phd2_runs=own ;;
+    --nova-phd2) phd2_runs=nova ;;
+    --minimal) system_choice=minimal ;;
+    --full) system_choice=full ;;
+    -h|--help) sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
 done
@@ -65,17 +74,25 @@ if [ -n "$indi_address" ]; then
   [ "$indi_address" != "$indi_host" ] && indi_port="${indi_address##*:}"
   [[ "$indi_port" =~ ^[0-9]+$ ]] && [ -n "$indi_host" ] || { echo "--own-indi takes HOST:PORT, e.g. localhost:7624" >&2; exit 1; }
 fi
-# Only the INDI server asked about (--own-indi or --nova-indi) where NOVA is installed: just that.
-indi_only=no
-if [ -x /opt/nova/Nova.Server ] && [ -n "$indi_choice" ] && [ -z "$solver_choice$catalog_choice$database_choice$brands_choice$release_file$phd2_choice" ] \
-  && [ "$build" = no ]; then
-  indi_only=yes
+# What nova.env says already: your own INDI and PHD2, and --minimal, stay as chosen until told otherwise.
+is_set() { grep -qsiE "^$1=(true|1|yes)[[:space:]]*$" /etc/nova/nova.env; }
+installed=no
+[ -x /opt/nova/Nova.Server ] && installed=yes
+own_indi=no
+{ [ "$indi_choice" = own ] || { [ -z "$indi_choice" ] && is_set Nova__IndiExternal; }; } && own_indi=yes
+minimal=no
+{ [ "$system_choice" = minimal ] || { [ -z "$system_choice" ] && is_set Nova__Minimal; }; } && minimal=yes
+# Only who runs INDI or PHD2 asked about (--own-indi, --nova-phd2, ...) where NOVA is installed: just that.
+services_only=no
+if [ "$installed" = yes ] && [ -n "$indi_choice$phd2_runs" ] && [ "$build" = no ] \
+  && [ -z "$solver_choice$catalog_choice$database_choice$brands_choice$release_file$phd2_choice$system_choice" ]; then
+  services_only=yes
 fi
 # Only the plate solver asked about (--solver, --catalog or --database) where NOVA is installed: just that, leaving
 # the packages, drivers, PHD2 and NOVA itself alone.
 solver_only=no
 if [ -x /opt/nova/Nova.Server ] && [ -n "$solver_choice$catalog_choice$database_choice" ] && [ "$build" = no ] \
-  && [ -z "$release_file" ] && [ -z "$brands_choice" ]; then
+  && [ -z "$release_file" ] && [ -z "$brands_choice$system_choice" ]; then
   solver_only=yes
 fi
 
@@ -94,48 +111,98 @@ ask() {
   [[ "${reply:-$2}" =~ ^[Yy] ]]
 }
 
+# One of NOVA's settings, in nova.env: install.sh only creates that file, so it's changed by key, leaving the rest.
+set_setting() {
+  if sudo grep -q "^$1=" /etc/nova/nova.env; then sudo sed -i "s|^$1=.*|$1=$2|" /etc/nova/nova.env
+  else echo "$1=$2" | sudo tee -a /etc/nova/nova.env >/dev/null; fi
+}
+drop_setting() { sudo sed -i "/^$1=/d" /etc/nova/nova.env; }
+# A script of NOVA's: the copy beside this one, or the installed one.
+script() { if [ -n "$HERE" ] && [ -f "$HERE/$1" ]; then echo "$HERE/$1"; else echo "/opt/nova/scripts/$1"; fi; }
+
 # NOVA's own INDI server, or yours (--own-indi / --nova-indi): nova.env says which, and indi-units.sh puts NOVA's
 # indiserver.service on or off to match. NOVA restarts to connect to the one chosen.
 switch_indi() {
   [ -n "$indi_choice" ] && [ -f /etc/nova/nova.env ] || return 0
-  local units="$HERE/indi-units.sh"
-  [ -f "$units" ] || units=/opt/nova/scripts/indi-units.sh
-  set_env() {
-    if grep -q "^$1=" /etc/nova/nova.env; then sudo sed -i "s|^$1=.*|$1=$2|" /etc/nova/nova.env
-    else echo "$1=$2" | sudo tee -a /etc/nova/nova.env >/dev/null; fi
-  }
   if [ "$indi_choice" = own ]; then
     say "INDI: your own server, at $indi_host:$indi_port"
-    set_env Nova__IndiExternal true
-    set_env Nova__IndiHost "$indi_host"
-    set_env Nova__IndiPort "$indi_port"
-    sudo bash "$units"
-    echo "NOVA's own INDI server is stopped and won't start with the computer. Your server chooses the drivers."
+    own_indi_settings
+    sudo bash "$(script indi-units.sh)"
+    echo "NOVA's own INDI server is off and won't start with the computer. Your server chooses the drivers."
     (exec 3<>"/dev/tcp/$indi_host/$indi_port") 2>/dev/null \
       || echo "Nothing answers at $indi_host:$indi_port yet: NOVA connects once your INDI server is running."
   else
     say "INDI: NOVA's own server"
-    sudo sed -i '/^Nova__IndiExternal=/d' /etc/nova/nova.env
-    set_env Nova__IndiHost localhost
-    set_env Nova__IndiPort 7624
+    drop_setting Nova__IndiExternal
+    set_setting Nova__IndiHost localhost
+    set_setting Nova__IndiPort 7624
     if ! has indiserver; then
       echo "There's no indiserver on this computer: run nova setup to install INDI, then nova restart." >&2
     fi
     echo "Stop your own INDI server first if it uses port 7624, or the two will compete for it."
-    sudo bash "$units"
+    sudo bash "$(script indi-units.sh)"
+  fi
+  sudo systemctl try-restart nova
+}
+own_indi_settings() {
+  set_setting Nova__IndiExternal true
+  set_setting Nova__IndiHost "$indi_host"
+  set_setting Nova__IndiPort "$indi_port"
+}
+
+# The same for PHD2 (--own-phd2 / --nova-phd2), with phd2-units.sh.
+switch_phd2() {
+  [ -n "$phd2_runs" ] && [ -f /etc/nova/nova.env ] || return 0
+  if [ "$phd2_runs" = own ]; then
+    say "PHD2: your own"
+    set_setting Nova__Phd2External true
+    sudo bash "$(script phd2-units.sh)"
+    echo "NOVA connects to it once it's running with Tools > Enable Server on. NOVA doesn't start it or show its screen."
+  else
+    say "PHD2: NOVA's own"
+    drop_setting Nova__Phd2External
+    has phd2 && echo "Close your own PHD2 first if it's running, or the two will compete for the guide camera."
+    sudo bash "$(script phd2-units.sh)"
   fi
   sudo systemctl try-restart nova
 }
 
-if [ "$indi_only" = yes ]; then
-  if [ "$indi_choice" = own ]; then
-    echo "NOVA will use your INDI server at $indi_host:$indi_port, and switch its own off (it won't start with the computer)."
-    echo "Equipment → Drivers… then has nothing to choose: your server runs the drivers. Nothing else changes."
-  else
-    echo "NOVA will start its own INDI server again (port 7624), with the drivers chosen in Equipment → Drivers…"
+# These choices have to be known before NOVA's installer first starts anything: otherwise it would start its own
+# INDI server beside yours, and put its services in the place of yours.
+settings_before_install() {
+  [ -n "$indi_choice$phd2_runs$system_choice" ] || return 0
+  if [ ! -f /etc/nova/nova.env ]; then
+    local template="$HERE/nova.env"
+    if [ -z "$HERE" ] || [ ! -f "$template" ]; then
+      template="$work/nova.env"
+      curl -fsSL -o "$template" "https://raw.githubusercontent.com/$REPO/main/deploy/nova.env"
+    fi
+    sudo install -D -m 644 "$template" /etc/nova/nova.env
   fi
+  [ "$indi_choice" = own ] && own_indi_settings
+  [ "$phd2_runs" = own ] && set_setting Nova__Phd2External true
+  case "$system_choice" in
+    minimal) set_setting Nova__Minimal true ;;
+    full) drop_setting Nova__Minimal ;;
+  esac
+  return 0
+}
+
+if [ "$services_only" = yes ]; then
+  case "$indi_choice" in
+    own)
+      echo "NOVA will use your INDI server at $indi_host:$indi_port, and switch its own off (it won't start with the computer)."
+      echo "Equipment → Drivers… then has nothing to choose: your server runs the drivers." ;;
+    nova) echo "NOVA will start its own INDI server again (port 7624), with the drivers chosen in Equipment → Drivers…" ;;
+  esac
+  case "$phd2_runs" in
+    own) echo "NOVA will use the PHD2 you run yourself (port 4400), and switch its own off." ;;
+    nova) echo "NOVA will run PHD2 itself again, without a screen, when it's installed." ;;
+  esac
+  echo "Nothing else changes."
   ask "Go ahead?" y || { echo "Nothing changed."; exit 0; }
   switch_indi
+  switch_phd2
   [ -f "$HERE/doctor.sh" ] && { say "Checking everything"; bash "$HERE/doctor.sh" || true; }
   exit 0
 fi
@@ -196,13 +263,17 @@ indi_built=no
 if [ "$family" != arch ] && has indiserver && ! dpkg -S "$(readlink -f "$(command -v indiserver)")" >/dev/null 2>&1; then
   indi_built=yes
 fi
+# With --minimal, INDI is only installed when there's none to use: not with your own server (which may be on another
+# computer), nor when it's here already.
+leave_indi=$indi_built
+[ "$minimal" = yes ] && { [ "$own_indi" = yes ] || has indiserver; } && leave_indi=yes
 
 # A minimal Debian or Ubuntu may lack the download tools the checks below use.
-if [ "$family" != arch ] && { ! has curl || ! has xz; }; then
-  sudo apt-get update && sudo apt-get install -y curl xz-utils
+if [ "$family" != arch ] && { ! has curl || { [ "$leave_indi" = no ] && ! has xz; }; }; then
+  sudo apt-get update && sudo apt-get install -y $([ "$minimal" = yes ] && echo --no-install-recommends) curl $([ "$leave_indi" = yes ] || echo xz-utils)
 fi
 # (grep -c reads the whole list: grep -q would stop early, and pipefail would take xz's broken pipe as a failure.)
-if [ "$family" = ubuntu ] && [ "$indi_built" = no ] && [ "$(curl -fsSL "$index" 2>/dev/null | xz -dc 2>/dev/null | grep -c '^Package: indi-bin$')" = 0 ]; then
+if [ "$family" = ubuntu ] && [ "$leave_indi" = no ] && [ "$(curl -fsSL "$index" 2>/dev/null | xz -dc 2>/dev/null | grep -c '^Package: indi-bin$')" = 0 ]; then
   echo "INDI's Ubuntu packages aren't built for ${PRETTY_NAME:-$codename}. Use Ubuntu 26.04 or newer." >&2
   exit 1
 fi
@@ -228,7 +299,7 @@ sx|libindi-sx|Starlight Xpress cameras and filter wheels
 eqmod|libindi-eqmod|Sky-Watcher and Orion EQ mounts (EQMod)
 celestron|libindi-celestronaux|Celestron mounts on the AUX port"
 brands=""
-if [ "$family" = arch ] && [ "$solver_only" = no ]; then
+if [ "$family" = arch ] && [ "$solver_only" = no ] && { [ "$leave_indi" = no ] || [ -n "$brands_choice" ]; }; then
   if [ -n "$brands_choice" ]; then
     for key in ${brands_choice//,/ }; do
       grep -q "^$key|" <<<"$brand_table" || { echo "--brands: unknown maker \"$key\" (choose from: $(cut -d'|' -f1 <<<"$brand_table" | paste -sd' '))" >&2; exit 1; }
@@ -314,8 +385,15 @@ fi
 [ "$solver_only" = no ] && echo
 phd2=no
 phd2_failed=no
+if [ "$solver_only" = no ] && [ "$installed" = no ] && [ "$minimal" = yes ] && [ -z "$phd2_runs" ] && has phd2; then
+  phd2_runs=own # already on a computer set up its own way: it's yours
+fi
 if [ "$solver_only" = yes ]; then
   :
+elif [ "$phd2_runs" = own ] || { [ -z "$phd2_runs" ] && is_set Nova__Phd2External; }; then
+  echo "PHD2: NOVA uses your own."
+elif [ "$minimal" = yes ]; then
+  : # in the list of what's left out
 elif [ "$indi_built" = yes ]; then
   echo "INDI here was built by hand ($(command -v indiserver)), so setup leaves it as it is, and leaves out PHD2: its"
   echo "packages need INDI's, which would overwrite yours. NOVA's own guider needs nothing more."
@@ -326,7 +404,7 @@ elif [ "$phd2_choice" != no ]; then
 fi
 
 gsc=no
-if [ "$family" != arch ] && [ "$solver_only" = no ] && ! { has gsc && [ -d /usr/share/GSC ]; }; then
+if [ "$family" != arch ] && [ "$solver_only" = no ] && [ "$minimal" = no ] && ! { has gsc && [ -d /usr/share/GSC ]; }; then
   ask "Install the GSC star catalog? Only INDI's CCD Simulator uses it, to draw stars (a 200 MB download)." n && gsc=yes
 fi
 
@@ -347,6 +425,8 @@ if [ "$build" = yes ] && [ ! -f "$HERE/publish.sh" ]; then
   echo "--build needs a copy of NOVA's source: git clone https://github.com/$REPO, then run its deploy/setup.sh." >&2
   exit 1
 fi
+
+extras="Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
 
 # What installing the plate solver chosen adds (nothing when it's all there already).
 solver_summary() {
@@ -372,15 +452,19 @@ if [ "$solver_only" = yes ]; then
 else
   echo
   echo "About to install:"
-  if [ "$family" = arch ]; then
+  if [ "$minimal" = yes ] && [ "$leave_indi" = yes ]; then
+    for key in $brands; do echo "  INDI's drivers for $(grep "^$key|" <<<"$brand_table" | cut -d'|' -f3)"; done
+  elif [ "$minimal" = yes ] && [ "$family" != arch ]; then
+    echo "  INDI with all its drivers"
+  elif [ "$family" = arch ]; then
     echo "  INDI, with drivers for:"
     for key in $brands; do echo "    $(grep "^$key|" <<<"$brand_table" | cut -d'|' -f3)"; done
-    echo "  Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+    [ "$minimal" = yes ] || echo "  $extras"
   elif [ "$indi_built" = yes ]; then
     echo "  INDI: your own build, left as it is"
-    echo "  Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+    echo "  $extras"
   else
-    echo "  INDI with all its drivers, Avahi (so <name>.local works), polkit, udisks2 (saving to USB drives), iw, ffmpeg and v4l-utils (the webcam view), hostapd (the Wi-Fi hotspot), ttyd (the terminal), BlueZ and Bleak (ZWO mounts over Bluetooth)"
+    echo "  INDI with all its drivers, $extras"
   fi
   solver_summary
   [ "$phd2" = yes ] && echo "  PHD2 with a virtual screen (Xvfb, IceWM, x11vnc, noVNC)"
@@ -390,7 +474,14 @@ else
   elif [ -n "$release_file" ]; then echo "  NOVA from $(basename "$release_file")"
   elif [ "$keep_build" = yes ]; then echo "  NOVA: your own build, left as it is"
   else echo "  the latest NOVA release"; fi
-  [ "$family" = arch ] && echo "Arch first updates the whole system (pacman -Syu), as it should before installing anything."
+  if [ "$minimal" = yes ]; then
+    echo "Left as it is, or left out (--full adds it):"
+    [ "$leave_indi" = yes ] && echo "  INDI: $([ "$own_indi" = yes ] && echo "your own server" || echo "the one that's here")"
+    echo "  $extras"
+    [ "$phd2_runs" = own ] || is_set Nova__Phd2External || has phd2 || echo "  PHD2 (NOVA's own guider needs nothing more)"
+    echo "  the firewall, Bluetooth, network name and time server settings"
+  fi
+  [ "$family" = arch ] && [ "$leave_indi$minimal" != yesyes ] && echo "Arch first updates the whole system (pacman -Syu), as it should before installing anything."
   ask "Go ahead?" y || { echo "Nothing installed."; exit 0; }
 fi
 
@@ -469,14 +560,9 @@ install_astap_database() {
   fi
 }
 
-# Points NOVA at the solver chosen. nova.env is NOVA's settings file: install.sh only creates it, so it's changed
-# here, by key, leaving the rest as it is.
+# Points NOVA at the solver chosen.
 point_nova_at_solver() {
   [ -f /etc/nova/nova.env ] || return 0
-  set_setting() {
-    if grep -q "^$1=" /etc/nova/nova.env; then sudo sed -i "s|^$1=.*|$1=$2|" /etc/nova/nova.env
-    else echo "$1=$2" | sudo tee -a /etc/nova/nova.env >/dev/null; fi
-  }
   if [ "$solver" = asterion ]; then
     if ! grep -qs "^Nova__AstapPath=$asterion_dir/astap\$" /etc/nova/nova.env; then
       say "Plate solving with Asterion"
@@ -495,7 +581,8 @@ point_nova_at_solver() {
 setup_arch() {
   local aur=""
   for helper in yay paru; do has "$helper" && { aur=$helper; break; }; done
-  if [ -z "$aur" ]; then
+  # With --minimal there may be nothing to fetch from the AUR.
+  if [ -z "$aur" ] && { [ "$minimal" = no ] || [ -n "$brands$database" ] || [ "$build" = yes ]; }; then
     say "AUR helper"
     echo "The ZWO drivers, ASTAP's star database and PHD2 come from the AUR, so this installs yay to fetch them."
     sudo pacman -S --needed --noconfirm base-devel git
@@ -505,12 +592,17 @@ setup_arch() {
   fi
 
   local packages="libindi avahi nss-mdns polkit udisks2 iw ffmpeg v4l-utils hostapd ttyd bluez bluez-utils python-bleak curl unzip"
+  [ "$minimal" = yes ] && packages="$([ "$leave_indi" = yes ] || echo libindi) curl unzip icu"
   [ "$phd2" = yes ] && packages="$packages xorg-server-xvfb x11vnc icewm python-build"
   [ "$public" = no ] && packages="$packages github-cli"
   [ "$build" = yes ] && packages="$packages git dotnet-sdk nodejs npm"
   say "Packages"
+  # Installing on Arch without updating everything can break it, except that nothing new may be needed.
   # shellcheck disable=SC2086
-  sudo pacman -Syu --needed --noconfirm $packages
+  if [ "$minimal" = no ] || [ "$leave_indi" = no ] || ! pacman -Qq $packages >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    sudo pacman -Syu --needed --noconfirm $packages
+  else echo "Nothing to add."; fi
 
   # The command-line ASTAP from its SourceForge page, as on Debian: the AUR's astap builds the desktop program
   # from a source download that isn't always there (it was gone in October 2026), and NOVA needs only the CLI.
@@ -573,11 +665,16 @@ install_ttyd() {
 }
 
 setup_apt() {
+  # --minimal adds what's missing without upgrading what's there.
+  local add="sudo apt-get install -y"
+  [ "$minimal" = yes ] && add="$add --no-upgrade --no-install-recommends"
   say "Package lists"
   sudo apt-get update
-  sudo apt-get install -y ca-certificates curl gpg unzip xz-utils
+  $add ca-certificates curl unzip $([ "$leave_indi$minimal" = yesyes ] || echo gpg xz-utils)
 
-  if [ "$indi_built" = yes ]; then
+  if [ "$minimal" = yes ] && [ "$leave_indi" = yes ]; then
+    : # no other repositories needed
+  elif [ "$indi_built" = yes ]; then
     # Ubuntu's universe has some of the packages below; INDI's own repository isn't needed.
     [ "$family" = ubuntu ] && { sudo apt-get install -y software-properties-common && sudo add-apt-repository -y universe; }
   elif [ "$family" = debian ]; then
@@ -603,16 +700,17 @@ setup_apt() {
   local icu
   icu="$(apt-cache pkgnames libicu | grep -E '^libicu[0-9]+$' | sort -V | tail -1)"
   local indi="indi-bin libindi1 indi-3rdparty-drivers"
-  [ "$indi_built" = yes ] && indi=""
+  [ "$leave_indi" = yes ] && indi=""
   local packages="$indi avahi-daemon libnss-mdns polkitd udisks2 iw ffmpeg v4l-utils hostapd bluez python3-bleak tar $icu"
+  [ "$minimal" = yes ] && packages="$indi tar $icu"
   [ "$phd2" = yes ] && packages="$packages phd2 xvfb x11vnc icewm novnc websockify"
   [ "$gsc" = yes ] && packages="$packages gsc"
   [ "$public" = no ] && packages="$packages gh"
   [ "$build" = yes ] && packages="$packages git nodejs npm"
   say "Packages"
   # shellcheck disable=SC2086
-  sudo apt-get install -y $packages
-  install_ttyd
+  $add $packages
+  [ "$minimal" = yes ] || install_ttyd
 
   install_solver
   [ -n "$database" ] && install_astap_database
@@ -624,6 +722,7 @@ if [ "$solver_only" = yes ]; then
   [ -n "$database" ] && install_astap_database
   point_nova_at_solver
   switch_indi
+  switch_phd2
   if [ -f "$HERE/doctor.sh" ]; then
     say "Checking everything"
     bash "$HERE/doctor.sh" || true
@@ -634,6 +733,7 @@ fi
 
 if [ "$family" = arch ]; then setup_arch; else setup_apt; fi
 
+if [ "$minimal" = no ]; then # Avahi, Bluetooth and the time servers
 say "Network names"
 sudo systemctl enable --now avahi-daemon
 
@@ -653,8 +753,10 @@ if [ -d /etc/chrony/sources.d ] && grep -qs ' nts' /etc/chrony/sources.d/*.sourc
   fi
   sudo systemctl try-restart chrony || true
 fi
+fi # not --minimal
 
 # --- NOVA itself ---
+settings_before_install
 if [ "$build" = yes ]; then
   if ! has dotnet || ! dotnet --list-sdks 2>/dev/null | grep -q '^10\.'; then
     echo "Building NOVA needs the .NET 10 SDK: https://learn.microsoft.com/dotnet/core/install/linux" >&2
@@ -684,18 +786,27 @@ fi
 
 point_nova_at_solver
 switch_indi
+switch_phd2
+# The check that keeps <name>.local, which install.sh doesn't touch when that version was installed already.
+if [ "$minimal" = yes ]; then
+  sudo systemctl disable --now nova-mdns.timer >/dev/null 2>&1 || true
+elif [ "$system_choice" = full ] && [ -f /opt/nova/units/nova-mdns.timer ]; then
+  sudo install -m 644 /opt/nova/units/nova-mdns.timer /opt/nova/units/nova-mdns.service /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now nova-mdns.timer >/dev/null 2>&1 || true
+fi
 
 if [ -f "$HERE/doctor.sh" ]; then
   say "Checking everything"
   bash "$HERE/doctor.sh" || true
 fi
-if [ "$family" = arch ] && [ ! -d /usr/share/GSC ]; then
+if [ "$family" = arch ] && [ ! -d /usr/share/GSC ] && [ "$leave_indi$minimal" != yesyes ]; then
   echo
   echo "INDI's CCD Simulator draws no stars without the GSC catalog (real cameras don't need it). On Arch it's"
   echo "built by hand: see \"GSC by hand\" in docs/INSTALL.md."
 fi
-say "Done. Open http://$(uname -n).local:5000 from any computer on this network."
-if [ "$indi_choice" = own ]; then echo "NOVA uses your own INDI server ($indi_host:$indi_port): choose the drivers there."
+say "Done. Open http://$(uname -n).local:5000 from any computer on this network$([ "$minimal" = yes ] && echo " (or this computer's address, if it has no .local name)")."
+if [ "$own_indi" = yes ]; then echo "NOVA uses your own INDI server ($(sed -n 's/^Nova__IndiHost=//p' /etc/nova/nova.env | tail -1):$(sed -n 's/^Nova__IndiPort=//p' /etc/nova/nova.env | tail -1)): choose the drivers there."
 else echo "Choose your equipment's drivers in NOVA: Equipment → Drivers…"; fi
 echo "From now on: nova update (newest release), nova doctor (checks everything), nova setup (adds drivers), nova help"
 [ "$phd2" = yes ] && echo "PHD2 needs one-time setup on its screen (NOVA's Guiding tab): its equipment, and Tools → Enable Server."

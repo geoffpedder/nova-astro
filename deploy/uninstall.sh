@@ -72,16 +72,17 @@ main() {
   # The hotspot first, while its helper in /opt/nova is still there to put the Wi-Fi back.
   local units="nova-hotspot nova-mdns.timer nova-mdns phd2 nova-screen nova-wm nova-display nova indiserver" unit file
   for unit in $units; do
+    # indiserver.service and phd2.service are everyday names: one that isn't NOVA's keeps running.
+    case "$unit" in nova*) ;; *) grep -qs NOVA "$root/etc/systemd/system/$unit.service" || continue ;; esac
     systemctl stop "$unit" >/dev/null 2>&1 || true
     systemctl disable "$unit" >/dev/null 2>&1 || true
   done
   for unit in $units; do
     case "$unit" in *.timer) file="$root/etc/systemd/system/$unit" ;; *) file="$root/etc/systemd/system/$unit.service" ;; esac
     [ -f "$file" ] || continue
-    # indiserver.service and phd2.service are everyday names: only NOVA's own are removed.
     case "$unit" in
       nova*) rm -f "$file" ;;
-      *) if grep -qi 'nova' "$file"; then rm -f "$file"; else echo "  left $file: it isn't NOVA's"; fi ;;
+      *) if grep -q NOVA "$file"; then rm -f "$file"; else echo "  left $file: it isn't NOVA's"; fi ;;
     esac
   done
   systemctl daemon-reload >/dev/null 2>&1 || true

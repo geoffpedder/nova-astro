@@ -14,9 +14,15 @@ here="$(cd "$(dirname "$0")" && pwd)"
 if [ "$here" = /opt/nova/scripts ] || [ ! -f "$here/install.sh" ]; then setup="nova setup"; else setup="deploy/setup.sh"; fi
 if [ -f /opt/nova/VERSION ] || [ "$setup" = "nova setup" ]; then reinstall="nova update --force"
 else reinstall="sudo deploy/install.sh out/$( [ "$(uname -m)" = x86_64 ] && echo linux-x64 || echo linux-arm64 )"; fi
+# Set up with --minimal, nova setup leaves the optional extras out: --full is what adds them.
+is_set() { grep -qsiE "^$1=(true|1|yes)[[:space:]]*$" /etc/nova/nova.env; }
+minimal=no
+is_set Nova__Minimal && minimal=yes
+full="$setup"
+[ "$minimal" = yes ] && full="$setup --full"
 # The fixes below are written for Arch; elsewhere setup installs whatever is missing.
 hint() {
-  if ! has pacman && [[ "$1" == *pacman* || "$1" == *yay* || "$1" == *AUR* ]]; then echo "$setup   (installs what's missing)"
+  if ! has pacman && [[ "$1" == *pacman* || "$1" == *yay* || "$1" == *AUR* ]]; then echo "$full   (installs what's missing)"
   else echo "$1"; fi
 }
 pass() { echo "  $ok $1"; }
@@ -49,7 +55,7 @@ if [ "$own_indi" = yes ]; then
 section "INDI (your own server)"
 if (exec 3<>"/dev/tcp/$indi_host/$indi_port") 2>/dev/null; then pass "your INDI server answers at $indi_host:$indi_port"
 else fail "nothing answers at $indi_host:$indi_port" "start your INDI server (or set Nova__IndiHost / Nova__IndiPort in /etc/nova/nova.env, then: nova restart)"; fi
-if systemctl is-enabled --quiet indiserver 2>/dev/null || systemctl is-active --quiet indiserver 2>/dev/null; then
+if grep -qs NOVA /etc/systemd/system/indiserver.service && { systemctl is-enabled --quiet indiserver 2>/dev/null || systemctl is-active --quiet indiserver 2>/dev/null; }; then
   fail "NOVA's own indiserver is on too, and competes for the port" "$setup --own-indi"
 fi
 else
@@ -157,7 +163,15 @@ section "Headless PHD2 (guiding, its screen at :6080)"
 # Optional: without PHD2 itself there's nothing to check, and its services and ports are left out below.
 phd2=yes
 has phd2 || phd2=no
-if [ "$phd2" = no ] && [ "$indi_built" = yes ]; then
+if is_set Nova__Phd2External; then
+  phd2=no
+  phd2_host="$(sed -n 's/^Nova__Phd2Host=//p' /etc/nova/nova.env | tail -1)"; phd2_host="${phd2_host:-localhost}"
+  phd2_port="$(sed -n 's/^Nova__Phd2Port=//p' /etc/nova/nova.env | tail -1)"; phd2_port="${phd2_port:-4400}"
+  if (exec 3<>"/dev/tcp/$phd2_host/$phd2_port") 2>/dev/null; then pass "your own PHD2 answers at $phd2_host:$phd2_port"
+  else note "your own PHD2 doesn't answer at $phd2_host:$phd2_port" "start it, and turn on Tools > Enable Server in it"; fi
+elif [ "$phd2" = no ] && [ "$minimal" = yes ]; then
+  note "PHD2 isn't installed (left out by --minimal). NOVA's own guider needs nothing more"
+elif [ "$phd2" = no ] && [ "$indi_built" = yes ]; then
   note "PHD2 isn't installed (optional): with INDI built by hand, setup leaves it out, as its packages need INDI's. NOVA's own guider needs nothing more"
 elif [ "$phd2" = no ]; then
   note "PHD2 isn't installed (optional: NOVA guides through PHD2)" "$setup   (answer yes to PHD2)"
@@ -198,7 +212,7 @@ else
   else
     pass "$wifi, run by $how"
     if [ "$how" = "systemd-networkd + hostapd" ] && ! has hostapd && [ ! -x /usr/sbin/hostapd ]; then
-      note "hostapd isn't installed: the hotspot can't start" "$setup   (or: sudo apt install hostapd, sudo pacman -S hostapd)"
+      note "hostapd isn't installed: the hotspot can't start" "$full   (or: sudo apt install hostapd, sudo pacman -S hostapd)"
     fi
     if has iw && ! iw list 2>/dev/null | sed -n '/Supported interface modes/,/:$/p' | grep -q '\* AP$'; then
       note "this Wi-Fi adapter doesn't say it can be a hotspot (AP mode): it may not work"
@@ -217,7 +231,7 @@ fi
 
 section "Bluetooth (optional: ZWO mounts without their USB cable)"
 if ! has bluetoothctl && [ ! -x /usr/lib/bluetooth/bluetoothd ] && [ ! -x /usr/libexec/bluetooth/bluetoothd ]; then
-  note "BlueZ isn't installed: the mount can only use its USB cable" "$setup   (or: sudo apt install bluez python3-bleak, sudo pacman -S bluez bluez-utils python-bleak)"
+  note "BlueZ isn't installed: the mount can only use its USB cable" "$full   (or: sudo apt install bluez python3-bleak, sudo pacman -S bluez bluez-utils python-bleak)"
 else
   if systemctl is-active --quiet bluetooth 2>/dev/null; then pass "bluetooth service running"
   else note "the bluetooth service isn't running" "sudo systemctl enable --now bluetooth"; fi
@@ -230,7 +244,7 @@ fi
 
 section "Terminal (optional: the Activity tab's Mini PC box)"
 if has ttyd; then pass "ttyd $(ttyd --version 2>/dev/null | awk '{print $NF}')"
-else note "ttyd isn't installed: no terminal in the Activity tab" "$setup   (or: sudo apt install ttyd, sudo pacman -S ttyd)"; fi
+else note "ttyd isn't installed: no terminal in the Activity tab" "$full   (or: sudo apt install ttyd, sudo pacman -S ttyd)"; fi
 # The password file is NOVA's; a password is what lets the terminal open.
 if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/nova/auth.json" ]; then pass "a NOVA password is set (the terminal needs one)"
 else note "no NOVA password: the terminal stays closed until one is set (⏻ → Set a password…, or: nova password)"; fi
@@ -242,12 +256,14 @@ if systemctl is-active --quiet avahi-daemon 2>/dev/null; then
   if [ -n "$name" ] && [ "$name" != "$(uname -n | cut -d. -f1)" ]; then
     note "Avahi is answering to $name.local, not $(uname -n | cut -d. -f1).local (it thought another computer had the name)" "sudo systemctl restart avahi-daemon"
   elif [ -n "$name" ]; then pass "answers to $name.local"; fi
-  systemctl is-enabled --quiet nova-mdns.timer 2>/dev/null || note "the check that keeps $(uname -n | cut -d. -f1).local isn't installed" "$reinstall"
+  [ "$minimal" = yes ] || systemctl is-enabled --quiet nova-mdns.timer 2>/dev/null || note "the check that keeps $(uname -n | cut -d. -f1).local isn't installed" "$reinstall"
 else note "avahi-daemon not running: use the IP address, or" "sudo pacman -S avahi nss-mdns && sudo systemctl enable --now avahi-daemon"; fi
 
 section "Firewall"
 # Its rules are root-only, so this can only say that one is on; NOVA's installer opens its ports in it.
-if systemctl is-active --quiet ufw 2>/dev/null; then pass "ufw is on: the install opens ports 5000, 10001 and 5353/udp (check: sudo ufw status)"
+if [ "$minimal" = yes ] && { systemctl is-active --quiet ufw 2>/dev/null || systemctl is-active --quiet firewalld 2>/dev/null; }; then
+  note "a firewall is on, and --minimal leaves it to you: let in TCP 5000 (NOVA) and 10001 (Stellarium, if you use it)"
+elif systemctl is-active --quiet ufw 2>/dev/null; then pass "ufw is on: the install opens ports 5000, 10001 and 5353/udp (check: sudo ufw status)"
 elif systemctl is-active --quiet firewalld 2>/dev/null; then pass "firewalld is on: the install opens ports 5000, 10001 and mDNS (check: sudo firewall-cmd --list-all)"
 else pass "no firewall running"; fi
 
@@ -267,7 +283,7 @@ elif pkcheck --action-id org.freedesktop.timedate1.set-time --process $$ >/dev/n
 else note "NOVA isn't allowed to set the mini PC's clock yet" "$reinstall   (check: sudo ls -l /etc/polkit-1/rules.d/)"; fi
 
 section "USB drives (saving frames to one)"
-if ! has udisksctl; then note "udisks2 isn't installed: frames can only be saved on the mini PC" "$setup   (or: sudo pacman -S udisks2, sudo apt install udisks2)"
+if ! has udisksctl; then note "udisks2 isn't installed: frames can only be saved on the mini PC" "$full   (or: sudo pacman -S udisks2, sudo apt install udisks2)"
 elif pkcheck --action-id org.freedesktop.udisks2.filesystem-mount-other-seat --process $$ >/dev/null 2>&1; then pass "NOVA may mount and eject USB drives (udisks2)"
 else note "NOVA isn't allowed to mount USB drives yet" "$reinstall"; fi
 if has lsblk; then
@@ -276,9 +292,9 @@ if has lsblk; then
 fi
 
 section "Webcam view (optional)"
-if ! has ffmpeg; then note "ffmpeg isn't installed: the Webcam tab can't show a USB webcam" "$setup   (or: sudo pacman -S ffmpeg, sudo apt install ffmpeg)"
+if ! has ffmpeg; then note "ffmpeg isn't installed: the Webcam tab can't show a USB webcam" "$full   (or: sudo pacman -S ffmpeg, sudo apt install ffmpeg)"
 else pass "ffmpeg $(ffmpeg -version 2>/dev/null | head -1 | awk '{print $3}')"; fi
-if ! has v4l2-ctl; then note "v4l-utils isn't installed: the webcam's controls (brightness, exposure…) can't be shown" "$setup   (or: sudo pacman -S v4l-utils, sudo apt install v4l-utils)"
+if ! has v4l2-ctl; then note "v4l-utils isn't installed: the webcam's controls (brightness, exposure…) can't be shown" "$full   (or: sudo pacman -S v4l-utils, sudo apt install v4l-utils)"
 else pass "v4l2-ctl (the webcam's controls)"; fi
 cams=$(for d in /sys/class/video4linux/video*; do
   [ -f "$d/index" ] && [ "$(cat "$d/index")" = 0 ] && cat "$d/name"

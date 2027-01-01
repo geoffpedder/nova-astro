@@ -44,6 +44,48 @@ public class PowerBoxServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DisconnectingTheEquipmentLeavesThePowerBoxConnected()
+    {
+        var (_, equipment) = await StartAsync();
+        await using var __ = equipment;
+        await equipment.DisconnectAsync(CancellationToken.None);
+        Assert.True(equipment.PowerBox!.IsConnected);
+        Assert.False(equipment.Focuser!.IsConnected);
+        Assert.False(equipment.Mount!.IsConnected);
+
+        // It was connected all along, so there's nothing to wait for.
+        equipment.PowerUpTime = TimeSpan.FromMinutes(5);
+        await equipment.ConnectAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.True(equipment.Focuser.IsConnected);
+    }
+
+    [Fact]
+    public async Task TheRestWaitsForAPowerBoxThatHasJustConnected()
+    {
+        var (_, equipment) = await StartAsync();
+        await using var __ = equipment;
+        await equipment.DisconnectAsync(CancellationToken.None);
+        await equipment.PowerBox!.DisconnectAsync(CancellationToken.None);
+
+        equipment.PowerUpTime = TimeSpan.FromSeconds(1.5);
+        var connecting = equipment.ConnectAsync(CancellationToken.None);
+        await Task.Delay(300);
+        Assert.True(equipment.PowerBox.IsConnected);
+        Assert.False(equipment.Focuser!.IsConnected);
+        await connecting;
+        Assert.True(equipment.Focuser.IsConnected);
+
+        // Disconnect pressed during the wait: the rest stays off.
+        await equipment.DisconnectAsync(CancellationToken.None);
+        await equipment.PowerBox.DisconnectAsync(CancellationToken.None);
+        connecting = equipment.ConnectAsync(CancellationToken.None);
+        await Task.Delay(300);
+        await equipment.DisconnectAsync(CancellationToken.None);
+        await connecting;
+        Assert.False(equipment.Focuser.IsConnected);
+    }
+
+    [Fact]
     public async Task WhileAPlanRunsOnlyTheDewHeatersCanBeChanged()
     {
         var (power, equipment) = await StartAsync();

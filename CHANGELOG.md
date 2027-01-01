@@ -14,7 +14,8 @@ What changed in each release. The newest is first. A release's section here beco
   its dew heaters with their heat (or **Auto**, where the box can do that). Switching an output off asks first, **Lock**
   keeps one always on (the mount's or the mini PC's, say), and outputs can't be switched while a plan runs. It works
   with drivers that use INDI's standard power controls, in INDI 2.1.7 or newer. **Connect equipment** now connects the
-  power box too, before the rest; choose **None** in the panel if you'd rather it didn't.
+  power box too, a few seconds before the rest; choose **None** in the panel if you'd rather it didn't. **Disconnect
+  equipment** leaves it connected, as some boxes switch everything off and on when they connect again.
 - **Installing on a computer you've set up your way:** `setup.sh --minimal` installs only NOVA, a plate solver and, if
   there's none, INDI. It leaves out Avahi, polkit, the hotspot, webcam, terminal and Bluetooth packages, doesn't touch
   the network, firewall or time settings, and lists what it left out. It's remembered; `nova setup --full` adds the rest.

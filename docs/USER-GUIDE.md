@@ -874,6 +874,10 @@ current and power, as far as it measures them, and:
 While a plan runs, the outputs are locked; the dew heaters aren't. The names are the ones in the driver's settings (⚙
 beside the power box in the Equipment list), which is also where its USB ports and adjustable voltage are.
 
+**Disconnect equipment** leaves the power box connected: some boxes switch everything plugged into them off for a moment
+when they connect. When NOVA does connect the box, it gives the rest a few seconds to start up before connecting it. To
+disconnect the box itself, use its driver's settings (⚙).
+
 This needs a driver that uses INDI's standard power controls, in INDI 2.1.7 or newer. Other power boxes are still
 listed, with their controls in the driver's settings.
 

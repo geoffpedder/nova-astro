@@ -55,6 +55,11 @@ public sealed class EquipmentService : IAsyncDisposable
     private readonly Dictionary<string, string> _driverOf;
     private static readonly TimeSpan ReappearSettleTime = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan RetryConnectTime = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// How long equipment gets to start up after its power box connects: some boxes (SVBONY's) reset when they do,
+    /// switching everything plugged into them off and on.
+    /// </summary>
+    public TimeSpan PowerUpTime { get; set; }
 
     public EquipmentService(IOptions<NovaOptions> options, ActivityLog log)
     {
@@ -65,6 +70,7 @@ public sealed class EquipmentService : IAsyncDisposable
         Provider = o.Backend.Equals("Indi", StringComparison.OrdinalIgnoreCase)
             ? new IndiEquipmentProvider(o.IndiHost, o.IndiPort, o.IndiControlFifo)
             : new SimulatorProvider();
+        PowerUpTime = Provider is SimulatorProvider ? TimeSpan.Zero : TimeSpan.FromSeconds(6);
         Provider.Message += (_, message) => _log.Info(message);
         Provider.Changed += (_, _) =>
         {
@@ -141,7 +147,15 @@ public sealed class EquipmentService : IAsyncDisposable
         foreach (var kind in SelectableKinds.OrderBy(k => k == DeviceKind.Camera))
         {
             var device = DeviceFor(kind);
+            var wasConnected = device?.IsConnected == true;
             await ConnectDeviceAsync(device, ct);
+            if (kind == DeviceKind.PowerBox && !wasConnected && device?.IsConnected == true && IsPowerBox(device.Name)
+                && PowerUpTime > TimeSpan.Zero)
+            {
+                _log.Info($"Waiting {PowerUpTime.TotalSeconds:0} s before connecting the rest, in case {device.Name} switched it off and on");
+                await Task.Delay(PowerUpTime, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!EquipmentConnected) return; // Disconnect was pressed meanwhile
+            }
             var chosen = Chosen(kind);
             if (chosen == EquipmentSelection.None) continue;
             if (device is null && (RequiredKinds.Contains(kind) || chosen is not null))
@@ -152,21 +166,26 @@ public sealed class EquipmentService : IAsyncDisposable
             _log.Info($"{mount.Name} can report the weather too. If it has weather sensors, choose it as the weather station.");
     }
 
-    /// <summary>Disconnects the selected devices. The INDI server connection stays up.</summary>
     /// <summary>Raised for each device just before Disconnect equipment disconnects it, while it can still be set.</summary>
     public event Func<IDevice, CancellationToken, Task>? Disconnecting;
 
+    /// <summary>
+    /// Disconnects the selected devices. The INDI server connection stays up, and so does the power box: some switch
+    /// everything plugged into them (perhaps this computer) off when they disconnect, or when they connect again.
+    /// </summary>
     public async Task DisconnectAsync(CancellationToken ct)
     {
         CancelOperations();
         EquipmentConnected = false;
-        foreach (var device in SelectableKinds.OrderBy(k => k == DeviceKind.PowerBox).Select(DeviceFor))
+        var left = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var device in SelectableKinds.Select(DeviceFor))
         {
             if (device is not { IsConnected: true }) continue;
             // By name: a power box can be the focuser or the weather station too.
-            if (Provider.GetPowerBox(device.Name) is { OffWhenDisconnected: true })
+            if (IsPowerBox(device.Name) || Provider.GetPowerBox(device.Name) is { OffWhenDisconnected: true })
             {
-                _log.Info($"{device.Name} left connected: it's set to switch everything plugged into it off when disconnected");
+                if (!left.Add(device.Name)) continue;
+                _log.Info($"{device.Name} left connected, so what's plugged into it keeps its power");
                 continue;
             }
             if (Disconnecting is { } handlers)
@@ -559,6 +578,10 @@ public sealed class EquipmentService : IAsyncDisposable
             await ConnectDeviceAsync(device, ct);
         }
     }
+
+    /// <summary>Whether it's a power box itself, not a mount or camera with power outputs (OnStep's driver has some).</summary>
+    private bool IsPowerBox(string name) => VisibleDevices.Any(d => d.Name == name && d.Kinds.Contains(DeviceKind.PowerBox)
+        && !d.Kinds.Contains(DeviceKind.Mount) && !d.Kinds.Contains(DeviceKind.Camera));
 
     private bool IsChosen(string name) =>
         SelectableKinds.Any(kind => name == (Chosen(kind) ?? DeviceFor(kind)?.Name));

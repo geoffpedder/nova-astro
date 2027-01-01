@@ -1,4 +1,5 @@
-import type { ImagingPreset, ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings, HorizonPoint, HorizonLabel } from './types'
+import type { ImagingPreset, ClockStatus, UpdateStatus, TerminalStatus, HotspotSettings, HotspotStatus, WebcamControls, WebcamSettings, WebcamStatus, SystemStats, GuideLogFile, AltitudeCurve, SkyField, SolvedFrame, TargetInfo, TonightFilters, TonightResult, Annotations, AutofocusSettings, MotionDirection, PolarAlignmentSettings, Sequence, CameraSettingsUpdate, DeviceKind, CameraRestore,
+  DeviceProperty, FitsHeaderCard, PreviewMode, StarOverlay, FlatsSettings, SolveInfo, DriverSetup, SetupCheck, NotificationSettings, NotificationSettingsView, FolderListing, NovaGuiderSettings, HorizonPoint, HorizonLabel } from './types'
 
 import { signedOut } from './auth.svelte'
 import { download } from './download'
@@ -165,6 +166,14 @@ export const api = {
   },
   setDeviceProperty: (device: string, property: string, values: Record<string, string>) =>
     post(`/api/devices/${encodeURIComponent(device)}/properties/${encodeURIComponent(property)}`, { values }),
+
+  cameraRestore: async (device: string): Promise<CameraRestore> => {
+    const response = await fetch(`/api/devices/${encodeURIComponent(device)}/restore`)
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+    return response.json()
+  },
+  setCameraRestore: (device: string, property: string, restore: boolean) =>
+    post(`/api/devices/${encodeURIComponent(device)}/restore`, { property, restore }),
 
   /** J2000 coordinates. */
   slew: (ra: string, dec: string) => post('/api/mount/slew', { ra, dec }),

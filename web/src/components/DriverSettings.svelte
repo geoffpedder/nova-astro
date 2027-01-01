@@ -2,7 +2,7 @@
   import { portal } from '../lib/portal'
   import { api } from '../lib/api'
   import { act, nick } from '../lib/state.svelte'
-  import type { DeviceProperty } from '../lib/types'
+  import type { CameraRestore, DeviceProperty } from '../lib/types'
 
   let { device, onclose }: { device: string; onclose: () => void } = $props()
 
@@ -15,6 +15,14 @@
   // Values being typed, keyed "PROPERTY.ELEMENT". Kept apart from the live values so refreshes don't clobber typing.
   let drafts = $state<Record<string, string>>({})
 
+  // Cameras: the settings NOVA puts back whenever it connects, and a tab listing them.
+  const RestoreTab = ' restore'
+  let restore = $state<CameraRestore | null>(null)
+  const restored = (p: DeviceProperty) => restore?.saved.some((s) => s.property === p.name) ?? false
+  async function setRestore(property: string, on: boolean) {
+    if (await act(() => api.setCameraRestore(device, property, on))) restore = await api.cameraRestore(device)
+  }
+
   const groups = $derived([...new Set(properties.map((p) => p.group))])
   const shown = $derived(properties.filter((p) => p.group === group && p.kind !== 'Blob'))
 
@@ -24,12 +32,13 @@
     let cancelled = false
     const load = async () => {
       try {
-        const result = await api.deviceProperties(name)
+        const [result, kept] = await Promise.all([api.deviceProperties(name), api.cameraRestore(name)])
         if (cancelled) return
         properties = result
+        restore = kept
         loadError = null
         loaded = true
-        if (group === null || !result.some((p) => p.group === group)) group = result[0]?.group ?? null
+        if (group === null || (group !== RestoreTab && !result.some((p) => p.group === group))) group = result[0]?.group ?? null
       } catch (e) {
         if (!cancelled) loadError = e instanceof Error ? e.message : String(e)
       }
@@ -130,15 +139,43 @@
       {#each groups as g (g)}
         <button class="tab" class:active={g === group} onclick={() => (group = g)}>{g}</button>
       {/each}
+      {#if restore?.applicable}
+        <button class="tab" class:active={group === RestoreTab} onclick={() => (group = RestoreTab)}>Restored on connect</button>
+      {/if}
     </nav>
 
     <div class="props">
+      {#if group === RestoreTab && restore}
+        {#each restore.saved as s (s.property)}
+          <section class="prop kept">
+            <span class="label" title={s.property}>{s.label}</span>
+            <span class="mono value">{s.shown}</span>
+            <button class="secondary" onclick={() => setRestore(s.property, false)} aria-label="Stop restoring {s.label}">Remove</button>
+          </section>
+        {/each}
+        <p class="muted small">
+          {restore.saved.length > 0
+            ? 'NOVA sets these whenever this camera connects, in this order.'
+            : 'Nothing yet. Tick Restore on connect beside a setting, and NOVA sets it whenever this camera connects.'}
+          Gain and offset have their own defaults, in the Camera panel.
+        </p>
+      {/if}
       {#each shown as p (p.name)}
         <section class="prop">
           <div class="prop-head">
             <span class="state {p.state}" title={p.state}></span>
             <span class="label" title={p.name}>{p.label}</span>
             {#if !writable(p)}<span class="muted small">read-only</span>{/if}
+            {#if restore?.allowed.includes(p.name)}
+              <label class="restore muted small" title="NOVA sets this whenever the camera connects">
+                <input
+                  type="checkbox"
+                  checked={restored(p)}
+                  onchange={(ev) => setRestore(p.name, ev.currentTarget.checked)}
+                />
+                Restore on connect
+              </label>
+            {/if}
           </div>
 
           {#if p.kind === 'Switch'}
@@ -279,6 +316,21 @@
   }
   .label {
     font-weight: 600;
+    flex: 1;
+  }
+  .restore {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+  .kept {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .kept .value {
     flex: 1;
   }
   .state {

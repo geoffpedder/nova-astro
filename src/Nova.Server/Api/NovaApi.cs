@@ -16,6 +16,7 @@ public sealed record EquipmentProfileRequest(string Name, string? OriginalName =
 
 /// <summary>Element name to new value, e.g. { "values": { "PORT": "/dev/ttyACM0" } }.</summary>
 public sealed record SetPropertyRequest(Dictionary<string, string> Values);
+public sealed record RestoreSettingRequest(string Property, bool Restore);
 
 /// <summary>
 /// Saves an optics preset for a camera (millimetres) and makes it active. Set <c>OriginalName</c> to rename one.
@@ -440,14 +441,30 @@ public static class NovaApi
                 ? Results.Ok(settings.GetProperties(device))
                 : Results.Problem("Driver settings need an INDI backend", statusCode: StatusCodes.Status404NotFound));
         api.MapPost("/devices/{device}/properties/{property}", async (string device, string property,
-            SetPropertyRequest request, EquipmentService equipment, ActivityLog log, CancellationToken ct) =>
+            SetPropertyRequest request, EquipmentService equipment, CameraRestoreService restore, ActivityLog log, CancellationToken ct) =>
         {
             if (equipment.Provider.Settings is not { } settings)
                 return Results.Problem("Driver settings need an INDI backend", statusCode: StatusCodes.Status404NotFound);
             try
             {
                 await settings.SetPropertyAsync(device, property, request.Values, ct);
+                restore.Changed(device, property, request.Values);
                 log.Info($"{device}: set {property} {string.Join(", ", request.Values.Select(v => $"{v.Key}={v.Value}"))}");
+                return Results.NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
+
+        // A camera's settings to put back whenever it connects.
+        api.MapGet("/devices/{device}/restore", (string device, CameraRestoreService restore) => restore.Info(device));
+        api.MapPost("/devices/{device}/restore", (string device, RestoreSettingRequest request, CameraRestoreService restore) =>
+        {
+            try
+            {
+                restore.Set(device, request.Property, request.Restore);
                 return Results.NoContent();
             }
             catch (ArgumentException ex)

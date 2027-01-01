@@ -341,6 +341,12 @@ swapped in) just picks the same preset; each camera remembers its own choice. Ch
 changes it for every camera using it. The active preset is written into the FITS headers and tells the plate
 solver and the Targets tab how big the field is.
 
+**Other camera settings** (a read mode, USB traffic…): many cameras go back to their driver's own every time they're
+switched on. Open the camera's driver settings (⚙ beside it in the Equipment list), set what you want, and tick
+**Restore on connect** beside it: NOVA then sets it whenever that camera connects, before the gain and offset. Change a
+ticked setting there and the new value is the one restored. The **Restored on connect** tab lists them, with **Remove**
+for each. Settings without the tick box are commands, change with every frame, or are set by NOVA already.
+
 **Setting up with the equipment away** (indoors, before a night out): the optics, the sensor, the gain and offset a
 camera connects with, the filter names and the filter offsets can all be set with nothing connected. NOVA keeps them
 and gives them to each device when it connects.

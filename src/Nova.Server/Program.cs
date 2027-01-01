@@ -63,6 +63,7 @@ builder.Services.AddSingleton<ImagingService>();
 builder.Services.AddSingleton<NovaGuider>();
 builder.Services.AddSingleton<GuiderService>();
 builder.Services.AddSingleton<OpticsService>();
+builder.Services.AddSingleton<CameraRestoreService>();
 builder.Services.AddSingleton<CameraLinkService>();
 builder.Services.AddSingleton<SiteService>();
 builder.Services.AddSingleton<PlateSolveService>();
@@ -145,6 +146,8 @@ app.Services.GetRequiredService<PlateSolveService>().Notifications = notificatio
 app.Services.GetRequiredService<SequencerService>().FocusOffsets = app.Services.GetRequiredService<FocusOffsetService>();
 // Created now, so a wheel that connects gets its saved filter names straight away.
 app.Services.GetRequiredService<FilterNameService>();
+// The same for a camera's settings marked "Restore on connect".
+app.Services.GetRequiredService<CameraRestoreService>();
 app.Services.GetRequiredService<DslrSleepService>();
 // Frames go to the mini PC or a USB drive; a fall-back to the mini PC is worth a message to the phone.
 var storage = app.Services.GetRequiredService<StorageService>();

@@ -54,6 +54,9 @@ public sealed class OpticsService
     // Cameras whose current connection has already received their optics.
     private readonly HashSet<string> _applied = new(StringComparer.Ordinal);
 
+    /// <summary>Awaited before a camera gets its gain and offset: its other settings go first, as a read mode can change these.</summary>
+    public Func<string, Task>? BeforeGain { get; set; }
+
     public OpticsService(EquipmentService equipment, IOptions<NovaOptions> options, ActivityLog log)
     {
         _equipment = equipment;
@@ -414,6 +417,7 @@ public sealed class OpticsService
         if (settings is null) return;
         try
         {
+            if (BeforeGain is { } before) await before(camera);
             // Drivers define gain and offset just after connecting (ZWO's in CCD_CONTROLS): wait for them.
             for (var i = 0; i < 50 && device.IsConnected
                  && ((settings.Gain is not null && device.Controls.Gain is null) || (settings.Offset is not null && device.Controls.Offset is null)); i++)

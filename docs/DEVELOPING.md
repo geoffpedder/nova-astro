@@ -200,6 +200,7 @@ sign in first with `POST /api/auth/login` and send the `nova.session` cookie it 
 | GET | `/api/log` | The recent activity log `[{ timeUtc, level, message }]` |
 | GET | `/api/devices/{device}/properties` | Every driver property (INDI only) |
 | POST | `/api/devices/{device}/properties/{property}` | `{ "values": { "PORT": "/dev/ttyACM0" } }` |
+| GET · POST | `/api/devices/{device}/restore` | A camera's settings that are put back whenever it connects; `{property, restore}` marks one with its value now, or no longer |
 | POST | `/api/mount/slew` | `{ "ra": "05:35:17", "dec": "-05:23:28" }` J2000 (decimal also accepted); NOVA converts to the mount's JNow |
 | POST | `/api/mount/park` · `/unpark` · `/abort` | |
 | POST | `/api/mount/bluetooth` · `/scan` | ZWO AM mounts over Bluetooth: `{ "enabled": true, "mount": "AM3_68bc8d", "address": "…" }` (a mount is required: never "the first found"), `{ "enabled": false }` for USB; `scan` searches for a few seconds. Status: `mountBluetooth` (state `Confirming` while the mount waits for its BT button) |

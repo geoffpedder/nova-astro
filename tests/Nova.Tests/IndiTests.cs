@@ -554,6 +554,82 @@ public class IndiClientTests
         Assert.Matches("DEW_CHANNEL_1\">10<.*DEW_CHANNEL_2\">70<", server.Received.Single(l => l.Contains("DEW_DUTY_CYCLES")));
     }
 
+    [Fact]
+    public async Task ACamerasTickedSettingsAreRestoredWheneverItConnectsAndBeforeItsGain()
+    {
+        const string D = "Test Camera";
+        string Number(string kind, string name, params (string Name, double Value)[] elements) =>
+            $"<{kind}NumberVector device=\"{D}\" name=\"{name}\" label=\"{name}\" state=\"Ok\" perm=\"rw\">" + string.Concat(elements.Select(e =>
+                $"<{(kind == "def" ? "def" : "one")}Number name=\"{e.Name}\" label=\"{e.Name}\" format=\"%g\" min=\"0\" max=\"500\" step=\"1\">{e.Value}</{(kind == "def" ? "def" : "one")}Number>")) + $"</{kind}NumberVector>";
+        string Connection(string kind, bool on) =>
+            $"<{kind}SwitchVector device=\"{D}\" name=\"CONNECTION\" state=\"Ok\" perm=\"rw\" rule=\"OneOfMany\"><{(kind == "def" ? "def" : "one")}Switch name=\"CONNECT\">{(on ? "On" : "Off")}</{(kind == "def" ? "def" : "one")}Switch><{(kind == "def" ? "def" : "one")}Switch name=\"DISCONNECT\">{(on ? "Off" : "On")}</{(kind == "def" ? "def" : "one")}Switch></{kind}SwitchVector>";
+        // A camera that forgets everything when it disconnects.
+        IEnumerable<string> Reply(string line)
+        {
+            var value = System.Text.RegularExpressions.Regex.Match(line, ">([0-9.]+)<").Groups[1].Value;
+            if (line.Contains("\"CONNECTION\""))
+                return line.Contains("\"CONNECT\">On")
+                    ? [Connection("set", true), Number("def", "CCD_EXPOSURE", ("CCD_EXPOSURE_VALUE", 1)), Number("def", "READ_MODE", ("MODE", 0)),
+                       Number("def", "USB_TRAFFIC", ("TRAFFIC", 0)), Number("def", "CCD_GAIN", ("GAIN", 30)), Number("def", "CCD_OFFSET", ("OFFSET", 30))]
+                    : [.. new[] { "CCD_EXPOSURE", "READ_MODE", "USB_TRAFFIC", "CCD_GAIN", "CCD_OFFSET" }.Select(p => $"<delProperty device=\"{D}\" name=\"{p}\"/>"), Connection("set", false)];
+            if (line.Contains("READ_MODE")) return [Number("set", "READ_MODE", ("MODE", double.Parse(value)))];
+            if (line.Contains("USB_TRAFFIC")) return [Number("set", "USB_TRAFFIC", ("TRAFFIC", double.Parse(value)))];
+            if (line.Contains("CCD_GAIN")) return [Number("set", "CCD_GAIN", ("GAIN", double.Parse(value)))];
+            return [];
+        }
+        using var server = new FakeIndiServer(
+            [$"""<defTextVector device="{D}" name="DRIVER_INFO" state="Idle" perm="ro"><defText name="DRIVER_INTERFACE">2</defText></defTextVector>""", Connection("def", false)], Reply);
+        var config = Path.Combine(Path.GetTempPath(), "nova-tests-" + Guid.NewGuid().ToString("N"));
+        var options = Microsoft.Extensions.Options.Options.Create(new Nova.Server.Services.NovaOptions
+            { Backend = "Indi", IndiHost = "127.0.0.1", IndiPort = server.Port, ConfigDirectory = config });
+        var log = new Nova.Server.Services.ActivityLog(new NullHubContext(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Nova.Server.Services.ActivityLog>.Instance);
+        await using var equipment = new Nova.Server.Services.EquipmentService(options, log);
+        var optics = new Nova.Server.Services.OpticsService(equipment, options, log);
+        var restore = new Nova.Server.Services.CameraRestoreService(equipment, optics, options, log) { Patience = TimeSpan.FromSeconds(3) };
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        string? Value(string property) => equipment.Provider.Settings!.GetProperties(D).FirstOrDefault(p => p.Name == property)?.Elements[0].Value;
+        async Task Until(Func<bool> condition)
+        {
+            while (!condition()) await Task.Delay(25, cts.Token);
+        }
+        try
+        {
+            await equipment.EnsureProviderConnectedAsync(cts.Token);
+            await Until(() => equipment.Provider.GetCamera(D) is not null);
+            var camera = equipment.Provider.GetCamera(D)!;
+            await camera.ConnectAsync(cts.Token);
+            await Until(() => Value("CCD_OFFSET") is not null);
+
+            Assert.Equal(["READ_MODE", "USB_TRAFFIC"], restore.Info(D).Allowed.Order());
+            Assert.Throws<ArgumentException>(() => restore.Set(D, "CCD_EXPOSURE", true));
+            await equipment.Provider.Settings!.SetPropertyAsync(D, "READ_MODE", new Dictionary<string, string> { ["MODE"] = "1" }, cts.Token);
+            await Until(() => Value("READ_MODE") == "1");
+            restore.Set(D, "READ_MODE", true);
+            restore.Set(D, "USB_TRAFFIC", true);
+            restore.Changed(D, "USB_TRAFFIC", new Dictionary<string, string> { ["TRAFFIC"] = "30" }); // changed after ticking it
+            Assert.Equal(["1", "30"], restore.Info(D).Saved.Select(s => s.Shown));
+            optics.SetConnectDefaults(D, 60, null);
+
+            await camera.DisconnectAsync(cts.Token);
+            await Until(() => Value("READ_MODE") is null);
+            server.Received.Clear();
+            await camera.ConnectAsync(cts.Token);
+            await Until(() => Value("READ_MODE") == "1" && Value("USB_TRAFFIC") == "30" && Value("CCD_GAIN") == "60");
+            var sent = server.Received.Where(l => l.Contains("newNumberVector")).ToList();
+            Assert.Equal(["READ_MODE", "USB_TRAFFIC", "CCD_GAIN"],
+                sent.Select(l => new[] { "READ_MODE", "USB_TRAFFIC", "CCD_GAIN" }.First(l.Contains)));
+
+            // Unticked, and after a restart of NOVA, it's only the other one.
+            restore.Set(D, "READ_MODE", false);
+            var again = new Nova.Server.Services.CameraRestoreService(equipment, optics, options, log);
+            Assert.Equal("USB_TRAFFIC", Assert.Single(again.Info(D).Saved).Property);
+        }
+        finally
+        {
+            if (Directory.Exists(config)) Directory.Delete(config, true);
+        }
+    }
+
     private sealed class FakeIndiServer : IDisposable
     {
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);

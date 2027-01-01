@@ -1394,6 +1394,15 @@ export interface DeviceProperty {
   elements: DevicePropertyElement[]
 }
 
+/** A camera's driver settings that NOVA puts back whenever it connects. */
+export interface CameraRestore {
+  /** Only for cameras. */
+  applicable: boolean
+  saved: { property: string; label: string; shown: string }[]
+  /** The names of the settings that can be restored. */
+  allowed: string[]
+}
+
 // ---- Targets and framing ----
 
 export interface Visibility {

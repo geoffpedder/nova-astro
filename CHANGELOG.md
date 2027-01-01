@@ -16,6 +16,9 @@ What changed in each release. The newest is first. A release's section here beco
   with drivers that use INDI's standard power controls, in INDI 2.1.7 or newer. **Connect equipment** now connects the
   power box too, a few seconds before the rest; choose **None** in the panel if you'd rather it didn't. **Disconnect
   equipment** leaves it connected, as some boxes switch everything off and on when they connect again.
+- **Camera settings restored on connect:** tick **Restore on connect** beside a camera's setting in its driver settings
+  (⚙), such as its read mode or USB traffic, and NOVA sets it every time the camera connects, for cameras that start
+  with the driver's own. Only what you tick is kept, and a **Restored on connect** tab lists it.
 - **Installing on a computer you've set up your way:** `setup.sh --minimal` installs only NOVA, a plate solver and, if
   there's none, INDI. It leaves out Avahi, polkit, the hotspot, webcam, terminal and Bluetooth packages, doesn't touch
   the network, firewall or time settings, and lists what it left out. It's remembered; `nova setup --full` adds the rest.
